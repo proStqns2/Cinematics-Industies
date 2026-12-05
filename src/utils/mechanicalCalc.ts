@@ -559,3 +559,48 @@ export const SOLID_PALETTE = [
   '#38BDF8', // S6 Bleu Ciel
   '#FB923C', // S7 Orange
 ];
+
+export interface CreateJointInput {
+  id: string;
+  name?: string;
+  type: JointType;
+  solid1: string;
+  solid2: string;
+  centerLabel: string;
+  position?: { x: number; y: number; z: number };
+  center?: { x: number; y: number; z: number };
+  axis: AxisName;
+  secondaryAxis?: AxisName;
+  pitchMm?: number;
+  gearRatio?: number;
+  isAssumed?: boolean;
+  confidence?: number;
+  geometricCondition?: string;
+  notes?: string;
+}
+
+/** Factory helper generating a normalized KinematicJoint with computed DOF & DDL. */
+export function createJoint(input: CreateJointInput): KinematicJoint {
+  const meta = JOINT_CATALOG[input.type] ?? JOINT_CATALOG.pivot;
+  const dof = meta.getDof(input.axis, input.secondaryAxis);
+  const pos = input.position ?? input.center ?? { x: 0, y: 0, z: 0 };
+  return {
+    id: input.id,
+    name: input.name ?? `${meta.shortLabel} ${input.solid1}/${input.solid2}`,
+    type: meta.type,
+    solid1: input.solid1,
+    solid2: input.solid2,
+    centerLabel: input.centerLabel,
+    position: { x: pos.x, y: pos.y, z: pos.z },
+    axis: input.axis,
+    secondaryAxis: input.secondaryAxis,
+    dof,
+    ddl: meta.ddl,
+    pitchMm: input.pitchMm,
+    gearRatio: input.gearRatio,
+    isAssumed: input.isAssumed,
+    confidence: input.confidence ?? 96,
+    geometricCondition: input.geometricCondition ?? meta.geometryDesc,
+    notes: input.notes,
+  };
+}

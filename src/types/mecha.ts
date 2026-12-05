@@ -1,10 +1,14 @@
 export type WorkshopId =
+  | 'home'
   | 'ingestion'
   | 'kinematics'
+  | 'spark'
   | 'joints'
   | 'sysml-req'
   | 'sysml-bdd'
   | 'sysml-ibd'
+  | 'system-design'
+  | 'workspace'
   | 'export';
 
 export type JointType =
@@ -87,6 +91,10 @@ export type MechanismPresetKind =
   | 'screw-gripper'
   | 'planetary-gear'
   | 'four-bar'
+  | 'geneva-drive'
+  | 'cam-follower'
+  | 'whitworth-quick-return'
+  | 'toggle-clamp'
   | 'generic';
 
 export interface KinematicParamDef {

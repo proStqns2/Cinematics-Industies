@@ -218,7 +218,7 @@ export const ExportDossierWorkshop: React.FC<ExportDossierWorkshopProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#00F5D4] mb-1">
-              Atelier 06 // Livrables & Dossier d’Ingénierie
+              Atelier 07 // Livrables & Dossier d’Ingénierie
             </div>
             <h1 className="font-display font-bold text-2xl text-white">
               Exports Multi-Formats — {project.name}

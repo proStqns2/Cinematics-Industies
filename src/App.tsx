@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import type {
   AdversarialChallenge,
   AdversarialReviewReport,
   CopilotMessage,
   GeminiConfig,
   IngestedPayload,
+  JointType,
   MechaProject,
   PipelineProgress,
   TelemetryAgent,
@@ -12,7 +14,11 @@ import type {
   TelemetryLog,
   WorkshopId,
 } from './types/mecha';
-import { cloneProject, DEMO_SYSTEMS } from './data/demoSystems';
+import {
+  cloneProject,
+  createBlankKinematicProject,
+  DEMO_SYSTEMS,
+} from './data/demoSystems';
 import {
   computeHealthMetrics,
   computeMechanicalAnalysis,
@@ -38,24 +44,45 @@ import {
   runAdversarialReview,
 } from './engine/adversarialReviewer';
 import { parseMechaJson } from './engine/exportEngine';
+import { getSupabaseClient } from './lib/supabaseClient';
+import {
+  fetchUserProfile,
+  listMyWorkspaces,
+  listWorkspaceProjects,
+  saveCloudProject,
+  subscribeWorkspaceRealtime,
+  type CloudProjectRow,
+  type CloudWorkspace,
+  type OnlineCollaborator,
+  type OpenWorkTab,
+  type UserProfile,
+} from './engine/supabaseWorkspace';
 
-import { HeaderHUD } from './components/HeaderHUD';
-import { SidebarRail } from './components/SidebarRail';
+import { TopNavHeader } from './components/TopNavHeader';
+import { AuthModal } from './components/AuthModal';
 import { TelemetryConsole } from './components/TelemetryConsole';
 import { GeminiCommandModal } from './components/GeminiCommandModal';
 import { CopilotDrawer, type CopilotDrawerTab } from './components/CopilotDrawer';
 
+import { HomePage } from './components/workshops/HomePage';
+import { CinematicsSparkWorkshop } from './components/workshops/CinematicsSparkWorkshop';
+import { WorkspaceHubWorkshop } from './components/workshops/WorkspaceHubWorkshop';
 import { IngestionStudio } from './components/workshops/IngestionStudio';
 import { KinematicWorkshop } from './components/workshops/KinematicWorkshop';
 import { JointGraphWorkshop } from './components/workshops/JointGraphWorkshop';
 import { SysMLReqWorkshop } from './components/workshops/SysMLReqWorkshop';
 import { SysMLBddWorkshop } from './components/workshops/SysMLBddWorkshop';
 import { SysMLIbdWorkshop } from './components/workshops/SysMLIbdWorkshop';
+import { SystemDesignWorkshop } from './components/workshops/SystemDesignWorkshop';
 import { ExportDossierWorkshop } from './components/workshops/ExportDossierWorkshop';
 
 function nowStamp(): string {
   const d = new Date();
   return d.toTimeString().slice(0, 8);
+}
+
+function makeTabId(): string {
+  return `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 const INITIAL_PROGRESS: PipelineProgress = {
@@ -72,19 +99,40 @@ const INITIAL_PROGRESS: PipelineProgress = {
 };
 
 export const App: React.FC = () => {
-  const [project, setProject] = useState<MechaProject>(() => {
-    return loadProjectSnapshot() ?? cloneProject(DEMO_SYSTEMS[0]);
+  // Multi-Work simultaneous open project tabs
+  const [openTabs, setOpenTabs] = useState<OpenWorkTab[]>(() => {
+    const initial = loadProjectSnapshot() ?? cloneProject(DEMO_SYSTEMS[0]);
+    return [{ tabId: 'tab-init', project: initial, dirty: false }];
   });
-  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>('kinematics');
+  const [activeTabId, setActiveTabId] = useState<string>('tab-init');
+
+  // Default to the high-design Home Page with horizontal top navigation
+  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>('home');
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // ISO 3952 Diagram Builder state + Undo / Redo stacks
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [initialBuilderJoint, setInitialBuilderJoint] = useState<JointType | undefined>(undefined);
+  const [undoStack, setUndoStack] = useState<MechaProject[]>([]);
+  const [redoStack, setRedoStack] = useState<MechaProject[]>([]);
+
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotTab, setCopilotTab] = useState<CopilotDrawerTab>('audit');
   const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  // Supabase Auth & Cloud Multi-Work state
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [workspaces, setWorkspaces] = useState<CloudWorkspace[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
+  const [cloudProjects, setCloudProjects] = useState<CloudProjectRow[]>([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [savingCloud, setSavingCloud] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState<OnlineCollaborator[]>([]);
 
   // R&D Lab state: live QC re-verification pulse + adversarial 2nd opinion
   const [justReverified, setJustReverified] = useState(false);
@@ -115,20 +163,44 @@ export const App: React.FC = () => {
       timestamp: nowStamp(),
       agent: 'SYSTEM',
       level: 'humor',
-      message: 'Initialisation du cortex mécanique… Calibration des axes (O, x⃗, y⃗, z⃗) nominal.',
+      message:
+        'Cinematics Industries v2 initialisé — ISO 3952, Spark IA, SysML & Multi-Work Cloud prêts.',
     },
     {
       id: 'boot-2',
       timestamp: nowStamp(),
       agent: 'CINÉMATIQUE',
       level: 'success',
-      message: 'Banc d’essai chargé — cliquez sur un solide Sᵢ pour synchroniser les 6 ateliers.',
+      message: '8 solveurs analytiques animés chargés (dont Croix de Malte, Came, Whitworth, Genouillère).',
     },
   ]);
 
   const [copilotMessages, setCopilotMessages] = useState<CopilotMessage[]>([]);
   const [copilotBusy, setCopilotBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const activeTab = useMemo(
+    () => openTabs.find((t) => t.tabId === activeTabId) ?? openTabs[0],
+    [openTabs, activeTabId]
+  );
+  const project = activeTab.project;
+
+  const setProject = useCallback(
+    (next: MechaProject | ((prev: MechaProject) => MechaProject), recordHistory = false) => {
+      setOpenTabs((tabs) =>
+        tabs.map((t) => {
+          if (t.tabId !== activeTab.tabId) return t;
+          const resolved = typeof next === 'function' ? next(t.project) : next;
+          if (recordHistory) {
+            setUndoStack((u) => [...u.slice(-24), cloneProject(t.project)]);
+            setRedoStack([]);
+          }
+          return { ...t, project: resolved, dirty: true };
+        })
+      );
+    },
+    [activeTab.tabId]
+  );
 
   const pushLog = useCallback(
     (agent: TelemetryAgent, level: TelemetryLevel, message: string, detail?: string) => {
@@ -153,7 +225,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 2800);
+    const t = window.setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -172,6 +244,125 @@ export const App: React.FC = () => {
     saveProjectSnapshot(project);
   }, [project]);
 
+  // Refresh workspaces & projects helper
+  const refreshWorkspaces = useCallback(
+    async (selectId?: string) => {
+      if (!userId) {
+        setWorkspaces([]);
+        setCloudProjects([]);
+        setActiveWorkspaceId(null);
+        return;
+      }
+      setCloudLoading(true);
+      try {
+        const list = await listMyWorkspaces(userId);
+        setWorkspaces(list);
+        const chosen =
+          (selectId && list.some((w: CloudWorkspace) => w.id === selectId) ? selectId : null) ??
+          (activeWorkspaceId && list.some((w: CloudWorkspace) => w.id === activeWorkspaceId)
+            ? activeWorkspaceId
+            : null) ??
+          list[0]?.id ??
+          null;
+        setActiveWorkspaceId(chosen);
+        if (chosen) {
+          const projs = await listWorkspaceProjects(chosen);
+          setCloudProjects(projs);
+        } else {
+          setCloudProjects([]);
+        }
+      } catch (err) {
+        pushLog(
+          'SYSTEM',
+          'warn',
+          `Supabase sync : ${err instanceof Error ? err.message : 'erreur réseau'}`
+        );
+      } finally {
+        setCloudLoading(false);
+      }
+    },
+    [userId, activeWorkspaceId, pushLog]
+  );
+
+  // Supabase Auth session bootstrap + listener (browser-only)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    let mounted = true;
+
+    sb.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const u = data.session?.user ?? null;
+      setUserId(u?.id ?? null);
+      setUserEmail(u?.email ?? null);
+      if (u) {
+        fetchUserProfile(u.id).then((p) => mounted && setUserProfile(p)).catch(() => {});
+      }
+    });
+
+    const { data: sub } = sb.auth.onAuthStateChange((_evt, session) => {
+      if (!mounted) return;
+      const u = session?.user ?? null;
+      setUserId(u?.id ?? null);
+      setUserEmail(u?.email ?? null);
+      if (u) {
+        fetchUserProfile(u.id).then((p) => mounted && setUserProfile(p)).catch(() => {});
+      } else {
+        setUserProfile(null);
+        setWorkspaces([]);
+        setCloudProjects([]);
+        setActiveWorkspaceId(null);
+        setOnlineUsers([]);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load workspaces whenever user signs in
+  useEffect(() => {
+    if (userId) {
+      void refreshWorkspaces();
+    }
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Load projects & subscribe to Supabase Realtime when active workspace changes
+  useEffect(() => {
+    if (typeof window === 'undefined' || !userId || !activeWorkspaceId) return;
+    let cancelled = false;
+    listWorkspaceProjects(activeWorkspaceId)
+      .then((rows) => !cancelled && setCloudProjects(rows))
+      .catch(() => {});
+
+    const rt = subscribeWorkspaceRealtime({
+      workspaceId: activeWorkspaceId,
+      self: {
+        userId,
+        displayName: userProfile?.display_name || userEmail?.split('@')[0] || 'Ingénieur',
+        color: userProfile?.avatar_color || '#00F5D4',
+        workshop: activeWorkshop,
+        projectTitle: project.name,
+        lastSeen: new Date().toISOString(),
+      },
+      onPresenceChange: (users: OnlineCollaborator[]) => !cancelled && setOnlineUsers(users),
+      onRemoteProjectUpdate: () => {
+        listWorkspaceProjects(activeWorkspaceId)
+          .then((rows) => !cancelled && setCloudProjects(rows))
+          .catch(() => {});
+      },
+      onRemoteComment: () => {},
+    });
+
+    return () => {
+      cancelled = true;
+      rt.unsubscribe();
+    };
+  }, [userId, activeWorkspaceId, userProfile?.display_name, userProfile?.avatar_color, userEmail, activeWorkshop, project.name]);
+
   const analysis = useMemo(() => computeMechanicalAnalysis(project), [project]);
   const health = useMemo(() => computeHealthMetrics(project, analysis), [project, analysis]);
   const auditReport = useMemo(
@@ -183,7 +374,44 @@ export const App: React.FC = () => {
     [project.ambiguities]
   );
 
-  // Brief "• RE-VERIFIED" status flash after model repairs or edits (debounced)
+  // Keyboard shortcuts for ISO 3952 Undo/Redo
+  const handleUndo = useCallback(() => {
+    setUndoStack((u) => {
+      if (u.length === 0) return u;
+      const prev = u[u.length - 1];
+      setRedoStack((r) => [...r.slice(-24), cloneProject(project)]);
+      setProject(prev, false);
+      notify('Action annulée.');
+      return u.slice(0, -1);
+    });
+  }, [project, setProject, notify]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((r) => {
+      if (r.length === 0) return r;
+      const next = r[r.length - 1];
+      setUndoStack((u) => [...u.slice(-24), cloneProject(project)]);
+      setProject(next, false);
+      notify('Action rétablie.');
+      return r.slice(0, -1);
+    });
+  }, [project, setProject, notify]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && activeWorkshop === 'kinematics') {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeWorkshop, handleUndo, handleRedo]);
+
+  // Brief "• RE-VERIFIED" status flash after model repairs or edits
   const reverifyTimerRef = useRef<number | null>(null);
   const triggerReverifyPulse = useCallback(() => {
     setJustReverified(true);
@@ -201,6 +429,102 @@ export const App: React.FC = () => {
       if (reverifyTimerRef.current !== null) window.clearTimeout(reverifyTimerRef.current);
     };
   }, []);
+
+  // Multi-Work tab operations
+  const openProjectInTab = useCallback(
+    (
+      proj: MechaProject,
+      opts?: {
+        targetWorkshop?: WorkshopId;
+        openBuilder?: boolean;
+        preselectJoint?: JointType;
+        cloudId?: string;
+        workspaceId?: string;
+        replaceActiveIfClean?: boolean;
+      }
+    ) => {
+      const fresh = cloneProject(proj);
+      const existingCloud = opts?.cloudId
+        ? openTabs.find((t) => t.cloudId === opts.cloudId)
+        : undefined;
+      if (existingCloud) {
+        setActiveTabId(existingCloud.tabId);
+      } else if (opts?.replaceActiveIfClean && !activeTab.dirty && !activeTab.cloudId) {
+        setOpenTabs((tabs) =>
+          tabs.map((t) =>
+            t.tabId === activeTab.tabId
+              ? { ...t, project: fresh, cloudId: opts.cloudId, workspaceId: opts.workspaceId, dirty: false }
+              : t
+          )
+        );
+      } else {
+        const newId = makeTabId();
+        setOpenTabs((tabs) => [
+          ...tabs.slice(-7),
+          { tabId: newId, project: fresh, cloudId: opts?.cloudId, workspaceId: opts?.workspaceId, dirty: false },
+        ]);
+        setActiveTabId(newId);
+      }
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedSolidId(null);
+      setSelectedJointId(null);
+      setLastRepairSummary(null);
+      setAdversarialReport(null);
+      if (opts?.openBuilder !== undefined) setBuilderOpen(opts.openBuilder);
+      if (opts?.preselectJoint) setInitialBuilderJoint(opts.preselectJoint);
+      if (opts?.targetWorkshop) setActiveWorkshop(opts.targetWorkshop);
+    },
+    [openTabs, activeTab.tabId, activeTab.dirty, activeTab.cloudId]
+  );
+
+  const handleCloseTab = (tabId: string) => {
+    if (openTabs.length <= 1) return;
+    const nextTabs = openTabs.filter((t) => t.tabId !== tabId);
+    setOpenTabs(nextTabs);
+    if (activeTabId === tabId) {
+      setActiveTabId(nextTabs[nextTabs.length - 1].tabId);
+      setSelectedSolidId(null);
+      setSelectedJointId(null);
+    }
+  };
+
+  const handleSaveProjectToCloud = async (proj: MechaProject, isSpark = false, existingCloudId?: string) => {
+    if (!userId) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const wsId = activeWorkspaceId ?? workspaces[0]?.id;
+    if (!wsId) {
+      notify('Aucun workspace actif — ouvrez l’onglet Multi-Work.');
+      return;
+    }
+    setSavingCloud(true);
+    try {
+      const saved = await saveCloudProject({
+        workspaceId: wsId,
+        userId,
+        project: proj,
+        existingCloudId,
+        isSparkGenerated: isSpark,
+      });
+      setOpenTabs((tabs) =>
+        tabs.map((t) =>
+          t.project.id === proj.id || (existingCloudId && t.cloudId === existingCloudId)
+            ? { ...t, cloudId: saved.id, workspaceId: wsId, dirty: false }
+            : t
+        )
+      );
+      const rows = await listWorkspaceProjects(wsId);
+      setCloudProjects(rows);
+      pushLog('SYSTEM', 'success', `Schéma « ${saved.title} » synchronisé dans Supabase Cloud.`);
+      notify(`Sauvegardé dans Supabase : « ${saved.title} »`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Échec sauvegarde Supabase.');
+    } finally {
+      setSavingCloud(false);
+    }
+  };
 
   const handleSaveGeminiConfig = async (next: GeminiConfig) => {
     const mode = await saveEncryptedApiKey(next.apiKey);
@@ -236,7 +560,10 @@ export const App: React.FC = () => {
     const found = DEMO_SYSTEMS.find((d) => d.id === demoId);
     if (!found) return;
     const fresh = cloneProject(found);
-    setProject(fresh);
+    setProject(fresh, true);
+    setOpenTabs((tabs) =>
+      tabs.map((t) => (t.tabId === activeTab.tabId ? { ...t, cloudId: undefined, dirty: false } : t))
+    );
     setSelectedSolidId(null);
     setSelectedJointId(null);
     setCopilotMessages([]);
@@ -257,12 +584,7 @@ export const App: React.FC = () => {
   const handleImportMechaJson = async (file: File) => {
     const text = await file.text();
     const loaded = parseMechaJson(text);
-    setProject(loaded);
-    setSelectedSolidId(null);
-    setSelectedJointId(null);
-    setLastRepairSummary(null);
-    setAdversarialReport(null);
-    setActiveWorkshop('kinematics');
+    openProjectInTab(loaded, { targetWorkshop: 'kinematics' });
     pushLog('SYSTEM', 'success', `Projet importé : ${loaded.name} (${file.name}).`);
     notify(`Projet "${loaded.name}" chargé.`);
   };
@@ -294,14 +616,20 @@ export const App: React.FC = () => {
               pct,
               steps: prev.steps.map((s, i) => ({
                 ...s,
-                status: i < idx ? 'done' : i === idx && idx < 4 ? 'active' : idx >= 4 ? 'done' : 'idle',
+                status:
+                  i < idx
+                    ? 'done'
+                    : i === idx && idx < 4
+                      ? 'active'
+                      : idx >= 4
+                        ? 'done'
+                        : 'idle',
               })),
             }));
           },
         }
       );
 
-      // Remember working Google surface for future calls
       if (resolvedSurface !== geminiConfig.resolvedSurface) {
         const updatedCfg: GeminiConfig = {
           ...geminiConfig,
@@ -314,13 +642,8 @@ export const App: React.FC = () => {
         saveGeminiConfigMeta(meta);
       }
 
-      setProject(built);
-      setSelectedSolidId(null);
-      setSelectedJointId(null);
+      openProjectInTab(built, { targetWorkshop: 'kinematics' });
       setCopilotMessages([]);
-      setLastRepairSummary(null);
-      setAdversarialReport(null);
-      setActiveWorkshop('kinematics');
       setCopilotTab('audit');
       setCopilotOpen(true);
       notify(`Modèle "${built.name}" reconstruit par Gemini !`);
@@ -347,7 +670,7 @@ export const App: React.FC = () => {
     setCopilotBusy(true);
     try {
       const res = await applyCopilotCorrection(project, msg, geminiConfig, pushLog);
-      setProject(res.updatedProject);
+      setProject(res.updatedProject, true);
       setCopilotMessages((prev) => [
         ...prev,
         {
@@ -373,7 +696,7 @@ export const App: React.FC = () => {
     setRepairBusy(true);
     try {
       const res = await autoRepairSysMLModel(project, auditReport, geminiConfig, pushLog);
-      setProject(res.updatedProject);
+      setProject(res.updatedProject, true);
       setLastRepairSummary({
         summary: res.summary,
         fixes: res.appliedFixes,
@@ -400,7 +723,7 @@ export const App: React.FC = () => {
 
   const handleAdoptChallenge = (challenge: AdversarialChallenge) => {
     const res = applyAdversarialChallenge(project, challenge);
-    setProject(res.updatedProject);
+    setProject(res.updatedProject, true);
     setAdversarialReport((prev) =>
       prev
         ? {
@@ -411,19 +734,13 @@ export const App: React.FC = () => {
           }
         : null
     );
-    pushLog(
-      'LABO',
-      'success',
-      `Variante adoptée (${challenge.id}) : ${res.changeLog}`
-    );
+    pushLog('LABO', 'success', `Variante adoptée (${challenge.id}) : ${res.changeLog}`);
     triggerReverifyPulse();
     notify(`Variante adoptée : ${challenge.title}`);
   };
 
   const handleHighlightTarget = (targetId: string, workshopHint?: WorkshopId) => {
-    if (workshopHint) {
-      setActiveWorkshop(workshopHint);
-    }
+    if (workshopHint) setActiveWorkshop(workshopHint);
     if (!targetId) return;
     if (project.solids.some((s) => s.id === targetId)) {
       setSelectedSolidId(targetId);
@@ -444,10 +761,10 @@ export const App: React.FC = () => {
 
   const handleUpdateProject = useCallback(
     (updater: (p: MechaProject) => MechaProject) => {
-      setProject((prev) => updater(prev));
+      setProject(updater, true);
       triggerReverifyPulse();
     },
-    [triggerReverifyPulse]
+    [setProject, triggerReverifyPulse]
   );
 
   const openAuditTab = () => {
@@ -455,47 +772,254 @@ export const App: React.FC = () => {
     setCopilotOpen(true);
   };
 
+  const showMultiWorkBar =
+    activeWorkshop !== 'home' && activeWorkshop !== 'spark' && activeWorkshop !== 'workspace';
+
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#070B14] text-slate-100">
-      {/* Top Aerospace HUD Header */}
-      <HeaderHUD
-        project={project}
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100">
+      {/* NEW HORIZONTAL TOP NAVIGATION BAR (No left sidebar!) */}
+      <TopNavHeader
+        activeWorkshop={activeWorkshop}
         analysis={analysis}
-        health={health}
         auditReport={auditReport}
         geminiConfig={geminiConfig}
-        openAmbiguitiesCount={openAmbiguitiesCount}
         copilotOpen={copilotOpen}
-        onSelectDemo={handleSelectDemo}
-        onOpenIngestion={() => setActiveWorkshop('ingestion')}
+        consoleOpen={consoleOpen}
+        logCount={logs.length}
+        openAmbiguitiesCount={openAmbiguitiesCount}
+        userProfile={userProfile}
+        userEmail={userEmail}
+        onlineUsers={onlineUsers}
+        onSelectWorkshop={setActiveWorkshop}
         onOpenApiModal={() => setApiModalOpen(true)}
+        onOpenAuthModal={() => setAuthModalOpen(true)}
         onToggleCopilot={() => setCopilotOpen((v) => !v)}
         onOpenAuditTab={openAuditTab}
-        onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
+        onToggleConsole={() => setConsoleOpen((v) => !v)}
       />
 
-      {/* Main Split Workspace */}
-      <div className="flex-1 min-h-0 flex overflow-hidden relative">
-        <SidebarRail
-          activeWorkshop={activeWorkshop}
-          collapsed={sidebarCollapsed}
-          mobileOpen={mobileNavOpen}
-          solids={project.solids}
-          selectedSolidId={selectedSolidId}
-          consoleOpen={consoleOpen}
-          logCount={logs.length}
-          onSelectWorkshop={setActiveWorkshop}
-          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
-          onCloseMobile={() => setMobileNavOpen(false)}
-          onSelectSolid={(id) => {
-            setSelectedSolidId(id);
-            if (id) setSelectedJointId(null);
-          }}
-          onToggleConsole={() => setConsoleOpen((v) => !v)}
-        />
+      {/* SLIM MULTI-WORK OPEN PROJECT TABS + SOLID HIGHLIGHT STRIP (inside engineering views) */}
+      {showMultiWorkBar && (
+        <div className="no-print flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-[#060b14] px-3">
+          {/* Open kinematic tabs */}
+          <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
+            {openTabs.map((t) => {
+              const act = t.tabId === activeTab.tabId;
+              return (
+                <div
+                  key={t.tabId}
+                  onClick={() => {
+                    setActiveTabId(t.tabId);
+                    setSelectedSolidId(null);
+                    setSelectedJointId(null);
+                  }}
+                  className={`group inline-flex max-w-[200px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                    act
+                      ? 'border-cyan-500/45 bg-cyan-950/40 font-semibold text-white'
+                      : 'border-transparent bg-slate-900/50 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  {t.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />}
+                  {t.cloudId && !t.dirty && (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                  )}
+                  <span className="truncate">{t.project.name}</span>
+                  {openTabs.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCloseTab(t.tabId);
+                      }}
+                      className="rounded p-0.5 text-slate-500 opacity-60 hover:bg-slate-800 hover:text-rose-400 hover:opacity-100"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() =>
+                openProjectInTab(createBlankKinematicProject(`Schéma ISO #${openTabs.length + 1}`), {
+                  targetWorkshop: 'kinematics',
+                  openBuilder: true,
+                })
+              }
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:border-cyan-400/50 hover:text-[#00F5D4]"
+              title="Nouvel onglet Multi-Work (schéma vierge ISO 3952)"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-        {/* Active Workshop Stage */}
-        <main className="flex-1 min-w-0 h-full overflow-hidden relative">
+          {/* Right side: Quick cross-workshop Solid filter pills + Cloud Save */}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden items-center gap-1 md:flex">
+              {project.solids.slice(0, 7).map((s) => {
+                const isSel = selectedSolidId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSolidId(isSel ? null : s.id);
+                      if (!isSel) setSelectedJointId(null);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-bold transition ${
+                      isSel
+                        ? 'border-white/70 bg-white/15 text-white'
+                        : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-white'
+                    }`}
+                    title={`Filtrer / Surligner ${s.id} · ${s.name}`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    {s.id}
+                  </button>
+                );
+              })}
+            </div>
+
+            {onlineUsers.length > 1 && (
+              <div className="hidden items-center -space-x-1.5 lg:flex" title="Collaborateurs en ligne">
+                {onlineUsers.slice(0, 4).map((u) => (
+                  <span
+                    key={u.userId}
+                    className="flex h-5 w-5 items-center justify-center rounded-full font-mono text-[9px] font-bold text-slate-950 ring-1 ring-slate-950"
+                    style={{ backgroundColor: u.color }}
+                    title={u.displayName}
+                  >
+                    {u.displayName.slice(0, 1).toUpperCase()}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={savingCloud}
+              onClick={() => void handleSaveProjectToCloud(project, false, activeTab.cloudId)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                userId
+                  ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400/50'
+              }`}
+              title={userId ? 'Sauvegarder cet onglet dans Supabase Cloud' : 'Connectez-vous pour sauvegarder dans le Cloud'}
+            >
+              {savingCloud ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <CloudUpload className="h-3 w-3" />
+              )}
+              <span className="hidden sm:inline">{userId ? 'Sauver' : 'Cloud'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Stage + Optional Collapsible Right Copilot Drawer */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <main className="relative h-full min-w-0 flex-1 overflow-hidden">
+          {activeWorkshop === 'home' && (
+            <div className="h-full overflow-y-auto">
+              <HomePage
+                isAuthenticated={Boolean(userId)}
+                userDisplayName={userProfile?.display_name || userEmail?.split('@')[0] || null}
+                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
+                openTabCount={openTabs.length}
+                onNavigate={setActiveWorkshop}
+                onOpenProject={(demo, openB) =>
+                  openProjectInTab(demo, {
+                    targetWorkshop: 'kinematics',
+                    openBuilder: Boolean(openB),
+                    replaceActiveIfClean: true,
+                  })
+                }
+                onStartBlankBuilder={(preselect) =>
+                  openProjectInTab(createBlankKinematicProject('Nouveau Schéma ISO 3952'), {
+                    targetWorkshop: 'kinematics',
+                    openBuilder: true,
+                    preselectJoint: preselect,
+                  })
+                }
+                onOpenAuthModal={() => setAuthModalOpen(true)}
+              />
+            </div>
+          )}
+
+          {activeWorkshop === 'spark' && (
+            <div className="h-full overflow-y-auto">
+              <CinematicsSparkWorkshop
+                geminiConfig={geminiConfig}
+                isAuthenticated={Boolean(userId)}
+                onOpenApiModal={() => setApiModalOpen(true)}
+                onOpenAuthModal={() => setAuthModalOpen(true)}
+                onOpenInEditor={(proj, target, openB) =>
+                  openProjectInTab(proj, {
+                    targetWorkshop: target,
+                    openBuilder: Boolean(openB),
+                  })
+                }
+                onSaveToCloud={(proj, isSpark) => handleSaveProjectToCloud(proj, isSpark)}
+                onLog={pushLog}
+                onNotify={notify}
+              />
+            </div>
+          )}
+
+          {activeWorkshop === 'workspace' && (
+            <div className="h-full overflow-y-auto">
+              <WorkspaceHubWorkshop
+                userId={userId}
+                profile={userProfile}
+                workspaces={workspaces}
+                activeWorkspaceId={activeWorkspaceId}
+                cloudProjects={cloudProjects}
+                openTabs={openTabs}
+                activeTabId={activeTab.tabId}
+                onlineUsers={onlineUsers}
+                loading={cloudLoading}
+                onOpenAuthModal={() => setAuthModalOpen(true)}
+                onSelectWorkspace={setActiveWorkspaceId}
+                onRefreshWorkspaces={refreshWorkspaces}
+                onOpenCloudProjectInTab={(row, openB) =>
+                  openProjectInTab(row.project_json, {
+                    targetWorkshop: 'kinematics',
+                    openBuilder: Boolean(openB),
+                    cloudId: row.id,
+                    workspaceId: row.workspace_id,
+                  })
+                }
+                onSaveActiveTabToCloud={() =>
+                  handleSaveProjectToCloud(project, false, activeTab.cloudId)
+                }
+                onCreateNewLocalTab={(proj, openB) =>
+                  openProjectInTab(proj, {
+                    targetWorkshop: 'kinematics',
+                    openBuilder: Boolean(openB),
+                  })
+                }
+                onSwitchTab={(tabId) => {
+                  setActiveTabId(tabId);
+                  setActiveWorkshop('kinematics');
+                }}
+                onCloseTab={handleCloseTab}
+                onRestoreVersionIntoTab={(cloudId, restoredProj) => {
+                  openProjectInTab(restoredProj, {
+                    targetWorkshop: 'kinematics',
+                    cloudId,
+                  });
+                  notify('Version restaurée dans un onglet !');
+                }}
+                onNotify={notify}
+              />
+            </div>
+          )}
+
           {activeWorkshop === 'ingestion' && (
             <IngestionStudio
               hasApiKey={geminiConfig.apiKey.trim().length > 0}
@@ -515,6 +1039,21 @@ export const App: React.FC = () => {
               analysis={analysis}
               selectedSolidId={selectedSolidId}
               selectedJointId={selectedJointId}
+              builderOpen={builderOpen}
+              initialBuilderJoint={initialBuilderJoint}
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
+              onToggleBuilder={setBuilderOpen}
+              onUpdateProject={handleUpdateProject}
+              onSelectDemo={(demo) => handleSelectDemo(demo.id)}
+              onNewBlank={() =>
+                openProjectInTab(createBlankKinematicProject(`Schéma ISO #${openTabs.length + 1}`), {
+                  targetWorkshop: 'kinematics',
+                  openBuilder: true,
+                })
+              }
+              onUndo={handleUndo}
+              onRedo={handleRedo}
               onSelectSolid={(id) => {
                 setSelectedSolidId(id);
                 if (id) setSelectedJointId(null);
@@ -552,7 +1091,7 @@ export const App: React.FC = () => {
               onRunAuditPrompt={(prompt) => {
                 setCopilotTab('chat');
                 setCopilotOpen(true);
-                handleCopilotSend(prompt);
+                void handleCopilotSend(prompt);
               }}
               onOpenQcAudit={openAuditTab}
               onNotify={notify}
@@ -579,6 +1118,18 @@ export const App: React.FC = () => {
             />
           )}
 
+          {activeWorkshop === 'system-design' && (
+            <div className="h-full overflow-y-auto px-3 py-3 lg:px-5 lg:py-4">
+              <SystemDesignWorkshop
+                project={project}
+                geminiConfig={geminiConfig}
+                onLog={pushLog}
+                onToast={(msg) => notify(msg)}
+                onOpenGeminiModal={() => setApiModalOpen(true)}
+              />
+            </div>
+          )}
+
           {activeWorkshop === 'export' && (
             <ExportDossierWorkshop
               project={project}
@@ -592,7 +1143,7 @@ export const App: React.FC = () => {
 
           {/* Sleek floating toast pill */}
           {toast && (
-            <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full glass-panel-cyan text-xs font-mono text-[#00F5D4] shadow-2xl pointer-events-none">
+            <div className="pointer-events-none fixed bottom-12 left-1/2 z-50 -translate-x-1/2 rounded-full glass-panel-cyan px-4 py-2 font-mono text-xs text-[#00F5D4] shadow-2xl">
               ✓ {toast}
             </div>
           )}
@@ -623,14 +1174,16 @@ export const App: React.FC = () => {
         />
       </div>
 
-      {/* Bottom Live Telemetry Console */}
-      <TelemetryConsole
-        logs={logs}
-        open={consoleOpen}
-        progress={progress}
-        onToggle={() => setConsoleOpen((v) => !v)}
-        onClear={() => setLogs([])}
-      />
+      {/* Bottom Live Telemetry Console (hidden on clean Home Page unless toggled) */}
+      {(consoleOpen || activeWorkshop !== 'home') && (
+        <TelemetryConsole
+          logs={logs}
+          open={consoleOpen}
+          progress={progress}
+          onToggle={() => setConsoleOpen((v) => !v)}
+          onClear={() => setLogs([])}
+        />
+      )}
 
       {/* Gemini API Command Panel Modal */}
       <GeminiCommandModal
@@ -639,6 +1192,17 @@ export const App: React.FC = () => {
         onClose={() => setApiModalOpen(false)}
         onSave={handleSaveGeminiConfig}
         onPurgeKey={handlePurgeKey}
+      />
+
+      {/* Supabase Account Creation / Profile Modal */}
+      <AuthModal
+        open={authModalOpen}
+        userId={userId}
+        userEmail={userEmail}
+        profile={userProfile}
+        onClose={() => setAuthModalOpen(false)}
+        onProfileUpdated={setUserProfile}
+        onNotify={notify}
       />
     </div>
   );

@@ -5,6 +5,12 @@ import {
   detectGenericSliderCrankGeometry,
   solvePlanarFourBarPose,
 } from './computationalMechanics';
+import {
+  solveCamFollower,
+  solveGenevaDrive,
+  solveToggleClamp,
+  solveWhitworthQuickReturn,
+} from './advancedSolvers';
 
 export type ProjectionView = 'xy' | 'xz' | 'yz' | 'iso';
 
@@ -55,6 +61,7 @@ export interface RenderedJoint {
   pos: Vec3;
   axisVec: Vec3;
   isAssumed?: boolean;
+  labelOffset?: { dx: number; dy: number };
 }
 
 export interface RenderedVector {
@@ -64,6 +71,7 @@ export interface RenderedVector {
   label: string;
   kind: 'velocity' | 'force';
   solidId: string;
+  labelOffset?: { dx: number; dy: number };
 }
 
 export interface RenderedFrame {
@@ -234,6 +242,14 @@ export function solveKinematics(project: MechaProject, inputVal: number): Kinema
       return solvePlanetaryGear(project, inputVal);
     case 'four-bar':
       return solveFourBar(project, inputVal);
+    case 'geneva-drive':
+      return solveGenevaDrive(project, inputVal);
+    case 'cam-follower':
+      return solveCamFollower(project, inputVal);
+    case 'whitworth-quick-return':
+      return solveWhitworthQuickReturn(project, inputVal);
+    case 'toggle-clamp':
+      return solveToggleClamp(project, inputVal);
     default:
       return solveGenericMechanism(project, inputVal);
   }
@@ -540,20 +556,21 @@ function solveScrewGripper(project: MechaProject, strokeMm: number): KinematicSn
   const vTipX = (tip1n.x - Tip1.x) / dt;
 
   const segments: RenderedSegment[] = [
-    // Chassis frame S0
-    { id: 'f-left', solidId: 'S0', p1: { x: -102, y: -40, z: 0 }, p2: { x: -102, y: 40, z: 0 }, kind: 'ground-hatched', width: 3.5 },
-    { id: 'f-top', solidId: 'S0', p1: { x: -102, y: 40, z: 0 }, p2: { x: 74, y: 40, z: 0 }, kind: 'rail' },
-    { id: 'f-bot', solidId: 'S0', p1: { x: -102, y: -40, z: 0 }, p2: { x: 74, y: -40, z: 0 }, kind: 'rail' },
-    { id: 'f-d1', solidId: 'S0', p1: { x: 74, y: 40, z: 0 }, p2: D1, kind: 'bar', width: 2.5 },
-    { id: 'f-d2', solidId: 'S0', p1: { x: 74, y: -40, z: 0 }, p2: D2, kind: 'bar', width: 2.5 },
-    { id: 'f-guide', solidId: 'S0', p1: { x: -55, y: 0, z: -14 }, p2: { x: 45, y: 0, z: -14 }, kind: 'rail' },
-    { id: 'f-axis', solidId: 'S0', p1: { x: -118, y: 0, z: 0 }, p2: { x: 185, y: 0, z: 0 }, kind: 'dashed' },
+    // Chassis frame S0 (widened vertically so anti-rotation rail L02 is cleanly separated in XY!)
+    { id: 'f-left', solidId: 'S0', p1: { x: -104, y: -46, z: 0 }, p2: { x: -104, y: 46, z: 0 }, kind: 'ground-hatched', width: 3.5 },
+    { id: 'f-top', solidId: 'S0', p1: { x: -104, y: 46, z: 0 }, p2: { x: 74, y: 46, z: 0 }, kind: 'rail' },
+    { id: 'f-bot', solidId: 'S0', p1: { x: -104, y: -46, z: 0 }, p2: { x: 74, y: -46, z: 0 }, kind: 'rail' },
+    { id: 'f-d1', solidId: 'S0', p1: { x: 74, y: 46, z: 0 }, p2: D1, kind: 'bar', width: 2.5 },
+    { id: 'f-d2', solidId: 'S0', p1: { x: 74, y: -46, z: 0 }, p2: D2, kind: 'bar', width: 2.5 },
+    { id: 'f-guide', solidId: 'S0', p1: { x: -64, y: -32, z: -10 }, p2: { x: 46, y: -32, z: -10 }, kind: 'rail' },
+    { id: 'f-axis', solidId: 'S0', p1: { x: -120, y: 0, z: 0 }, p2: { x: 188, y: 0, z: 0 }, kind: 'dashed' },
     // Screw S1
-    { id: 's1-motor', solidId: 'S1', p1: { x: -118, y: 0, z: 0 }, p2: { x: -78, y: 0, z: 0 }, kind: 'thick', width: 8 },
-    { id: 's1-screw', solidId: 'S1', p1: { x: -78, y: 0, z: 0 }, p2: { x: 48, y: 0, z: 0 }, kind: 'screw', width: 4.5, label: `p = ${pitch} mm` },
-    // Nut S2 bracket
+    { id: 's1-motor', solidId: 'S1', p1: { x: -120, y: 0, z: 0 }, p2: { x: -78, y: 0, z: 0 }, kind: 'thick', width: 8 },
+    { id: 's1-screw', solidId: 'S1', p1: { x: -78, y: 0, z: 0 }, p2: { x: 48, y: 0, z: 0 }, kind: 'screw', width: 4.5 },
+    // Nut S2 bracket + downward anti-rotation arm to rail E (L02)
     { id: 's2-vert', solidId: 'S2', p1: B2, p2: B1, kind: 'thick', width: 5 },
     { id: 's2-arm1', solidId: 'S2', p1: { x: nutX, y: 0, z: 0 }, p2: { x: nutX + 12, y: 0, z: 0 }, kind: 'thick', width: 6 },
+    { id: 's2-antirot', solidId: 'S2', p1: { x: nutX - 4, y: -10, z: 0 }, p2: { x: nutX - 4, y: -32, z: -10 }, kind: 'bar', width: 2.8 },
     // Upper link S3
     { id: 's3-link', solidId: 'S3', p1: B1, p2: C1, kind: 'thick', width: 4.2 },
     // Lower link S4
@@ -612,23 +629,23 @@ function solveScrewGripper(project: MechaProject, strokeMm: number): KinematicSn
   ];
 
   const joints: RenderedJoint[] = [
-    { id: 'L01', type: getJointType(project, 'L01', 'pivot'), solid1: 'S0', solid2: 'S1', label: 'O (L01)', pos: { x: -78, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L01', { x: 1, y: 0, z: 0 }) },
-    { id: 'L12', type: getJointType(project, 'L12', 'helicoidale'), solid1: 'S1', solid2: 'S2', label: 'A (L12)', pos: { x: nutX, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L12', { x: 1, y: 0, z: 0 }) },
-    { id: 'L02', type: getJointType(project, 'L02', 'glissiere'), solid1: 'S0', solid2: 'S2', label: 'E (L02)', pos: { x: nutX, y: 0, z: -14 }, axisVec: getJointAxis(project, 'L02', { x: 1, y: 0, z: 0 }) },
-    { id: 'L23', type: getJointType(project, 'L23', 'rotule'), solid1: 'S2', solid2: 'S3', label: 'B₁', pos: B1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L23') },
-    { id: 'L35', type: getJointType(project, 'L35', 'rotule'), solid1: 'S3', solid2: 'S5', label: 'C₁', pos: C1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L35') },
-    { id: 'L05', type: getJointType(project, 'L05', 'pivot'), solid1: 'S0', solid2: 'S5', label: 'D₁', pos: D1, axisVec: { x: 0, y: 0, z: 1 } },
-    { id: 'L24', type: getJointType(project, 'L24', 'rotule'), solid1: 'S2', solid2: 'S4', label: 'B₂', pos: B2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L24') },
-    { id: 'L46', type: getJointType(project, 'L46', 'rotule'), solid1: 'S4', solid2: 'S6', label: 'C₂', pos: C2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L46') },
-    { id: 'L06', type: getJointType(project, 'L06', 'pivot'), solid1: 'S0', solid2: 'S6', label: 'D₂', pos: D2, axisVec: { x: 0, y: 0, z: 1 } },
+    { id: 'L01', type: getJointType(project, 'L01', 'pivot'), solid1: 'S0', solid2: 'S1', label: 'O (L01)', pos: { x: -78, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L01', { x: 1, y: 0, z: 0 }), labelOffset: { dx: 0, dy: -22 } },
+    { id: 'L12', type: getJointType(project, 'L12', 'helicoidale'), solid1: 'S1', solid2: 'S2', label: `A (L12 · p=${pitch})`, pos: { x: nutX, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L12', { x: 1, y: 0, z: 0 }), labelOffset: { dx: -44, dy: -20 } },
+    { id: 'L02', type: getJointType(project, 'L02', 'glissiere'), solid1: 'S0', solid2: 'S2', label: 'E (L02)', pos: { x: nutX - 4, y: -32, z: -10 }, axisVec: getJointAxis(project, 'L02', { x: 1, y: 0, z: 0 }), labelOffset: { dx: 0, dy: 24 } },
+    { id: 'L23', type: getJointType(project, 'L23', 'rotule'), solid1: 'S2', solid2: 'S3', label: 'B₁', pos: B1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L23'), labelOffset: { dx: -16, dy: -18 } },
+    { id: 'L35', type: getJointType(project, 'L35', 'rotule'), solid1: 'S3', solid2: 'S5', label: 'C₁', pos: C1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L35'), labelOffset: { dx: 0, dy: -20 } },
+    { id: 'L05', type: getJointType(project, 'L05', 'pivot'), solid1: 'S0', solid2: 'S5', label: 'D₁', pos: D1, axisVec: { x: 0, y: 0, z: 1 }, labelOffset: { dx: 18, dy: -16 } },
+    { id: 'L24', type: getJointType(project, 'L24', 'rotule'), solid1: 'S2', solid2: 'S4', label: 'B₂', pos: B2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L24'), labelOffset: { dx: 18, dy: 16 } },
+    { id: 'L46', type: getJointType(project, 'L46', 'rotule'), solid1: 'S4', solid2: 'S6', label: 'C₂', pos: C2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L46'), labelOffset: { dx: 0, dy: 24 } },
+    { id: 'L06', type: getJointType(project, 'L06', 'pivot'), solid1: 'S0', solid2: 'S6', label: 'D₂', pos: D2, axisVec: { x: 0, y: 0, z: 1 }, labelOffset: { dx: 18, dy: 20 } },
   ];
 
   const vectors: RenderedVector[] = [
-    { id: 'v-nut', origin: { x: nutX, y: 18, z: 0 }, dir: { x: 26, y: 0, z: 0 }, label: 'V(S2/S0)', kind: 'velocity', solidId: 'S2' },
-    { id: 'v-t1', origin: Tip1, dir: { x: vTipX * 14, y: vTipY * 14, z: 0 }, label: 'V(P₁)', kind: 'velocity', solidId: 'S5' },
-    { id: 'v-t2', origin: Tip2, dir: { x: vTipX * 14, y: -vTipY * 14, z: 0 }, label: 'V(P₂)', kind: 'velocity', solidId: 'S6' },
-    { id: 'f-s1', origin: { x: Tip1.x, y: Tip1.y - 2, z: 0 }, dir: { x: 0, y: -20, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S5' },
-    { id: 'f-s2', origin: { x: Tip2.x, y: Tip2.y + 2, z: 0 }, dir: { x: 0, y: 20, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S6' },
+    { id: 'v-nut', origin: { x: nutX, y: 31, z: 0 }, dir: { x: 26, y: 0, z: 0 }, label: 'V(S2/S0)', kind: 'velocity', solidId: 'S2', labelOffset: { dx: 0, dy: -12 } },
+    { id: 'v-t1', origin: { x: Tip1.x - 3, y: Tip1.y + 4, z: 0 }, dir: { x: vTipX * 14, y: vTipY * 14, z: 0 }, label: 'V(P₁)', kind: 'velocity', solidId: 'S5', labelOffset: { dx: -26, dy: -12 } },
+    { id: 'v-t2', origin: { x: Tip2.x - 3, y: Tip2.y - 4, z: 0 }, dir: { x: vTipX * 14, y: -vTipY * 14, z: 0 }, label: 'V(P₂)', kind: 'velocity', solidId: 'S6', labelOffset: { dx: -26, dy: 16 } },
+    { id: 'f-s1', origin: { x: Tip1.x + 12, y: Math.max(18, Tip1.y + 8), z: 0 }, dir: { x: 0, y: -18, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S5', labelOffset: { dx: 34, dy: -4 } },
+    { id: 'f-s2', origin: { x: Tip2.x + 12, y: Math.min(-18, Tip2.y - 8), z: 0 }, dir: { x: 0, y: 18, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S6', labelOffset: { dx: 34, dy: 8 } },
   ];
 
   const effRatio = Math.max(0.25, Math.abs(vTipY) > 0.05 ? 1 / Math.abs(vTipY) : 1.5);

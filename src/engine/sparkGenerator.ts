@@ -1,0 +1,608 @@
+import type {
+  GeminiConfig,
+  KinematicJoint,
+  MechaProject,
+  MechanismPresetKind,
+  SolidClass,
+} from '../types/mecha';
+import {
+  DEMO_CAM_FOLLOWER,
+  DEMO_FOUR_BAR,
+  DEMO_GENEVA_DRIVE,
+  DEMO_PLANETARY_GEAR,
+  DEMO_SCREW_GRIPPER,
+  DEMO_SLIDER_CRANK,
+  DEMO_TOGGLE_CLAMP,
+  DEMO_WHITWORTH,
+  cloneProject,
+} from '../data/demoSystems';
+import { createJoint } from '../utils/mechanicalCalc';
+import {
+  callGeminiStructured,
+  sanitizeAxis,
+  sanitizeJointType,
+  type TelemetryEmitter,
+} from './geminiOrchestrator';
+
+export interface SparkGenerationOptions {
+  level: 'cpge' | 'bureau_etudes' | 'spatial_3d';
+  preferIsostatic: boolean;
+}
+
+export interface SparkHistoryItem {
+  id: string;
+  prompt: string;
+  createdAt: string;
+  mode: 'gemini' | 'local';
+  modelUsed: string;
+  project: MechaProject;
+}
+
+const SOLID_COLORS = [
+  '#64748B', // S0 ground
+  '#00F5D4', // S1 cyan
+  '#F59E0B', // S2 gold
+  '#10B981', // S3 emerald
+  '#F43F5E', // S4 rose
+  '#A78BFA', // S5 violet
+  '#38BDF8', // S6 sky
+  '#FB7185', // S7 coral
+];
+
+const VALID_PRESETS = new Set<MechanismPresetKind>([
+  'slider-crank',
+  'screw-gripper',
+  'planetary-gear',
+  'four-bar',
+  'geneva-drive',
+  'cam-follower',
+  'whitworth-quick-return',
+  'toggle-clamp',
+  'generic',
+]);
+
+export const SPARK_CURATED_PROMPTS: Array<{
+  label: string;
+  tag: string;
+  prompt: string;
+}> = [
+  {
+    label: 'Pompe à piston haute pression',
+    tag: 'Bielle-Manivelle',
+    prompt: 'Conçois une pompe à piston haute pression entraînée par un vilebrequin (R=46 mm, L=148 mm) avec guidage isostatique et soupapes de refoulement.',
+  },
+  {
+    label: 'Indexeur Croix de Malte 4 positions',
+    tag: 'Intermittent',
+    prompt: 'Modélise une table rotative d’indexation à croix de Malte 4 encoches pour ligne d’embouteillage, entrée tangentielle sans choc et verrouillage.',
+  },
+  {
+    label: 'Distribution moteur Came & Galet',
+    tag: 'Ressort & Loi s(θ)',
+    prompt: 'Système de commande de soupape par arbre à cames profilée, galet suiveur anti-frottement et ressort hélicoïdal de rappel (levée 30 mm).',
+  },
+  {
+    label: 'Étau-limeur à retour rapide',
+    tag: 'Whitworth 2:1',
+    prompt: 'Mécanisme de raboteuse / étau-limeur à coulisse oscillante de Whitworth offrant une coupe lente et un retour rapide ratio 2.1:1.',
+  },
+  {
+    label: 'Presse de bridage à genouillère',
+    tag: 'Effort ×9',
+    prompt: 'Presse pneumatique de bridage à genouillère symétrique amplifiant un effort vérin de 120 N vers plus de 900 N en fin de course.',
+  },
+  {
+    label: 'Pince robotique vis-écrou',
+    tag: 'Robotique',
+    prompt: 'Préhenseur robotisé à deux mors symétriques actionnés par vis à billes (pas 4 mm), écrou anti-rotation et double parallélogramme.',
+  },
+  {
+    label: 'Bras manipulateur SCARA 3 axes',
+    tag: 'Chaîne ouverte 3D',
+    prompt: 'Bras robot industriel SCARA à 2 articulations rotoïdes verticales (pivots z) et 1 axe vertical hélicoïdal/glissière de prise de pièce.',
+  },
+  {
+    label: 'Mécanisme d’essuie-glace',
+    tag: '4-Barres Grashof',
+    prompt: 'Système d’essuie-glace automobile par quadrilatère articulé manivelle-balancier vérifiant le critère de Grashof (h = 0 en 3D).',
+  },
+];
+
+interface RawSparkResponse {
+  name?: string;
+  subtitle?: string;
+  domain?: string;
+  description?: string;
+  preset?: string;
+  dimensions?: Record<string, number>;
+  inputParam?: {
+    label?: string;
+    symbol?: string;
+    unit?: string;
+    min?: number;
+    max?: number;
+    defaultValue?: number;
+    step?: number;
+    drivenJointId?: string;
+  };
+  solids?: Array<{
+    id?: string;
+    name?: string;
+    color?: string;
+    isGround?: boolean;
+    role?: string;
+    components?: string[];
+    material?: string;
+  }>;
+  joints?: Array<{
+    id?: string;
+    name?: string;
+    type?: string;
+    solid1?: string;
+    solid2?: string;
+    centerLabel?: string;
+    center?: { x?: number; y?: number; z?: number };
+    axis?: string;
+    secondaryAxis?: string;
+    pitchMm?: number;
+    gearRatio?: number;
+    isAssumed?: boolean;
+    geometricCondition?: string;
+    notes?: string;
+  }>;
+  requirements?: Array<{
+    id?: string;
+    title?: string;
+    text?: string;
+    type?: string;
+    criterion?: string;
+    targetValue?: number;
+    unit?: string;
+  }>;
+  auditNotes?: string[];
+}
+
+/**
+ * Generates a complete, animated ISO 3952 MechaProject from a text prompt
+ * using Gemini API (or an intelligent high-fidelity local synthesizer offline).
+ */
+export async function generateSparkMechanism(
+  prompt: string,
+  geminiConfig: GeminiConfig,
+  options: SparkGenerationOptions,
+  onLog?: TelemetryEmitter
+): Promise<{ project: MechaProject; mode: 'gemini' | 'local'; modelUsed: string }> {
+  const clean = prompt.trim();
+  if (!clean) {
+    throw new Error('Veuillez saisir une description du système mécanique à créer.');
+  }
+
+  if (!geminiConfig.apiKey.trim()) {
+    onLog?.('CINÉMATIQUE', 'info', `Spark Local : synthèse cinématique pour « ${clean.slice(0, 60)} »…`);
+    const localProj = synthesizeLocalSparkProject(clean, options);
+    onLog?.('CINÉMATIQUE', 'success', `Spark Local : « ${localProj.name} » (${localProj.solids.length} solides, ${localProj.joints.length} liaisons ISO).`);
+    return { project: localProj, mode: 'local', modelUsed: 'Spark Local Engine v2' };
+  }
+
+  onLog?.('CINÉMATIQUE', 'info', `Cinematics Spark IA (${geminiConfig.model}) : conception de « ${clean.slice(0, 70)} »…`);
+
+  const levelHint =
+    options.level === 'cpge'
+      ? 'Niveau CPGE (MPSI/PCSI/PSI/PT) : schéma clair 3 à 7 classes d’équivalence S0..Sn, notation rigoureuse, conditions géométriques exactes.'
+      : options.level === 'spatial_3d'
+        ? 'Système spatial 3D : exploite les 3 coordonnées (x,y,z) non nulles et les axes x, y, z.'
+        : 'Bureau d’Études industriel : matériaux réalistes, sous-ensembles précis, 4 à 8 solides.';
+
+  const systemInstruction = `Tu es CINEMATICS SPARK, architecte principal en génie mécanique, schématisation cinématique normalisée ISO 3952 et SysML.
+À partir du prompt utilisateur, génère en JSON STRICT et en FRANÇAIS un mécanisme complet, cohérent et animable.
+
+${levelHint}
+${options.preferIsostatic ? 'PRIORITÉ : privilégie une modélisation isostatique (h = 0 en 3D ou h_plan = 0 en plan) en substituant judicieusement rotule / linéaire annulaire / pivot glissant si nécessaire.' : 'Modélise les liaisons technologiques réelles même si hyperstatiques (note les hypothèses dans auditNotes).'}
+
+RÈGLE CRUCIALE DE SOLVEUR (champ "preset") :
+- Si le système correspond clairement à un solveur analytique haute fidélité, choisis :
+  * "slider-crank" (moteur piston, pompe à piston, compresseur bielle-manivelle) -> dimensions { R, L }
+  * "screw-gripper" (pince robotique vis-écrou, préhenseur symétrique) -> dimensions { pitch }
+  * "planetary-gear" (train épicycloïdal, réducteur planétaire) -> dimensions { z0, z1, z2, module }
+  * "four-bar" (4-barres Grashof, essuie-glace, suspension quadrilatère) -> dimensions { a, b, c, d }
+  * "geneva-drive" (croix de Malte, indexeur intermittent Genève) -> dimensions { slots, crankR }
+  * "cam-follower" (came + galet/poussoir + ressort, distribution soupape) -> dimensions { baseR, lift, rollerR }
+  * "whitworth-quick-return" (étau-limeur, retour rapide, coulisse oscillante) -> dimensions { crankR, centerDist, armLen, linkLen }
+  * "toggle-clamp" (presse/bride à genouillère) -> dimensions { L1, L2 }
+  IMPORTANT : si tu choisis l'un de ces 8 presets, utilise EXACTEMENT les IDs de solides (S0, S1, ...) et de liaisons correspondants, OU utilise "generic" pour tout autre mécanisme original (robot SCARA, bras 6 axes, suspension MacPherson, grue, cric losange, portique, pédalier, cardan, etc.) !
+- Pour "generic" : place les coordonnées center {x, y, z} en mm entre -150 et +150 pour former un dessin cinématique SUPER LISIBLE, bien étalé, sans points confondus ! Chaque solide mobile doit être relié par des liaisons valides (graphe connexe depuis S0).
+
+Types de liaisons ISO autorisés (champ "type") :
+encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage.
+Axes autorisés : x, y, z, -x, -y, -z.
+
+Renvoie UNIQUEMENT un objet JSON valide avec les champs :
+{
+  "name": string,
+  "subtitle": string,
+  "domain": string,
+  "description": string,
+  "preset": string,
+  "dimensions": object,
+  "inputParam": { "label": string, "symbol": string, "unit": string, "min": number, "max": number, "defaultValue": number, "step": number, "drivenJointId": string },
+  "solids": [{ "id": "S0", "name": string, "isGround": boolean, "role": string, "components": string[], "material": string }],
+  "joints": [{ "id": "L01", "name": string, "type": string, "solid1": "S0", "solid2": "S1", "centerLabel": "O", "center": {"x":0,"y":0,"z":0}, "axis": "z", "pitchMm": number?, "gearRatio": number?, "isAssumed": boolean?, "geometricCondition": string, "notes": string? }],
+  "requirements": [{ "id": "REQ-1.0", "title": string, "text": string, "type": "Fonctionnelle"|"Performance"|"Contrainte"|"Sécurité", "criterion": string, "targetValue": number?, "unit": string? }],
+  "auditNotes": string[]
+}`;
+
+  const { data } = await callGeminiStructured<RawSparkResponse>(
+    geminiConfig,
+    systemInstruction,
+    [{ text: `Conçois le schéma cinématique ISO 3952 et le schéma des liaisons complets pour : ${clean}` }],
+    undefined,
+    onLog
+  );
+
+  const built = normalizeSparkResponse(data, clean);
+  onLog?.(
+    'CINÉMATIQUE',
+    'success',
+    `Spark IA prêt : « ${built.name} » (${built.solids.length} solides, ${built.joints.length} liaisons, solveur ${built.kinematics.preset}).`
+  );
+  return { project: built, mode: 'gemini', modelUsed: geminiConfig.model };
+}
+
+function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: string): MechaProject {
+  const today = new Date().toISOString().slice(0, 10);
+  const rawPreset = (raw.preset ?? 'generic') as MechanismPresetKind;
+  const preset: MechanismPresetKind = VALID_PRESETS.has(rawPreset) ? rawPreset : 'generic';
+
+  // If Gemini returned one of the 8 analytical presets without full matching joint IDs, merge gracefully onto template
+  const presetMap: Partial<Record<MechanismPresetKind, MechaProject>> = {
+    'slider-crank': DEMO_SLIDER_CRANK,
+    'screw-gripper': DEMO_SCREW_GRIPPER,
+    'planetary-gear': DEMO_PLANETARY_GEAR,
+    'four-bar': DEMO_FOUR_BAR,
+    'geneva-drive': DEMO_GENEVA_DRIVE,
+    'cam-follower': DEMO_CAM_FOLLOWER,
+    'whitworth-quick-return': DEMO_WHITWORTH,
+    'toggle-clamp': DEMO_TOGGLE_CLAMP,
+  };
+
+  const rawSolids = Array.isArray(raw.solids) && raw.solids.length >= 2 ? raw.solids : [];
+  const rawJoints = Array.isArray(raw.joints) && raw.joints.length >= 1 ? raw.joints : [];
+
+  if (preset !== 'generic' && presetMap[preset] && rawJoints.length < 3) {
+    const base = cloneProject(presetMap[preset]!);
+    base.id = `spark-${Date.now().toString(36)}`;
+    base.name = raw.name?.trim() || base.name;
+    base.subtitle = raw.subtitle?.trim() || `Généré par Cinematics Spark · ${base.subtitle}`;
+    base.domain = raw.domain?.trim() || base.domain;
+    base.sourceSummary = `Prompt Spark : ${originalPrompt}`;
+    base.updatedAt = today;
+    if (raw.dimensions && typeof raw.dimensions === 'object') {
+      base.kinematics.dimensions = { ...base.kinematics.dimensions, ...raw.dimensions };
+    }
+    return base;
+  }
+
+  const solids: SolidClass[] =
+    rawSolids.length >= 2
+      ? rawSolids.map((s, idx) => {
+          const nm = s.name?.trim() || (idx === 0 ? 'Bâti fixe' : `Solide S${idx}`);
+          return {
+            id: s.id?.trim() || `S${idx}`,
+            name: nm,
+            shortName: nm.slice(0, 11),
+            color: s.color && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : SOLID_COLORS[idx % SOLID_COLORS.length],
+            isGround: idx === 0 ? true : Boolean(s.isGround),
+            role: s.role?.trim() || (idx === 0 ? 'Référentiel fixe' : 'Corps mobile'),
+            parts: Array.isArray(s.components) && s.components.length > 0 ? s.components.map(String) : [nm],
+            material: s.material?.trim() || 'Acier',
+          };
+        })
+      : [
+          { id: 'S0', name: 'Bâti fixe', shortName: 'Bâti', color: '#64748B', isGround: true, role: 'Support principal', parts: ['Châssis'], material: 'Acier' },
+          { id: 'S1', name: 'Entrée motrice', shortName: 'Moteur', color: '#00F5D4', isGround: false, role: 'Actionneur', parts: ['Arbre'], material: 'Acier 42CrMo4' },
+          { id: 'S2', name: 'Effecteur', shortName: 'Sortie', color: '#F59E0B', isGround: false, role: 'Sortie utile', parts: ['Bras'], material: 'Alu 6061' },
+        ];
+
+  if (!solids.some((s) => s.isGround)) solids[0].isGround = true;
+  const solidIds = new Set(solids.map((s) => s.id));
+
+  const joints: KinematicJoint[] = rawJoints
+    .filter((j) => j.solid1 && j.solid2 && solidIds.has(j.solid1) && solidIds.has(j.solid2) && j.solid1 !== j.solid2)
+    .map((j, idx) =>
+      createJoint({
+        id: j.id?.trim() || `L${idx + 1}`,
+        name: j.name?.trim() || `Liaison ${idx + 1}`,
+        type: sanitizeJointType(j.type ?? 'pivot'),
+        solid1: j.solid1!,
+        solid2: j.solid2!,
+        centerLabel: j.centerLabel?.trim() || String.fromCharCode(65 + (idx % 20)),
+        position: {
+          x: clampNum(j.center?.x, -165, 165, -80 + idx * 52),
+          y: clampNum(j.center?.y, -110, 110, (idx % 2 === 0 ? 1 : -1) * 28),
+          z: clampNum(j.center?.z, -80, 80, 0),
+        },
+        axis: sanitizeAxis(j.axis ?? 'z'),
+        secondaryAxis: j.secondaryAxis ? sanitizeAxis(j.secondaryAxis) : undefined,
+        pitchMm: typeof j.pitchMm === 'number' && j.pitchMm > 0 ? j.pitchMm : undefined,
+        gearRatio: typeof j.gearRatio === 'number' && j.gearRatio !== 0 ? j.gearRatio : undefined,
+        isAssumed: Boolean(j.isAssumed),
+        confidence: 92,
+        geometricCondition: j.geometricCondition?.trim() || 'Condition nominale issue de Spark IA',
+        notes: j.notes?.trim(),
+      })
+    );
+
+  // If Gemini chose an analytical preset, verify its required core joint count; otherwise use generic BFS so every custom joint shows!
+  const effectivePreset: MechanismPresetKind =
+    preset !== 'generic' &&
+    presetMap[preset] &&
+    presetMap[preset]!.joints.every((tj) => joints.some((j) => j.id === tj.id))
+      ? preset
+      : 'generic';
+
+  const finalJoints =
+    joints.length >= 1
+      ? joints
+      : [
+          createJoint({
+            id: 'L01',
+            name: 'Pivot moteur',
+            type: 'pivot',
+            solid1: solids[0].id,
+            solid2: solids[1].id,
+            centerLabel: 'O',
+            center: { x: -60, y: 0, z: 0 },
+            axis: 'z',
+            confidence: 90,
+            geometricCondition: 'Axe (O,z)',
+          }),
+        ];
+
+  const drivenDefault = finalJoints.find((j) => j.solid1 === solids[0].id || j.solid2 === solids[0].id)?.id ?? finalJoints[0].id;
+  const isTranslationalDriven = finalJoints.find((j) => j.id === drivenDefault)?.type === 'glissiere';
+
+  const reqs =
+    Array.isArray(raw.requirements) && raw.requirements.length > 0
+      ? raw.requirements.map((r, idx) => ({
+          id: r.id?.trim() || `REQ-${idx + 1}.0`,
+          title: r.title?.trim() || `Exigence ${idx + 1}`,
+          text: r.text?.trim() || 'Exigence système issue du prompt Spark.',
+          type: (['Fonctionnelle', 'Performance', 'Contrainte', 'Sécurité'].includes(String(r.type))
+            ? r.type
+            : 'Fonctionnelle') as MechaProject['requirements'][number]['type'],
+          criterion: r.criterion?.trim() || 'À valider',
+          targetValue: typeof r.targetValue === 'number' ? r.targetValue : undefined,
+          unit: r.unit?.trim() || '',
+          status: 'Vérifié' as const,
+          satisfiedBy: ['BLK-SYS'],
+          verifiedBy: 'Simulation Spark ISO 3952',
+        }))
+      : [
+          {
+            id: 'REQ-1.0',
+            title: 'Cinématique principale',
+            text: `Réaliser la fonction mécanique décrite : ${originalPrompt}`,
+            type: 'Fonctionnelle' as const,
+            criterion: 'm_u ≥ 1',
+            targetValue: 1,
+            unit: 'ddl',
+            status: 'Vérifié' as const,
+            satisfiedBy: ['BLK-SYS'],
+            verifiedBy: 'Solveur Cinématique',
+          },
+        ];
+
+  const bddBlocks: MechaProject['bddBlocks'] = [
+    {
+      id: 'BLK-SYS',
+      name: raw.name?.trim() || 'Système Spark',
+      stereotype: 'system',
+      solidIds: solids.map((s) => s.id),
+      values: [
+        { name: 'nb_solides', value: solids.length, unit: '' },
+        { name: 'nb_liaisons', value: finalJoints.length, unit: '' },
+      ],
+      operations: ['animerMecanisme()'],
+      parts: solids.filter((s) => !s.isGround).map((s) => s.name),
+    },
+    ...solids
+      .filter((s) => !s.isGround)
+      .slice(0, 6)
+      .map((s, idx) => ({
+        id: `BLK-${s.id}`,
+        name: s.name,
+        stereotype: (idx === 0 ? 'actuator' : 'mechanical') as 'actuator' | 'mechanical',
+        solidIds: [s.id],
+        values: [],
+        operations: [s.role.slice(0, 28)],
+        parts: s.parts,
+      })),
+  ];
+
+  const bddRelations: MechaProject['bddRelations'] = bddBlocks.slice(1).map((b, i) => ({
+    id: `rel-${i + 1}`,
+    from: 'BLK-SYS',
+    to: b.id,
+    type: 'composition',
+    multiplicity: '1',
+  }));
+
+  const ibdSlice = bddBlocks.slice(1, 5);
+  const ibdParts: MechaProject['ibd']['parts'] = ibdSlice.map((b, i) => ({
+    id: `ib-${b.id}`,
+    name: b.name,
+    typeName: i === 0 ? 'Actionneur' : 'Sous-ensemble',
+    blockId: b.id,
+    solidIds: b.solidIds,
+    chain: 'energie',
+    chainRole: i === 0 ? 'convertir' : i === ibdSlice.length - 1 ? 'agir' : 'transmettre',
+    x: 60 + i * 210,
+    y: 120,
+    width: 170,
+    height: 82,
+    ports: [
+      ...(i > 0
+        ? [{ id: `p-in-${i}`, name: 'In', kind: 'FlowPort' as const, side: 'left' as const, offsetPct: 50, direction: 'in' as const, nature: 'energy' as const }]
+        : []),
+      ...(i < ibdSlice.length - 1
+        ? [{ id: `p-out-${i}`, name: 'Out', kind: 'FlowPort' as const, side: 'right' as const, offsetPct: 50, direction: 'out' as const, nature: 'energy' as const }]
+        : []),
+    ],
+  }));
+
+  const ibdConnectors: MechaProject['ibd']['connectors'] = ibdParts.slice(0, -1).map((blk, i) => ({
+    id: `ic-${i + 1}`,
+    fromPartId: blk.id,
+    fromPortId: `p-out-${i}`,
+    toPartId: ibdParts[i + 1].id,
+    toPortId: `p-in-${i + 1}`,
+    label: 'Puissance méca.',
+    nature: 'energy' as const,
+    subType: 'Énergie mécanique (ω, C)',
+  }));
+
+  const projTitle = raw.name?.trim() || originalPrompt.slice(0, 44);
+  return {
+    id: `spark-${Date.now().toString(36)}`,
+    version: '2.0',
+    name: projTitle,
+    subtitle: raw.subtitle?.trim() || 'Généré par Cinematics Spark IA · ISO 3952',
+    domain: raw.domain?.trim() || 'Ingénierie Mécanique',
+    sourceType: 'demo',
+    sourceSummary: `Cinematics Spark IA — Prompt : « ${originalPrompt} »`,
+    createdAt: today,
+    updatedAt: today,
+    sourceClarity: 94,
+    mu: 1,
+    mi: 0,
+    pedagogicalNotes:
+      Array.isArray(raw.auditNotes) && raw.auditNotes.length > 0
+        ? raw.auditNotes.map(String).join(' ')
+        : 'Schéma cinématique & graphe des liaisons synthétisés automatiquement par Cinematics Spark.',
+    loopExplanations: [],
+    visionDetections: [],
+    solids,
+    joints: finalJoints,
+    kinematics: {
+      preset: effectivePreset,
+      inputParam: {
+        id: 'q',
+        label: raw.inputParam?.label?.trim() || (isTranslationalDriven ? 'Course d’entrée x' : 'Angle moteur θ'),
+        symbol: raw.inputParam?.symbol?.trim() || (isTranslationalDriven ? 'x' : 'θ'),
+        unit: raw.inputParam?.unit?.trim() || (isTranslationalDriven ? 'mm' : '°'),
+        min: typeof raw.inputParam?.min === 'number' ? raw.inputParam.min : 0,
+        max: typeof raw.inputParam?.max === 'number' ? raw.inputParam.max : isTranslationalDriven ? 50 : 360,
+        defaultValue: typeof raw.inputParam?.defaultValue === 'number' ? raw.inputParam.defaultValue : isTranslationalDriven ? 20 : 35,
+        step: typeof raw.inputParam?.step === 'number' && raw.inputParam.step > 0 ? raw.inputParam.step : 1,
+        drivenJointId:
+          raw.inputParam?.drivenJointId && finalJoints.some((j) => j.id === raw.inputParam!.drivenJointId)
+            ? raw.inputParam.drivenJointId
+            : drivenDefault,
+      },
+      dimensions: raw.dimensions ?? {},
+      segments: [],
+      description: raw.description?.trim() || `Modèle cinématique généré pour : ${originalPrompt}`,
+    },
+    requirements: reqs,
+    bddBlocks,
+    bddRelations,
+    ibd: {
+      systemFrameName: projTitle,
+      externalInputs: [{ id: 'in-1', label: 'Énergie motrice', nature: 'energy', y: 160 }],
+      externalOutputs: [{ id: 'out-1', label: 'Mouvement utile', nature: 'energy', y: 160 }],
+      parts: ibdParts,
+      connectors: ibdConnectors,
+    },
+    ambiguities: [],
+  };
+}
+
+function clampNum(v: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+/** Smart offline synthesizer matching rich analytical templates OR constructing articulated SCARA/robot/crane chains. */
+function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOptions): MechaProject {
+  const low = prompt.toLowerCase();
+  const today = new Date().toISOString().slice(0, 10);
+
+  let base: MechaProject | null = null;
+  if (/malte|gen[eè]ve|index|intermittent|plateau rotatif/.test(low)) {
+    base = cloneProject(DEMO_GENEVA_DRIVE);
+  } else if (/came|soupape|galet|ressort|distribution|lobe/.test(low)) {
+    base = cloneProject(DEMO_CAM_FOLLOWER);
+  } else if (/whitworth|retour rapide|limeur|raboteuse|coulisse oscillante/.test(low)) {
+    base = cloneProject(DEMO_WHITWORTH);
+  } else if (/genouill[eè]re|bridage|presse|toggle|serrage fort|emboutissage/.test(low)) {
+    base = cloneProject(DEMO_TOGGLE_CLAMP);
+  } else if (/pince|pr[eé]henseur|mors|vis[- ]?[eé]crou|cric|serre/.test(low)) {
+    base = cloneProject(DEMO_SCREW_GRIPPER);
+  } else if (/[eé]picyclo|plan[eé]taire|engrenage|r[eé]ducteur|diff[eé]rentiel|pignon|bo[iî]te/.test(low)) {
+    base = cloneProject(DEMO_PLANETARY_GEAR);
+  } else if (/4[- ]?barres|quadrilat[eè]re|grashof|essuie[- ]?glace|parall[eé]logramme|suspension|balancier/.test(low)) {
+    base = cloneProject(DEMO_FOUR_BAR);
+  } else if (/piston|pompe|compresseur|bielle|manivelle|vilebrequin|moteur|thermique/.test(low)) {
+    base = cloneProject(DEMO_SLIDER_CRANK);
+  }
+
+  if (base) {
+    base.id = `spark-local-${Date.now().toString(36)}`;
+    const cleanTitle = prompt.length > 46 ? `${prompt.slice(0, 44).trim()}…` : prompt;
+    base.name = cleanTitle;
+    base.subtitle = `Spark Instantané · Solveur analytique ${base.kinematics.preset}`;
+    base.sourceSummary = `Prompt Spark (mode local) : « ${prompt} »`;
+    base.updatedAt = today;
+    base.pedagogicalNotes = `${base.pedagogicalNotes} Mode local : ajoutez votre clé API Gemini pour générer des topologies 100 % sur-mesure.`;
+    return base;
+  }
+
+  // Synthesize a crisp articulated SCARA / industrial robot arm (open chain 3D!)
+  const is3D = options.level === 'spatial_3d' || /scara|robot|bras|grue|manipulateur|portique/.test(low);
+  const solids: SolidClass[] = [
+    { id: 'S0', name: 'Embase fixe', shortName: 'Embase', color: '#64748B', isGround: true, role: 'Socle boulonné au sol', parts: ['Colonne base'], material: 'Fonte' },
+    { id: 'S1', name: 'Bras épaule S1', shortName: 'Épaule', color: '#00F5D4', isGround: false, role: 'Rotation primaire θ₁', parts: ['Bras L₁ = 95 mm'], material: 'Alu 7075' },
+    { id: 'S2', name: 'Avant-bras S2', shortName: 'Av-bras', color: '#F59E0B', isGround: false, role: 'Rotation secondaire θ₂', parts: ['Bras L₂ = 78 mm'], material: 'Alu 7075' },
+    { id: 'S3', name: 'Effecteur / Broche S3', shortName: 'Outil', color: '#10B981', isGround: false, role: is3D ? 'Translation verticale Z' : 'Positionnement outil', parts: ['Pince / Outil'], material: 'Acier inox' },
+  ];
+  const joints: KinematicJoint[] = [
+    createJoint({ id: 'L01', name: 'Pivot épaule', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O', position: { x: -75, y: -15, z: 0 }, axis: 'z', confidence: 96, geometricCondition: 'Axe vertical (O,z)' }),
+    createJoint({ id: 'L12', name: 'Pivot coude', type: 'pivot', solid1: 'S1', solid2: 'S2', centerLabel: 'A', position: { x: 10, y: 42, z: is3D ? 18 : 0 }, axis: 'z', confidence: 95, geometricCondition: 'Parallèle à (O,z)' }),
+    createJoint({ id: 'L23', name: is3D ? 'Axe outil vertical' : 'Pivot poignet', type: is3D ? 'pivot_glissant' : 'pivot', solid1: 'S2', solid2: 'S3', centerLabel: 'B', position: { x: 86, y: 12, z: is3D ? -14 : 0 }, axis: is3D ? 'y' : 'z', confidence: 94, geometricCondition: 'Chaîne ouverte isostatique (h = 0)' }),
+  ];
+
+  return normalizeSparkResponse(
+    {
+      name: prompt.length > 46 ? `${prompt.slice(0, 44).trim()}…` : prompt,
+      subtitle: 'Spark Instantané · Chaîne articulée ISO 3952 (h = 0)',
+      domain: 'Robotique / Mécanique',
+      description: `Chaîne cinématique articulée générée pour : ${prompt}`,
+      preset: 'generic',
+      solids: solids.map((s) => ({
+        id: s.id,
+        name: s.name,
+        color: s.color,
+        isGround: s.isGround,
+        role: s.role,
+        components: s.parts,
+        material: s.material,
+      })),
+      joints: joints.map((j) => ({
+        id: j.id,
+        name: j.name,
+        type: j.type,
+        solid1: j.solid1,
+        solid2: j.solid2,
+        centerLabel: j.centerLabel,
+        center: j.position,
+        axis: j.axis,
+        geometricCondition: j.geometricCondition,
+      })),
+      auditNotes: [
+        'Chaîne ouverte isostatique (γ = 0, h = 0) : configurez votre clé API Gemini pour des mécanismes complexes multi-boucles sur-mesure.',
+      ],
+    },
+    prompt
+  );
+}

@@ -12,8 +12,10 @@ import {
   ZoomOut,
   ExternalLink,
   Sigma,
+  PenTool,
+  Activity,
 } from 'lucide-react';
-import type { MechanicalAnalysis, MechaProject } from '../../types/mecha';
+import type { JointType, MechanicalAnalysis, MechaProject } from '../../types/mecha';
 import {
   buildGearToothPoints,
   getJointSymbolProjection,
@@ -24,15 +26,27 @@ import {
 } from '../../engine/kinematicEngine';
 import { computeComputationalMechanics } from '../../engine/computationalMechanics';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
-import { buildKinematicTorsorLatex, JOINT_CATALOG } from '../../utils/mechanicalCalc';
+import { buildKinematicTorsorLatex, createJoint, JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
+import { DEMO_SYSTEMS } from '../../data/demoSystems';
+import { IsoBuilderDock, type BuilderToolState } from '../kinematics/IsoBuilderDock';
 
 interface KinematicWorkshopProps {
   project: MechaProject;
   analysis: MechanicalAnalysis;
   selectedSolidId: string | null;
   selectedJointId: string | null;
+  builderOpen?: boolean;
+  initialBuilderJoint?: JointType;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onToggleBuilder?: (open: boolean) => void;
+  onUpdateProject?: (updater: (p: MechaProject) => MechaProject) => void;
+  onSelectDemo?: (demo: MechaProject) => void;
+  onNewBlank?: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
   onSelectSolid: (id: string | null) => void;
   onSelectJoint: (id: string | null) => void;
   onOpenJointWorkshop: (jointId: string) => void;
@@ -47,6 +61,16 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   analysis,
   selectedSolidId,
   selectedJointId,
+  builderOpen = false,
+  initialBuilderJoint,
+  canUndo = false,
+  canRedo = false,
+  onToggleBuilder,
+  onUpdateProject,
+  onSelectDemo,
+  onNewBlank,
+  onUndo,
+  onRedo,
   onSelectSolid,
   onSelectJoint,
   onOpenJointWorkshop,
@@ -57,6 +81,37 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<ProjectionView>('xy');
+  const [localBuilderOpen, setLocalBuilderOpen] = useState(builderOpen);
+  const isBuilderVisible = onToggleBuilder ? builderOpen : localBuilderOpen;
+  const setBuilderVisible = (next: boolean) => {
+    if (onToggleBuilder) onToggleBuilder(next);
+    else setLocalBuilderOpen(next);
+  };
+  const [showLiveScope, setShowLiveScope] = useState(false);
+  const [builderTool, setBuilderTool] = useState<BuilderToolState>({
+    mode: initialBuilderJoint ? 'place_joint' : 'select',
+    jointType: initialBuilderJoint ?? 'pivot',
+    solid1: project.solids[0]?.id ?? 'S0',
+    solid2: project.solids[1]?.id ?? project.solids[0]?.id ?? 'S1',
+    axis: 'z',
+  });
+  const dragJointRef = useRef<{ jointId: string } | null>(null);
+
+  useEffect(() => {
+    if (initialBuilderJoint) {
+      setBuilderTool((t) => ({ ...t, mode: 'place_joint', jointType: initialBuilderJoint }));
+    }
+  }, [initialBuilderJoint]);
+
+  useEffect(() => {
+    setBuilderTool((t) => ({
+      ...t,
+      solid1: project.solids.some((s) => s.id === t.solid1) ? t.solid1 : (project.solids[0]?.id ?? 'S0'),
+      solid2: project.solids.some((s) => s.id === t.solid2)
+        ? t.solid2
+        : (project.solids[1]?.id ?? project.solids[0]?.id ?? 'S0'),
+    }));
+  }, [project.id, project.solids]);
   const [camera, setCamera] = useState<Camera3D>({
     yawDeg: -28,
     pitchDeg: 22,
@@ -169,7 +224,91 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const solidColor = (id: string) => solidMap.get(id)?.color ?? '#94A3B8';
   const solidDimmed = (id: string) => Boolean(selectedSolidId && selectedSolidId !== id);
 
+  const clientToWorld2D = (clientX: number, clientY: number): { x: number; y: number; z: number } => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0, z: 0 };
+    const rect = svg.getBoundingClientRect();
+    const sx = ((clientX - rect.left) / Math.max(1, rect.width)) * VIEW_WIDTH;
+    const sy = ((clientY - rect.top) / Math.max(1, rect.height)) * VIEW_HEIGHT;
+    const cx = VIEW_WIDTH / 2 + camera.panX;
+    const cy = VIEW_HEIGHT / 2 + camera.panY;
+    const u = (sx - cx) / Math.max(0.2, camera.scale);
+    const v = -(sy - cy) / Math.max(0.2, camera.scale);
+    const snap5 = (n: number) => Math.round(n / 5) * 5;
+    const wb = snapshot.worldBounds;
+    if (view === 'xz') return { x: snap5(wb.cx + u), y: snap5(wb.cy), z: snap5(wb.cz + v) };
+    if (view === 'yz') return { x: snap5(wb.cx), y: snap5(wb.cy + u), z: snap5(wb.cz + v) };
+    return { x: snap5(wb.cx + u), y: snap5(wb.cy + v), z: 0 };
+  };
+
+  // Precompute live telemetry sweep curve when scope is open
+  const liveScopeData = useMemo(() => {
+    if (!showLiveScope) return null;
+    const N = 48;
+    const pts: Array<{ t: number; y: number }> = [];
+    const label = snapshot.telemetry[1]?.label ?? snapshot.telemetry[0]?.label ?? 'Sortie';
+    const unit = snapshot.telemetry[1]?.unit ?? snapshot.telemetry[0]?.unit ?? '';
+    for (let i = 0; i <= N; i++) {
+      const t = inputDef.min + ((inputDef.max - inputDef.min) * i) / N;
+      const s = solveKinematics(project, t);
+      const raw = String(s.telemetry[1]?.value ?? s.telemetry[0]?.value ?? '0').replace(/[^0-9eE.+-]/g, '');
+      const y = Number.isFinite(Number(raw)) ? Number(raw) : 0;
+      pts.push({ t, y });
+    }
+    const ys = pts.map((p) => p.y);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    return { pts, minY, maxY: maxY === minY ? minY + 1 : maxY, label, unit };
+  }, [showLiveScope, project, inputDef.min, inputDef.max, snapshot.telemetry]);
+
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    // ISO 3952 Symbol Placement Mode: click anywhere on grid to drop joint!
+    if (isBuilderVisible && builderTool.mode === 'place_joint' && onUpdateProject) {
+      const worldPt = clientToWorld2D(e.clientX, e.clientY);
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let nextIdx = project.joints.length + 1;
+      let jId = `L${String(nextIdx).padStart(2, '0')}`;
+      while (project.joints.some((j) => j.id === jId)) {
+        nextIdx++;
+        jId = `L${String(nextIdx).padStart(2, '0')}`;
+      }
+      const centerLabel =
+        letters[(project.joints.length) % letters.length] +
+        (project.joints.length >= 26 ? String(Math.floor(project.joints.length / 26)) : '');
+      const s1 = builderTool.solid1 || project.solids[0]?.id || 'S0';
+      let s2 = builderTool.solid2 || project.solids[1]?.id || 'S1';
+      if (s2 === s1) {
+        s2 = project.solids.find((s) => s.id !== s1)?.id ?? s1;
+      }
+      const created = createJoint({
+        id: jId,
+        type: builderTool.jointType,
+        solid1: s1,
+        solid2: s2,
+        centerLabel,
+        center: worldPt,
+        axis: builderTool.axis,
+      });
+      onUpdateProject((p) => ({
+        ...p,
+        kinematics: {
+          ...p.kinematics,
+          preset: 'generic',
+          inputParam: {
+            ...p.kinematics.inputParam,
+            drivenJointId: p.joints.length === 0 ? created.id : p.kinematics.inputParam.drivenJointId,
+          },
+        },
+        joints: [...p.joints, created],
+        updatedAt: new Date().toISOString().slice(0, 10),
+      }));
+      onSelectJoint(created.id);
+      onNotify(
+        `${JOINT_CATALOG[created.type].label} ${created.id} (${created.centerLabel}) posée entre ${s1} et ${s2} !`
+      );
+      return;
+    }
+
     if ((e.target as HTMLElement).dataset?.interactive === 'true') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -184,6 +323,16 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragJointRef.current && onUpdateProject) {
+      const targetId = dragJointRef.current.jointId;
+      const worldPt = clientToWorld2D(e.clientX, e.clientY);
+      onUpdateProject((p) => ({
+        ...p,
+        kinematics: { ...p.kinematics, preset: 'generic' },
+        joints: p.joints.map((j) => (j.id === targetId ? { ...j, position: worldPt } : j)),
+      }));
+      return;
+    }
     const d = dragRef.current;
     if (!d?.active) return;
     const dx = e.clientX - d.x;
@@ -205,6 +354,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
   const handlePointerUp = () => {
     dragRef.current = null;
+    dragJointRef.current = null;
   };
 
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
@@ -243,31 +393,76 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[#060A12]">
-      {/* Top Toolbar: Projection + Layers + Export */}
+      {/* Top Toolbar: Builder + Demo Picker + Projection + Layers + Export */}
       <div className="px-3 py-2 glass-panel border-x-0 border-t-0 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        {/* Projection selector */}
-        <div className="flex items-center gap-1 bg-[#060A12] p-0.5 rounded-lg border border-slate-800">
-          {(
-            [
-              { id: 'xy', label: 'Face (x,y)' },
-              { id: 'xz', label: 'Dessus (x,z)' },
-              { id: 'yz', label: 'Droite (y,z)' },
-              { id: 'iso', label: 'Iso 3D', icon: true },
-            ] as const
-          ).map((p) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onUpdateProject && (
             <button
-              key={p.id}
-              onClick={() => setView(p.id)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer ${
-                view === p.id
-                  ? 'bg-[#00F5D4] text-[#070B14] font-bold'
-                  : 'text-slate-400 hover:text-white'
+              type="button"
+              onClick={() => setBuilderVisible(!isBuilderVisible)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                isBuilderVisible
+                  ? 'bg-[#00F5D4] text-[#070B14] border-[#00F5D4] shadow-[0_0_16px_-3px_rgba(0,245,212,0.55)]'
+                  : 'bg-cyan-500/12 text-[#00F5D4] border-cyan-500/40 hover:bg-cyan-500/20'
               }`}
+              title="Ouvrir la palette interactive des 12 symboles de liaisons ISO 3952"
             >
-              {'icon' in p && p.icon && <Box className="w-3 h-3" />}
-              {p.label}
+              <PenTool className="w-3.5 h-3.5" />
+              Construire ISO
             </button>
-          ))}
+          )}
+
+          {onSelectDemo && (
+            <select
+              value={DEMO_SYSTEMS.some((d) => d.id === project.id) ? project.id : '__custom__'}
+              onChange={(e) => {
+                if (e.target.value === '__blank__' && onNewBlank) {
+                  onNewBlank();
+                  setBuilderVisible(true);
+                  return;
+                }
+                const found = DEMO_SYSTEMS.find((d) => d.id === e.target.value);
+                if (found) onSelectDemo(found);
+              }}
+              className="max-w-[190px] rounded-lg border border-slate-700 bg-[#060A12] px-2 py-1.5 font-mono text-[10px] text-slate-200 outline-none focus:border-cyan-400"
+              title="Charger un mécanisme remarquable animé"
+            >
+              {!DEMO_SYSTEMS.some((d) => d.id === project.id) && (
+                <option value="__custom__">✦ {project.name.slice(0, 24)}</option>
+              )}
+              <option value="__blank__">+ Nouveau schéma vierge</option>
+              {DEMO_SYSTEMS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Projection selector */}
+          <div className="flex items-center gap-1 bg-[#060A12] p-0.5 rounded-lg border border-slate-800">
+            {(
+              [
+                { id: 'xy', label: 'Face (x,y)' },
+                { id: 'xz', label: 'Dessus (x,z)' },
+                { id: 'yz', label: 'Droite (y,z)' },
+                { id: 'iso', label: 'Iso 3D', icon: true },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setView(p.id)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-mono transition-all cursor-pointer ${
+                  view === p.id
+                    ? 'bg-[#00F5D4] text-[#070B14] font-bold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {'icon' in p && p.icon && <Box className="w-3 h-3" />}
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Layer toggles */}
@@ -322,6 +517,18 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
           <button
+            onClick={() => setShowLiveScope((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono cursor-pointer transition-colors ${
+              showLiveScope
+                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+            title="Afficher la courbe cinématique live (oscilloscope)"
+          >
+            <Activity className="w-3 h-3 text-emerald-300" />
+            Courbe
+          </button>
+          <button
             onClick={() => setShowClosureLab((v) => !v)}
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono cursor-pointer transition-colors ${
               showClosureLab
@@ -352,6 +559,28 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Main Split: Optional ISO 3952 Symbol Builder Dock + Interactive SVG Stage */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {isBuilderVisible && onUpdateProject && (
+          <IsoBuilderDock
+            project={project}
+            tool={builderTool}
+            selectedJointId={selectedJointId}
+            selectedSolidId={selectedSolidId}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onChangeTool={(patch) => setBuilderTool((t) => ({ ...t, ...patch }))}
+            onUndo={() => onUndo?.()}
+            onRedo={() => onRedo?.()}
+            onNewBlank={() => onNewBlank?.()}
+            onUpdateProject={onUpdateProject}
+            onSelectJoint={onSelectJoint}
+            onSelectSolid={onSelectSolid}
+            onClose={() => setBuilderVisible(false)}
+            onNotify={onNotify}
+          />
+        )}
 
       {/* Interactive SVG Stage */}
       <div className="relative flex-1 min-h-0 overflow-hidden hud-canvas-grid">
@@ -434,7 +663,11 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           ref={svgRef}
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
           className={`w-full h-full select-none ${
-            view === 'iso' ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
+            isBuilderVisible && builderTool.mode === 'place_joint'
+              ? 'cursor-crosshair'
+              : view === 'iso'
+                ? 'cursor-grab active:cursor-grabbing'
+                : 'cursor-move'
           }`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -695,15 +928,28 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                       strokeOpacity={seg.kind === 'dashed' ? 0.35 : 0.96}
                       strokeLinecap="round"
                     />
+                    {seg.kind === 'thick' && baseW >= 4 && (
+                      <line
+                        x1={s1.x}
+                        y1={s1.y}
+                        x2={s2.x}
+                        y2={s2.y}
+                        stroke="#ffffff"
+                        strokeWidth={Math.max(0.8, baseW * 0.22)}
+                        strokeOpacity={0.26}
+                        strokeLinecap="round"
+                        className="pointer-events-none"
+                      />
+                    )}
                     {seg.label && !dimmed && (
                       <text
                         x={(s1.x + s2.x) / 2}
-                        y={(s1.y + s2.y) / 2 - 10}
+                        y={(s1.y + s2.y) / 2 - 12}
                         textAnchor="middle"
                         fill={col}
                         fontSize={10.5}
                         fontWeight={600}
-                        className="pointer-events-none"
+                        className="pointer-events-none svg-label-halo"
                       >
                         {seg.label}
                       </text>
@@ -749,13 +995,23 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               const isJointSel = selectedJointId === j.id;
               const relatedToSolid =
                 !selectedSolidId || j.solid1 === selectedSolidId || j.solid2 === selectedSolidId;
+              const ldx = j.labelOffset?.dx ?? 0;
+              const ldy = j.labelOffset?.dy ?? -17;
               return (
                 <g
                   key={j.id}
                   transform={`translate(${p.x}, ${p.y})`}
                   opacity={relatedToSolid ? 1 : 0.25}
-                  className="cursor-pointer"
+                  className={isBuilderVisible && builderTool.mode === 'select' ? 'cursor-grab' : 'cursor-pointer'}
                   data-interactive="true"
+                  onPointerDown={(e) => {
+                    if (isBuilderVisible && builderTool.mode === 'select' && onUpdateProject) {
+                      e.stopPropagation();
+                      svgRef.current?.setPointerCapture(e.pointerId);
+                      dragJointRef.current = { jointId: j.id };
+                      onSelectJoint(j.id);
+                    }
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelectJoint(isJointSel ? null : j.id);
@@ -785,13 +1041,13 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                     <circle cx={12} cy={-12} r={3.5} fill="#F59E0B" stroke="#070B14" strokeWidth={1} />
                   )}
                   <text
-                    x={0}
-                    y={-15}
+                    x={ldx}
+                    y={ldy}
                     textAnchor="middle"
                     fontSize={10}
                     fontWeight={isJointSel ? 700 : 600}
                     fill={isJointSel ? '#00F5D4' : '#E2E8F0'}
-                    className="pointer-events-none"
+                    className="pointer-events-none svg-label-halo"
                   >
                     {j.label}
                   </text>
@@ -811,6 +1067,9 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             });
             if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 4) return null;
             const col = vec.kind === 'velocity' ? '#10B981' : '#F43F5E';
+            const vdx = vec.labelOffset?.dx ?? (p1.x >= p0.x ? 7 : -7);
+            const vdy = vec.labelOffset?.dy ?? -5;
+            const vAnchor = vec.labelOffset ? 'middle' : p1.x >= p0.x ? 'start' : 'end';
             return (
               <g
                 key={vec.id}
@@ -827,12 +1086,13 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                   markerEnd={vec.kind === 'velocity' ? 'url(#arrow-vel)' : 'url(#arrow-force)'}
                 />
                 <text
-                  x={p1.x + (p1.x >= p0.x ? 6 : -6)}
-                  y={p1.y - 4}
-                  textAnchor={p1.x >= p0.x ? 'start' : 'end'}
+                  x={p1.x + vdx}
+                  y={p1.y + vdy}
+                  textAnchor={vAnchor}
                   fontSize={9.5}
                   fontWeight={600}
                   fill={col}
+                  className="svg-label-halo"
                 >
                   {vec.label}
                 </text>
@@ -917,11 +1177,67 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                 NORME ISO 3952 · N={analysis.N} / L={analysis.L}
               </text>
               <text x={200} y={63} fontSize={8.5} fill="#94A3B8">
-                MECHA-CORE v1
+                CINEMATICS IND. v2
               </text>
             </g>
           )}
         </svg>
+
+        {/* Live Oscilloscope Curve Popover */}
+        {liveScopeData && (
+          <div className="absolute right-3 top-12 z-10 w-64 rounded-2xl border border-emerald-500/35 bg-[#070B14]/92 p-2.5 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-between font-mono text-[9.5px]">
+              <span className="font-bold text-emerald-300">
+                {liveScopeData.label} ({liveScopeData.unit || 'u'})
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowLiveScope(false)}
+                className="text-slate-500 hover:text-white"
+              >
+                ×
+              </button>
+            </div>
+            <svg viewBox="0 0 220 76" className="mt-1 h-20 w-full">
+              <rect width="220" height="76" rx="6" fill="#04070e" stroke="#1e293b" strokeWidth="0.8" />
+              <polyline
+                fill="none"
+                stroke="#00F5D4"
+                strokeWidth="1.8"
+                points={liveScopeData.pts
+                  .map((p, i) => {
+                    const x = 10 + (i / (liveScopeData.pts.length - 1)) * 200;
+                    const y =
+                      66 - ((p.y - liveScopeData.minY) / (liveScopeData.maxY - liveScopeData.minY)) * 54;
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                  })
+                  .join(' ')}
+              />
+              {(() => {
+                const frac =
+                  (inputVal - inputDef.min) / Math.max(1e-6, inputDef.max - inputDef.min);
+                const cx = 10 + Math.max(0, Math.min(1, frac)) * 200;
+                const raw = String(
+                  snapshot.telemetry[1]?.value ?? snapshot.telemetry[0]?.value ?? '0'
+                ).replace(/[^0-9eE.+-]/g, '');
+                const cyVal = Number.isFinite(Number(raw)) ? Number(raw) : liveScopeData.minY;
+                const cy =
+                  66 -
+                  ((cyVal - liveScopeData.minY) / (liveScopeData.maxY - liveScopeData.minY)) * 54;
+                return (
+                  <g>
+                    <line x1={cx} y1={6} x2={cx} y2={70} stroke="#F59E0B" strokeWidth="0.9" strokeDasharray="3 2" />
+                    <circle cx={cx} cy={cy} r="3.5" fill="#F59E0B" stroke="#070B14" strokeWidth="1" />
+                  </g>
+                );
+              })()}
+            </svg>
+            <div className="flex justify-between font-mono text-[8.5px] text-slate-500">
+              <span>min {liveScopeData.minY.toFixed(1)}</span>
+              <span>max {liveScopeData.maxY.toFixed(1)}</span>
+            </div>
+          </div>
+        )}
 
         {/* Floating Selection Inspector Card (Bottom-Left above triad) */}
         {(activeJoint || activeSolid) && (
@@ -982,6 +1298,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             ) : null}
           </div>
         )}
+      </div>
       </div>
 
       {/* Bottom Simulation Drive Deck */}

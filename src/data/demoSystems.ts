@@ -1720,12 +1720,23 @@ export const DEMO_FOUR_BAR: MechaProject = {
   ],
 };
 
+import { REMARKABLE_EXTRA_DEMOS } from './remarkableDemos';
+
 export const DEMO_SYSTEMS: MechaProject[] = [
   DEMO_SLIDER_CRANK,
   DEMO_SCREW_GRIPPER,
   DEMO_PLANETARY_GEAR,
   DEMO_FOUR_BAR,
+  ...REMARKABLE_EXTRA_DEMOS,
 ];
+
+export {
+  DEMO_GENEVA_DRIVE,
+  DEMO_CAM_FOLLOWER,
+  DEMO_WHITWORTH,
+  DEMO_TOGGLE_CLAMP,
+  createBlankKinematicProject,
+} from './remarkableDemos';
 
 export function cloneProject(p: MechaProject): MechaProject {
   return JSON.parse(JSON.stringify(p)) as MechaProject;
