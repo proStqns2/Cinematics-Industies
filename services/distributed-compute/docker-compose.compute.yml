@@ -1,0 +1,46 @@
+# SI-STUDIO — Infrastructure distribuée de calculs lourds (Niveau 3)
+# Développement de RYAD YAZIDI
+# Démarrage : `npx nx run distributed-compute:up`
+
+services:
+  redis-queue:
+    image: redis:7-alpine
+    container_name: si-studio-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  scientific-fastapi:
+    build:
+      context: ../scientific-fastapi
+      dockerfile: Dockerfile
+    container_name: si-studio-scientific-api
+    ports:
+      - "8790:8790"
+    environment:
+      - REDIS_URL=redis://redis-queue:6379/0
+    depends_on:
+      - redis-queue
+    restart: unless-stopped
+
+  spark-master:
+    image: apache/spark:3.5.3-python3
+    container_name: si-studio-spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    volumes:
+      - ../../pyspark_engine:/opt/si-studio/pyspark_engine:ro
+
+  spark-worker:
+    image: apache/spark:3.5.3-python3
+    container_name: si-studio-spark-worker
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+    depends_on:
+      - spark-master
+    volumes:
+      - ../../pyspark_engine:/opt/si-studio/pyspark_engine:ro

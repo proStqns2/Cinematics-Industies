@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "si-studio-api",
+  "projectType": "application",
+  "root": "src/server",
+  "sourceRoot": "src/server",
+  "tags": ["tier:1", "scope:backend", "framework:node-rest-sse"],
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node src/server/standalone.mjs"
+      }
+    },
+    "syntax-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --check src/server/standalone.mjs"
+      }
+    }
+  }
+}

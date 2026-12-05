@@ -4,6 +4,7 @@ export type WorkshopId =
   | 'kinematics'
   | 'spark'
   | 'joints'
+  | 'sysml-home'
   | 'sysml-req'
   | 'sysml-bdd'
   | 'sysml-ibd'

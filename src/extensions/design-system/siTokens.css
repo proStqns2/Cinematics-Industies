@@ -1,0 +1,158 @@
+/* ============================================================================
+ * SI-STUDIO — DESIGN SYSTEM TOKENS V5 (ENGINEERING INTELLIGENCE PLATFORM)
+ * Développement de RYAD YAZIDI
+ *
+ * Scoped design tokens complementing existing styles (zero breaking overrides).
+ * Palette aerospace / workstation sombre calibrée pour un contraste WCAG AA+.
+ * ========================================================================== */
+
+:root {
+  /* Core Surfaces V5 */
+  --si-v5-bg-main: #101318;
+  --si-v5-bg-secondary: #181d25;
+  --si-v5-surface: #202733;
+  --si-v5-surface-elevated: #293341;
+  --si-v5-border: rgba(163, 175, 191, 0.16);
+  --si-v5-border-strong: rgba(163, 175, 191, 0.28);
+
+  /* Typography */
+  --si-v5-text-primary: #f0f3f7;
+  --si-v5-text-secondary: #a3afbf;
+  --si-v5-text-muted: #707d90;
+
+  /* Semantic Accents */
+  --si-v5-cyan: #36c5df;
+  --si-v5-cyan-soft: rgba(54, 197, 223, 0.14);
+  --si-v5-orange: #f08a32;
+  --si-v5-orange-soft: rgba(240, 138, 50, 0.14);
+  --si-v5-ember: #d94a2b;
+  --si-v5-success: #42c98b;
+  --si-v5-success-soft: rgba(66, 201, 139, 0.14);
+  --si-v5-warning: #f2c15c;
+  --si-v5-warning-soft: rgba(242, 193, 92, 0.14);
+  --si-v5-error: #ef6464;
+  --si-v5-error-soft: rgba(239, 100, 100, 0.14);
+
+  /* Active accent (adapts smoothly to theme) */
+  --si-v5-accent: var(--si-v5-cyan);
+  --si-v5-accent-soft: var(--si-v5-cyan-soft);
+
+  /* Spacing scale (4px baseline) */
+  --si-space-1: 0.25rem;
+  --si-space-2: 0.5rem;
+  --si-space-3: 0.75rem;
+  --si-space-4: 1rem;
+  --si-space-5: 1.25rem;
+  --si-space-6: 1.5rem;
+  --si-space-8: 2rem;
+
+  /* Radius scale */
+  --si-radius-sm: 0.5rem;
+  --si-radius-md: 0.75rem;
+  --si-radius-lg: 1rem;
+  --si-radius-xl: 1.25rem;
+
+  /* Elevation */
+  --si-shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --si-shadow-elevated: 0 14px 40px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Motion */
+  --si-ease-precision: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --si-duration-fast: 150ms;
+  --si-duration-normal: 260ms;
+  --si-duration-transition: 400ms;
+}
+
+/* Dedicated SI-SPARK Laboratory theme overrides */
+:root[data-si-theme='si-spark'] {
+  --si-v5-bg-main: #0e1014;
+  --si-v5-bg-secondary: #161519;
+  --si-v5-surface: #1e1c21;
+  --si-v5-surface-elevated: #28242b;
+  --si-v5-border: rgba(240, 138, 50, 0.22);
+  --si-v5-border-strong: rgba(240, 138, 50, 0.42);
+  --si-v5-accent: var(--si-v5-orange);
+  --si-v5-accent-soft: var(--si-v5-orange-soft);
+}
+
+/* Precision Industrial Utility Classes */
+.si-surface {
+  background-color: var(--si-v5-surface);
+  border: 1px solid var(--si-v5-border);
+  box-shadow: var(--si-shadow-card);
+  color: var(--si-v5-text-primary);
+}
+
+.si-surface-secondary {
+  background-color: var(--si-v5-bg-secondary);
+  border: 1px solid var(--si-v5-border);
+  color: var(--si-v5-text-primary);
+}
+
+.si-surface-elevated {
+  background-color: var(--si-v5-surface-elevated);
+  border: 1px solid var(--si-v5-border-strong);
+  box-shadow: var(--si-shadow-elevated);
+  color: var(--si-v5-text-primary);
+}
+
+.si-hairline-top {
+  position: relative;
+}
+.si-hairline-top::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--si-v5-accent), transparent 72%);
+  pointer-events: none;
+}
+
+.si-focus-ring:focus-visible {
+  outline: 2px solid var(--si-v5-accent);
+  outline-offset: 2px;
+}
+
+/* Skeleton shimmer */
+@keyframes siSkeletonPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+.si-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--si-v5-surface) 0%,
+    var(--si-v5-surface-elevated) 50%,
+    var(--si-v5-surface) 100%
+  );
+  animation: siSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+/* Subtle precision fade-in for lazy-loaded workshops */
+@keyframes siStageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.si-stage-reveal {
+  animation: siStageReveal var(--si-duration-fast) var(--si-ease-precision) both;
+}
+
+/* Strict accessibility: respect OS prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .si-skeleton,
+  .si-stage-reveal,
+  .si-spark-flash,
+  .si-spark-sweep,
+  .si-spark-ring,
+  .si-spark-badge {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

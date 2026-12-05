@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "distributed-compute",
+  "projectType": "application",
+  "root": "services/distributed-compute",
+  "sourceRoot": "services/distributed-compute",
+  "tags": ["tier:3", "scope:infra", "framework:spark-redis-docker"],
+  "targets": {
+    "up": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker compose -f services/distributed-compute/docker-compose.compute.yml up -d"
+      }
+    },
+    "down": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker compose -f services/distributed-compute/docker-compose.compute.yml down"
+      }
+    }
+  }
+}

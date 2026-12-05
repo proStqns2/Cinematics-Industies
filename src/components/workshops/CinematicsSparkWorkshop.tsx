@@ -20,6 +20,10 @@ import {
   Zap,
   Radio,
   Cpu,
+  LayoutDashboard,
+  Code2,
+  Power,
+  Terminal,
 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { TelemetryEmitter } from '../../engine/geminiOrchestrator';
@@ -39,13 +43,31 @@ import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportSvgFromElement, slugify } from '../../engine/exportEngine';
 import { PySparkStudio } from '../spark/PySparkStudio';
-import { DoomSparkBackdrop } from '../spark/DoomSparkBackdrop';
+import {
+  DoomSparkBackdrop,
+  readStoredDoomBgEnabled,
+  readStoredDoomBgStyle,
+  type DoomBackdropPreset,
+} from '../spark/DoomSparkBackdrop';
 import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
 import { TechPlaygroundArena } from '../spark/TechPlaygroundArena';
+import { SiSparkHomePanel } from '../../spark/SiSparkHomePanel';
+import { AgentCodeInspector } from '../../spark/AgentCodeInspector';
+import { SparkStructuredConsole } from '../../spark/SparkStructuredConsole';
+import {
+  appendSparkTaskEntry,
+  clearSparkTaskHistory,
+  loadSparkTaskHistory,
+  saveSparkTaskHistory,
+  SparkTaskHistoryPanel,
+  type SparkTaskHistoryEntry,
+} from '../../spark/SparkTaskHistoryPanel';
+import { computeWorkerClusterMetrics } from '../../live/liveBridge';
+import type { SiSparkAgentId } from '../../extensions/schemas/siStudioSchemas';
 import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
 import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
 
-export type SparkStudioMode = 'pyspark' | 'ai' | 'live' | 'arcade';
+export type SparkStudioMode = 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'live' | 'arcade';
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
 
@@ -54,6 +76,8 @@ interface CinematicsSparkWorkshopProps {
   initialMode?: SparkStudioMode;
   requestedModeToken?: number;
   liveWorkersController?: LiveAndWorkersController;
+  isSparkTheme?: boolean;
+  onToggleTheme?: () => void;
   geminiConfig: GeminiConfig;
   isAuthenticated: boolean;
   onOpenApiModal: () => void;
@@ -66,9 +90,11 @@ interface CinematicsSparkWorkshopProps {
 
 export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = ({
   activeProject,
-  initialMode = 'pyspark',
+  initialMode = 'home',
   requestedModeToken,
   liveWorkersController,
+  isSparkTheme = false,
+  onToggleTheme,
   geminiConfig,
   isAuthenticated,
   onOpenApiModal,
@@ -79,6 +105,12 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   onNotify,
 }) => {
   const [studioMode, setStudioMode] = useState<SparkStudioMode>(initialMode);
+  const [inspectedAgentId, setInspectedAgentId] = useState<SiSparkAgentId>('orchestre');
+  const [doomBgEnabled, setDoomBgEnabled] = useState<boolean>(() => readStoredDoomBgEnabled());
+  const [doomBgPreset, setDoomBgPreset] = useState<DoomBackdropPreset>(() => readStoredDoomBgStyle());
+  const [taskHistory, setTaskHistory] = useState<SparkTaskHistoryEntry[]>(() =>
+    loadSparkTaskHistory()
+  );
 
   useEffect(() => {
     if (requestedModeToken !== undefined && requestedModeToken > 0) {
@@ -211,68 +243,164 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     result.joints[0] ??
     null;
 
+  const workerLoad = liveWorkersController
+    ? computeWorkerClusterMetrics(liveWorkersController.workerStates).loadRatio
+    : 0;
+
+  const currentSparkProject = activeProject ?? result;
+
   return (
-    <DoomSparkBackdrop defaultMode="balanced">
+    <DoomSparkBackdrop
+      defaultMode="balanced"
+      workerLoad={workerLoad}
+      enabled={doomBgEnabled}
+      onEnabledChange={setDoomBgEnabled}
+      preset={doomBgPreset}
+      onPresetChange={setDoomBgPreset}
+    >
     <div className="min-h-full px-4 py-6 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-[1520px] space-y-6 pb-14">
         {/* ==================================================================
-         * UNIFIED ARTISTIC SPARK SANCTUM HEADER (Doctor Doom + 8 AI Agents)
+         * UNIFIED ARTISTIC SI-SPARK HEADER (DOOM ON/OFF + 10 AI Agents + PySpark)
          * ================================================================ */}
-        <div className="relative overflow-hidden rounded-3xl border border-emerald-400/40 bg-gradient-to-r from-[#040d14]/88 via-[#071a20]/84 to-[#050d18]/88 p-4 sm:p-5 shadow-[0_0_56px_-14px_rgba(52,245,132,0.45)] backdrop-blur-xl">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-emerald-400 via-[#00F5D4] to-amber-400" />
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-gradient-to-r from-[#0e090a]/90 via-[#08151b]/88 to-[#060b14]/90 p-4 sm:p-5 shadow-[0_0_56px_-14px_rgba(255,107,43,0.38)] backdrop-blur-xl">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-orange-500 via-amber-400 to-[#00F5D4]" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3.5">
               <img
                 src="/spark-logo.png"
-                alt="SPARK Studio"
+                alt="SI-SPARK Studio"
                 className="spark-logo-img h-9 w-auto object-contain sm:h-11"
               />
-              <div className="hidden h-8 w-px bg-emerald-400/30 sm:block" />
+              <div className="hidden h-8 w-px bg-amber-400/30 sm:block" />
               <div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-emerald-300">
-                  <span>Apache Spark™ · PySpark 3.5+</span>
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-300">
+                  <span className="font-black text-white">SI-SPARK</span>
                   <span className="text-slate-600">•</span>
-                  <span className="text-amber-300">Méca-IA ISO 3952</span>
+                  <span className="text-emerald-300">10 Agents IA &amp; PySpark 3.5+</span>
                   <span className="text-slate-600">•</span>
-                  <span className="text-[#00F5D4]">3 Workers Comlink &amp; Yjs Live</span>
+                  <span className="text-[#00F5D4]">Développement de RYAD YAZIDI</span>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-200/90">
-                  Pipelines DataFrame/MLlib, générateur ISO 3952, escouade 8 agents IA Multi-Workers &amp; arcade Matter.js / Three.js / Cytoscape / math.js / Zod.
+                  Home SI-SPARK, console structurée Zod, historique persistant, 10 agents IA, PySpark, 3 Workers Comlink &amp; Yjs Live.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-emerald-400/30 bg-slate-950/85 p-1">
+            {/* Bouton persistant Fond DOOM : ON / OFF directement dans l'en-tête SI-SPARK */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !doomBgEnabled;
+                  setDoomBgEnabled(next);
+                  try {
+                    window.localStorage.setItem('si_spark_doom_bg_enabled_v1', next ? '1' : '0');
+                  } catch {
+                    // ignore
+                  }
+                  onNotify(`Fond DOOM ${next ? 'activé' : 'désactivé'} (préférence mémorisée).`);
+                }}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 font-mono text-[10.5px] font-bold transition cursor-pointer ${
+                  doomBgEnabled
+                    ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                    : 'border-slate-700 bg-slate-900/85 text-slate-300 hover:border-amber-400/40 hover:text-white'
+                }`}
+              >
+                <Power className="h-3.5 w-3.5" />
+                Fond DOOM : {doomBgEnabled ? 'ON' : 'OFF'}
+              </button>
+              {doomBgEnabled && (
+                <select
+                  value={doomBgPreset}
+                  onChange={(e) => {
+                    const next = e.target.value as DoomBackdropPreset;
+                    setDoomBgPreset(next);
+                    try {
+                      window.localStorage.setItem('si_spark_doom_bg_style_v1', next);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  aria-label="Style du fond DOOM"
+                  className="rounded-xl border border-amber-400/35 bg-slate-950/90 px-2 py-1.5 font-mono text-[10px] font-semibold text-amber-200 focus:border-amber-400 focus:outline-none cursor-pointer"
+                >
+                  <option value="cathedral">Cathédrale DOOM</option>
+                  <option value="sanctum">Sanctum Émeraude</option>
+                  <option value="inferno">Inferno Braise</option>
+                </select>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-amber-400/30 bg-slate-950/85 p-1">
+              <button
+                type="button"
+                onClick={() => setStudioMode('home')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  studioMode === 'home'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(255,107,43,0.75)]'
+                    : 'text-amber-200 hover:text-white'
+                }`}
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                Accueil SPARK
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('console')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  studioMode === 'console'
+                    ? 'bg-gradient-to-r from-orange-400 via-amber-300 to-emerald-300 text-slate-950 shadow-[0_0_20px_-4px_rgba(245,158,11,0.65)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Terminal className="h-3.5 w-3.5" />
+                Console &amp; Historique ({taskHistory.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('agents')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  studioMode === 'agents'
+                    ? 'bg-gradient-to-r from-amber-400 to-[#00F5D4] text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.65)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                Agents IA (10)
+              </button>
               <button
                 type="button"
                 onClick={() => setStudioMode('pyspark')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   studioMode === 'pyspark'
                     ? 'bg-gradient-to-r from-[#00F5D4] to-sky-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(0,245,212,0.7)]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Zap className="h-3.5 w-3.5" />
-                PySpark Studio
+                PySpark
               </button>
               <button
                 type="button"
                 onClick={() => setStudioMode('ai')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   studioMode === 'ai'
                     ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.6)]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Spark Méca-IA
+                Méca-IA
               </button>
               {liveWorkersController && (
                 <>
                   <button
                     type="button"
                     onClick={() => setStudioMode('live')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                       studioMode === 'live'
                         ? 'bg-gradient-to-r from-emerald-400 to-[#00F5D4] text-slate-950 shadow-[0_0_20px_-4px_rgba(52,245,132,0.7)]'
                         : 'text-emerald-200/90 hover:text-white'
@@ -288,7 +416,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                   <button
                     type="button"
                     onClick={() => setStudioMode('arcade')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                       studioMode === 'arcade'
                         ? 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-300 text-slate-950 shadow-[0_0_20px_-4px_rgba(167,139,250,0.65)]'
                         : 'text-violet-200/90 hover:text-white'
@@ -350,7 +478,117 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
           )}
         </div>
 
-        {studioMode === 'pyspark' ? (
+        {studioMode === 'home' ? (
+          <div className="space-y-6">
+            <SiSparkHomePanel
+              project={currentSparkProject}
+              geminiConfig={geminiConfig}
+              controller={liveWorkersController}
+              isSparkTheme={isSparkTheme}
+              onToggleTheme={onToggleTheme}
+              onNavigateTab={(t) => setStudioMode(t)}
+              onInspectAgent={(aid) => {
+                setInspectedAgentId(aid);
+                setStudioMode('agents');
+              }}
+              onNotify={onNotify}
+            />
+            <SparkStructuredConsole
+              project={currentSparkProject}
+              geminiConfig={geminiConfig}
+              onRecordResult={(rec) => {
+                setTaskHistory((prev) =>
+                  appendSparkTaskEntry(prev, {
+                    projectId: currentSparkProject.id,
+                    projectName: currentSparkProject.name,
+                    agentId: rec.agentId,
+                    prompt: rec.prompt,
+                    zodValid: rec.zodValid,
+                    output: rec.output,
+                    pipelineLabel: rec.pipelineLabel,
+                  })
+                );
+                liveWorkersController?.pushLiveLog(
+                  'gemini',
+                  `[Console SPARK] ${rec.output.agentName} (${rec.output.mode}) · ${rec.output.durationMs} ms`,
+                  rec.agentId
+                );
+              }}
+              onInspectAgent={(aid) => {
+                setInspectedAgentId(aid);
+                setStudioMode('agents');
+              }}
+              onNotify={onNotify}
+            />
+          </div>
+        ) : studioMode === 'console' ? (
+          <div className="space-y-6">
+            <SparkStructuredConsole
+              project={currentSparkProject}
+              geminiConfig={geminiConfig}
+              onRecordResult={(rec) => {
+                setTaskHistory((prev) =>
+                  appendSparkTaskEntry(prev, {
+                    projectId: currentSparkProject.id,
+                    projectName: currentSparkProject.name,
+                    agentId: rec.agentId,
+                    prompt: rec.prompt,
+                    zodValid: rec.zodValid,
+                    output: rec.output,
+                    pipelineLabel: rec.pipelineLabel,
+                  })
+                );
+              }}
+              onInspectAgent={(aid) => {
+                setInspectedAgentId(aid);
+                setStudioMode('agents');
+              }}
+              onNotify={onNotify}
+            />
+            <SparkTaskHistoryPanel
+              entries={taskHistory}
+              onClear={() => setTaskHistory(clearSparkTaskHistory())}
+              onDeleteEntry={(id) =>
+                setTaskHistory((prev) => {
+                  const next = prev.filter((e) => e.id !== id);
+                  saveSparkTaskHistory(next);
+                  return next;
+                })
+              }
+              onRerunEntry={(entry) => {
+                setInspectedAgentId(entry.agentId);
+                setStudioMode('agents');
+                onNotify(`Ouverture de ${entry.output.agentName} dans l’inspecteur.`);
+              }}
+              onNotify={onNotify}
+            />
+          </div>
+        ) : studioMode === 'agents' ? (
+          <AgentCodeInspector
+            project={currentSparkProject}
+            geminiConfig={geminiConfig}
+            initialAgentId={inspectedAgentId}
+            onAgentExecuted={(out) => {
+              setTaskHistory((prev) =>
+                appendSparkTaskEntry(prev, {
+                  projectId: currentSparkProject.id,
+                  projectName: currentSparkProject.name,
+                  agentId: out.agentId,
+                  prompt: `[Inspecteur] ${out.agentName}`,
+                  zodValid: true,
+                  output: out,
+                })
+              );
+              liveWorkersController?.pushLiveLog(
+                'gemini',
+                `[Inspecteur] ${out.agentName} (${out.mode}) terminé en ${out.durationMs} ms`,
+                'orchestre'
+              );
+            }}
+            onOpenApiModal={onOpenApiModal}
+            onNotify={onNotify}
+          />
+        ) : studioMode === 'pyspark' ? (
           <PySparkStudio
             activeProject={activeProject ?? result}
             onNotify={onNotify}

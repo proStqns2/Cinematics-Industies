@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import type {
   AdversarialChallenge,
@@ -46,6 +46,14 @@ import {
 import { parseMechaJson } from './engine/exportEngine';
 import { getSupabaseClient } from './lib/supabaseClient';
 import { useLiveAndWorkers } from './hooks/useLiveAndWorkers';
+import { useSiStudioTheme } from './extensions/theme/useSiStudioTheme';
+import { SparkTransitionOverlay } from './extensions/theme/SparkTransitionOverlay';
+import {
+  WorkshopErrorBoundary,
+  WorkshopLoadingFallback,
+} from './extensions/design-system/SiPrimitives';
+import { EngineeringOverviewStrip } from './extensions/home/EngineeringOverviewStrip';
+import { LivePresenceBar } from './live/LivePresenceBar';
 import type { SparkStudioMode } from './components/workshops/CinematicsSparkWorkshop';
 import {
   fetchUserProfile,
@@ -67,16 +75,48 @@ import { GeminiCommandModal } from './components/GeminiCommandModal';
 import { CopilotDrawer, type CopilotDrawerTab } from './components/CopilotDrawer';
 
 import { HomePage } from './components/workshops/HomePage';
-import { CinematicsSparkWorkshop } from './components/workshops/CinematicsSparkWorkshop';
-import { WorkspaceHubWorkshop } from './components/workshops/WorkspaceHubWorkshop';
-import { IngestionStudio } from './components/workshops/IngestionStudio';
-import { KinematicWorkshop } from './components/workshops/KinematicWorkshop';
-import { JointGraphWorkshop } from './components/workshops/JointGraphWorkshop';
-import { SysMLReqWorkshop } from './components/workshops/SysMLReqWorkshop';
-import { SysMLBddWorkshop } from './components/workshops/SysMLBddWorkshop';
-import { SysMLIbdWorkshop } from './components/workshops/SysMLIbdWorkshop';
-import { SystemDesignWorkshop } from './components/workshops/SystemDesignWorkshop';
-import { ExportDossierWorkshop } from './components/workshops/ExportDossierWorkshop';
+
+// Route-level Code Splitting (V5 §10) — décharge les ateliers lourds du bundle initial
+const CinematicsSparkWorkshop = lazy(() =>
+  import('./components/workshops/CinematicsSparkWorkshop').then((m) => ({
+    default: m.CinematicsSparkWorkshop,
+  }))
+);
+const WorkspaceHubWorkshop = lazy(() =>
+  import('./components/workshops/WorkspaceHubWorkshop').then((m) => ({
+    default: m.WorkspaceHubWorkshop,
+  }))
+);
+const IngestionStudio = lazy(() =>
+  import('./components/workshops/IngestionStudio').then((m) => ({
+    default: m.IngestionStudio,
+  }))
+);
+const KinematicWorkshop = lazy(() =>
+  import('./components/workshops/KinematicWorkshop').then((m) => ({
+    default: m.KinematicWorkshop,
+  }))
+);
+const JointGraphWorkshop = lazy(() =>
+  import('./components/workshops/JointGraphWorkshop').then((m) => ({
+    default: m.JointGraphWorkshop,
+  }))
+);
+const SysMLWorkspaceHub = lazy(() =>
+  import('./sysml/SysMLWorkspaceHub').then((m) => ({
+    default: m.SysMLWorkspaceHub,
+  }))
+);
+const SystemDesignWorkshop = lazy(() =>
+  import('./components/workshops/SystemDesignWorkshop').then((m) => ({
+    default: m.SystemDesignWorkshop,
+  }))
+);
+const ExportDossierWorkshop = lazy(() =>
+  import('./components/workshops/ExportDossierWorkshop').then((m) => ({
+    default: m.ExportDossierWorkshop,
+  }))
+);
 
 function nowStamp(): string {
   const d = new Date();
@@ -774,8 +814,15 @@ export const App: React.FC = () => {
     setCopilotOpen(true);
   };
 
-  const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('pyspark');
+  const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('home');
   const [sparkModeToken, setSparkModeToken] = useState(0);
+  const {
+    isSparkTheme,
+    transition: sparkTransition,
+    activateSparkTheme,
+    restoreStudioTheme,
+    toggleTheme,
+  } = useSiStudioTheme();
 
   const liveWorkersController = useLiveAndWorkers({
     project,
@@ -791,38 +838,79 @@ export const App: React.FC = () => {
     onNotify: notify,
   });
 
+  const handleSelectWorkshop = useCallback(
+    (next: WorkshopId) => {
+      if (next === 'spark') {
+        activateSparkTheme();
+      } else if (activeWorkshop === 'spark') {
+        restoreStudioTheme();
+      }
+      setActiveWorkshop(next);
+    },
+    [activeWorkshop, activateSparkTheme, restoreStudioTheme]
+  );
+
+  const handleActivateSpark = useCallback(() => {
+    activateSparkTheme();
+    setSparkInitialMode('home');
+    setSparkModeToken((n) => n + 1);
+    setActiveWorkshop('spark');
+  }, [activateSparkTheme]);
+
   const handleOpenLiveCommandDeck = useCallback(() => {
+    activateSparkTheme();
     setSparkInitialMode('live');
     setSparkModeToken((n) => n + 1);
     setActiveWorkshop('spark');
-  }, []);
+  }, [activateSparkTheme]);
+
+  const isSysmlWorkspace =
+    activeWorkshop === 'sysml-home' ||
+    activeWorkshop === 'sysml-req' ||
+    activeWorkshop === 'sysml-bdd' ||
+    activeWorkshop === 'sysml-ibd';
 
   const showMultiWorkBar =
-    activeWorkshop !== 'home' && activeWorkshop !== 'spark' && activeWorkshop !== 'workspace';
+    activeWorkshop !== 'home' &&
+    activeWorkshop !== 'spark' &&
+    activeWorkshop !== 'workspace' &&
+    activeWorkshop !== 'sysml-home';
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100">
-      {/* NEW HORIZONTAL TOP NAVIGATION BAR (No left sidebar!) */}
+      <SparkTransitionOverlay transition={sparkTransition} />
+      {/* HORIZONTAL TOP NAVIGATION BAR (SI-Studio · Développement de RYAD YAZIDI) */}
       <TopNavHeader
         activeWorkshop={activeWorkshop}
         analysis={analysis}
         auditReport={auditReport}
         liveWorkersController={liveWorkersController}
+        isSparkTheme={isSparkTheme}
+        onActivateSpark={handleActivateSpark}
+        onToggleTheme={toggleTheme}
         onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
         geminiConfig={geminiConfig}
         copilotOpen={copilotOpen}
         consoleOpen={consoleOpen}
         logCount={logs.length}
+        logs={logs}
         openAmbiguitiesCount={openAmbiguitiesCount}
         userProfile={userProfile}
         userEmail={userEmail}
         onlineUsers={onlineUsers}
-        onSelectWorkshop={setActiveWorkshop}
+        onSelectWorkshop={handleSelectWorkshop}
         onOpenApiModal={() => setApiModalOpen(true)}
         onOpenAuthModal={() => setAuthModalOpen(true)}
         onToggleCopilot={() => setCopilotOpen((v) => !v)}
         onOpenAuditTab={openAuditTab}
         onToggleConsole={() => setConsoleOpen((v) => !v)}
+      />
+
+      {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
+      <LivePresenceBar
+        controller={liveWorkersController}
+        selectedElementId={selectedJointId ?? selectedSolidId ?? null}
+        onNotify={notify}
       />
 
       {/* SLIM MULTI-WORK OPEN PROJECT TABS + SOLID HIGHLIGHT STRIP (inside engineering views) */}
@@ -951,14 +1039,35 @@ export const App: React.FC = () => {
       {/* Main Stage + Optional Collapsible Right Copilot Drawer */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
+          <WorkshopErrorBoundary
+            workshopName={activeWorkshop.toUpperCase()}
+            resetKey={`${activeWorkshop}:${activeTabId}`}
+            onResetToHome={() => handleSelectWorkshop('home')}
+          >
+            <Suspense
+              fallback={
+                <WorkshopLoadingFallback
+                  label={`Chargement de l’atelier ${activeWorkshop.toUpperCase()}…`}
+                />
+              }
+            >
           {activeWorkshop === 'home' && (
-            <div className="h-full overflow-y-auto">
+            <div className="h-full overflow-y-auto si-stage-reveal">
+              <EngineeringOverviewStrip
+                project={project}
+                analysis={analysis}
+                openTabsCount={openTabs.length}
+                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
+                liveWorkersController={liveWorkersController}
+                onNavigate={handleSelectWorkshop}
+                onOpenSpark={handleActivateSpark}
+              />
               <HomePage
                 isAuthenticated={Boolean(userId)}
                 userDisplayName={userProfile?.display_name || userEmail?.split('@')[0] || null}
                 hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
                 openTabCount={openTabs.length}
-                onNavigate={setActiveWorkshop}
+                onNavigate={handleSelectWorkshop}
                 onOpenProject={(demo, openB) =>
                   openProjectInTab(demo, {
                     targetWorkshop: 'kinematics',
@@ -985,6 +1094,8 @@ export const App: React.FC = () => {
                 initialMode={sparkInitialMode}
                 requestedModeToken={sparkModeToken}
                 liveWorkersController={liveWorkersController}
+                isSparkTheme={isSparkTheme}
+                onToggleTheme={toggleTheme}
                 geminiConfig={geminiConfig}
                 isAuthenticated={Boolean(userId)}
                 onOpenApiModal={() => setApiModalOpen(true)}
@@ -1121,37 +1232,20 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeWorkshop === 'sysml-req' && (
-            <SysMLReqWorkshop
+          {isSysmlWorkspace && (
+            <SysMLWorkspaceHub
+              activeWorkshop={activeWorkshop}
               project={project}
               selectedSolidId={selectedSolidId}
+              onSelectSolid={setSelectedSolidId}
               onUpdateProject={handleUpdateProject}
+              onOpenWorkshop={handleSelectWorkshop}
               onRunAuditPrompt={(prompt) => {
                 setCopilotTab('chat');
                 setCopilotOpen(true);
                 void handleCopilotSend(prompt);
               }}
               onOpenQcAudit={openAuditTab}
-              onNotify={notify}
-            />
-          )}
-
-          {activeWorkshop === 'sysml-bdd' && (
-            <SysMLBddWorkshop
-              project={project}
-              selectedSolidId={selectedSolidId}
-              onSelectSolid={setSelectedSolidId}
-              onUpdateProject={handleUpdateProject}
-              onNotify={notify}
-            />
-          )}
-
-          {activeWorkshop === 'sysml-ibd' && (
-            <SysMLIbdWorkshop
-              project={project}
-              selectedSolidId={selectedSolidId}
-              onSelectSolid={setSelectedSolidId}
-              onUpdateProject={handleUpdateProject}
               onNotify={notify}
             />
           )}
@@ -1178,6 +1272,8 @@ export const App: React.FC = () => {
               onNotify={notify}
             />
           )}
+            </Suspense>
+          </WorkshopErrorBoundary>
 
           {/* Sleek floating toast pill */}
           {toast && (

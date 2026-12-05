@@ -22,16 +22,20 @@ import {
   AlertTriangle,
   OctagonAlert,
   Cloud,
+  LayoutDashboard,
+  Palette,
 } from 'lucide-react';
 import type {
   GeminiConfig,
   MechanicalAnalysis,
   SysMLAuditReport,
+  TelemetryLog,
   WorkshopId,
 } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
 import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
 import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
+import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
 
 interface TopNavHeaderProps {
   activeWorkshop: WorkshopId;
@@ -41,11 +45,15 @@ interface TopNavHeaderProps {
   copilotOpen: boolean;
   consoleOpen: boolean;
   logCount: number;
+  logs?: TelemetryLog[];
   openAmbiguitiesCount: number;
   userProfile: UserProfile | null;
   userEmail: string | null;
   onlineUsers: OnlineCollaborator[];
   liveWorkersController?: LiveAndWorkersController;
+  isSparkTheme?: boolean;
+  onActivateSpark?: () => void;
+  onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
   onOpenApiModal: () => void;
@@ -62,6 +70,7 @@ const SYSML_ITEMS: Array<{
   desc: string;
   Icon: React.FC<{ className?: string }>;
 }> = [
+  { id: 'sysml-home', code: 'home', label: 'Home Page SysML', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
   { id: 'sysml-req', code: 'req', label: 'Exigences', desc: 'Cahier des charges & matrice', Icon: ClipboardCheck },
   { id: 'sysml-bdd', code: 'bdd', label: 'Définition Blocs', desc: 'Hiérarchie & paramètres', Icon: Boxes },
   { id: 'sysml-ibd', code: 'ibd', label: 'Flux MEI (ibd)', desc: 'Chaînes énergie / info animées', Icon: Workflow },
@@ -75,11 +84,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   copilotOpen,
   consoleOpen,
   logCount,
+  logs = [],
   openAmbiguitiesCount,
   userProfile,
   userEmail,
   onlineUsers,
   liveWorkersController,
+  isSparkTheme = false,
+  onActivateSpark,
+  onToggleTheme,
   onOpenLiveCommandDeck,
   onSelectWorkshop,
   onOpenApiModal,
@@ -103,16 +116,19 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   }, []);
 
   const isSysmlActive =
+    activeWorkshop === 'sysml-home' ||
     activeWorkshop === 'sysml-req' ||
     activeWorkshop === 'sysml-bdd' ||
     activeWorkshop === 'sysml-ibd';
   const activeSysmlCode =
-    activeWorkshop === 'sysml-req'
-      ? 'req'
-      : activeWorkshop === 'sysml-bdd'
-        ? 'bdd'
-        : activeWorkshop === 'sysml-ibd'
-          ? 'ibd'
+    activeWorkshop === 'sysml-home'
+      ? 'home'
+      : activeWorkshop === 'sysml-req'
+        ? 'req'
+        : activeWorkshop === 'sysml-bdd'
+          ? 'bdd'
+          : activeWorkshop === 'sysml-ibd'
+            ? 'ibd'
           : null;
 
   const hasKey = geminiConfig.apiKey.trim().length > 0;
@@ -137,32 +153,38 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
   return (
     <header className="top-nav-glass sticky top-0 z-40 shrink-0 no-print">
-      <div className="flex h-15 items-center justify-between gap-2 px-3 lg:px-5">
-        {/* LEFT: Brand Logo ("R" Gear uploaded by user!) */}
+      <div className="flex h-15 items-center justify-between gap-3 px-3 lg:px-5">
+        {/* LEFT: Brand Logo + SI-Studio + Signature obligatoire */}
         <button
           type="button"
           onClick={() => navClick('home')}
-          className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
+          className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus:outline-none"
         >
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/35 bg-[#070d1b] p-1 shadow-[0_0_20px_-4px_rgba(0,245,212,0.45)] transition group-hover:border-amber-400/60 group-hover:shadow-[0_0_22px_-4px_rgba(245,158,11,0.5)]">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/35 bg-[#070d1b] p-1 shadow-[0_0_20px_-4px_rgba(0,245,212,0.45)] transition group-hover:border-amber-400/60 group-hover:shadow-[0_0_22px_-4px_rgba(245,158,11,0.5)]">
             <img
               src="/brand-logo.png"
-              alt="Cinematics Industries Logo"
+              alt="SI-Studio Logo"
               className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
             />
           </div>
-          <div className="hidden leading-tight sm:block">
-            <div className="font-display text-[13px] font-bold tracking-wider text-white">
-              CINEMATICS <span className="text-[#00F5D4]">IND.</span>
+          <div className="leading-tight whitespace-nowrap">
+            <div className="flex items-center gap-1.5 font-display text-[13px] font-bold tracking-wider text-white">
+              <span>
+                SI-<span className={isSparkTheme ? 'text-amber-400' : 'text-[#00F5D4]'}>Studio</span>
+              </span>
+              <span className="hidden whitespace-nowrap rounded-md border border-amber-400/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold tracking-normal text-amber-200 sm:inline">
+                Développement de RYAD YAZIDI
+              </span>
             </div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-400">
-              ISO 3952 · SysML · Spark
+            <div className="hidden font-mono text-[8px] uppercase tracking-[0.14em] text-[#A3AFBF] sm:block">
+              ENGINEERING INTELLIGENCE PLATFORM
             </div>
           </div>
         </button>
 
-        {/* CENTER: Clean Horizontal Top Navigation Tabs */}
+        {/* CENTER: Grouped Horizontal Navigation (1. Ingénierie | 2. SI-SPARK Premium) */}
         <nav className="no-scrollbar hidden items-center gap-1 overflow-x-auto rounded-2xl border border-slate-800/90 bg-slate-950/65 p-1 lg:flex">
+          {/* Famille 1 : Espace Ingénierie */}
           <TabBtn
             active={activeWorkshop === 'home'}
             onClick={() => navClick('home')}
@@ -175,26 +197,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             icon={<Cog className="h-3.5 w-3.5" />}
             label="Schéma ISO"
           />
-
-          {/* PREMIUM SPARK & PYSPARK TAB — ENHANCED UPLOADED LOGO */}
-          <button
-            type="button"
-            onClick={() => navClick('spark')}
-            title="SPARK Studio — Apache PySpark · Spark SQL · Spark Méca-IA"
-            className={`spark-logo-tab group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 transition ${
-              activeWorkshop === 'spark' ? 'spark-logo-tab-active ring-1 ring-[#00F5D4]/80' : ''
-            }`}
-          >
-            <img
-              src="/spark-logo.png"
-              alt="SPARK"
-              className="spark-logo-img h-[19px] w-auto object-contain select-none"
-            />
-            <span className="rounded bg-cyan-400/20 px-1 py-0.5 font-mono text-[8px] font-extrabold uppercase tracking-wider text-[#00F5D4] ring-1 ring-cyan-400/35">
-              PY·IA
-            </span>
-          </button>
-
           <TabBtn
             active={activeWorkshop === 'joints'}
             onClick={() => navClick('joints')}
@@ -202,12 +204,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             label="Liaisons"
           />
 
-          {/* SysML Grouped Dropdown */}
-          <div className="relative" ref={sysmlRef}>
+          {/* SysML Split Button : clic direct ouvre SysMLWorkspaceHub (sysml-home), chevron ouvre accès rapide */}
+          <div className="relative inline-flex shrink-0 items-center" ref={sysmlRef}>
             <button
               type="button"
-              onClick={() => setSysmlOpen((v) => !v)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+              onClick={() => navClick('sysml-home')}
+              title="Ouvrir l’espace complet SysML (Home Page + REQ + BDD + IBD)"
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-l-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 isSysmlActive
                   ? 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45'
                   : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
@@ -215,7 +218,18 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             >
               <Boxes className="h-3.5 w-3.5" />
               <span>{activeSysmlCode ? `SysML · ${activeSysmlCode}` : 'SysML'}</span>
-              <ChevronDown className={`h-3 w-3 opacity-70 transition-transform ${sysmlOpen ? 'rotate-180' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSysmlOpen((v) => !v)}
+              aria-label="Menu rapide des diagrammes SysML"
+              className={`inline-flex shrink-0 items-center rounded-r-xl px-1.5 py-1.5 text-xs transition cursor-pointer ${
+                isSysmlActive
+                  ? 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45'
+                  : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${sysmlOpen ? 'rotate-180' : ''}`} />
             </button>
             {sysmlOpen && (
               <div className="absolute left-0 top-full z-50 mt-2 w-60 rounded-2xl border border-slate-700/80 bg-[#0b1222]/98 p-1.5 shadow-2xl backdrop-blur-xl">
@@ -275,10 +289,48 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             icon={<FileDown className="h-3.5 w-3.5" />}
             label="Exports"
           />
+
+          {/* Séparateur Famille 2 : Espace Premium SI-SPARK */}
+          <span className="mx-0.5 h-5 w-px bg-slate-700/80" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              if (onActivateSpark) onActivateSpark();
+              else navClick('spark');
+              setSysmlOpen(false);
+              setMobileMenuOpen(false);
+            }}
+            title="SI-SPARK — Espace Premium : 10 Agents IA, PySpark, Fond DOOM, Live & Thème Dynamique"
+            className={`spark-logo-tab group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 transition ${
+              activeWorkshop === 'spark' || isSparkTheme
+                ? 'spark-logo-tab-active ring-1 ring-amber-400/85 shadow-[0_0_22px_-6px_rgba(255,107,43,0.75)]'
+                : 'hover:ring-1 hover:ring-amber-400/50'
+            }`}
+          >
+            <img
+              src="/spark-logo.png"
+              alt="SI-SPARK"
+              className="spark-logo-img h-[18px] w-auto object-contain select-none"
+            />
+            <span className="rounded bg-gradient-to-r from-orange-500/30 to-amber-400/30 px-1.5 py-0.5 font-mono text-[8px] font-black uppercase tracking-wider text-amber-200 ring-1 ring-amber-400/50">
+              SI-SPARK
+            </span>
+          </button>
         </nav>
 
-        {/* RIGHT: Telemetry Pills, API Key, Copilot & Supabase Account */}
+        {/* RIGHT — Famille 3 : Télémétrie, Workers, Live, Signature, API & Session */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {onToggleTheme && isSparkTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title="Revenir au thème standard SI-Studio"
+              className="hidden items-center gap-1 rounded-xl border border-amber-400/45 bg-amber-500/15 px-2 py-1 font-mono text-[9.5px] font-bold text-amber-200 transition hover:bg-amber-500/25 sm:inline-flex"
+            >
+              <Palette className="h-3 w-3" />
+              <span className="hidden 2xl:inline">Thème Std</span>
+            </button>
+          )}
           {!isHome && (
             <button
               type="button"
@@ -355,6 +407,14 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             </>
           )}
 
+          {/* Centre de notifications temps réel (V5 §3.4) */}
+          <NotificationCenter
+            logs={logs}
+            openAmbiguitiesCount={openAmbiguitiesCount}
+            onOpenConsole={onToggleConsole}
+            onOpenAudit={onOpenAuditTab}
+          />
+
           {/* Supabase Account / Sign In Button */}
           <button
             type="button"
@@ -400,12 +460,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
       {/* Responsive Mobile Top-Tab Grid */}
       {mobileMenuOpen && (
         <div className="border-t border-slate-800 bg-[#070b14]/98 p-3 lg:hidden">
+          <div className="mb-2 flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 font-mono text-[10px] text-amber-200">
+            <span>SI-Studio · ISO 3952 · SysML</span>
+            <strong className="font-bold">Développement de RYAD YAZIDI</strong>
+          </div>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {[
               { id: 'home' as WorkshopId, label: 'Accueil', Icon: Home },
               { id: 'kinematics' as WorkshopId, label: 'Schéma ISO', Icon: Cog },
-              { id: 'spark' as WorkshopId, label: '★ Cinematics Spark', Icon: Sparkles, premium: true },
+              { id: 'spark' as WorkshopId, label: '★ SI-SPARK Premium', Icon: Sparkles, premium: true },
               { id: 'joints' as WorkshopId, label: 'Liaisons & Torseurs', Icon: GitFork },
+              { id: 'sysml-home' as WorkshopId, label: 'Home Page SysML', Icon: LayoutDashboard },
               { id: 'sysml-req' as WorkshopId, label: 'SysML · req', Icon: ClipboardCheck },
               { id: 'sysml-bdd' as WorkshopId, label: 'SysML · bdd', Icon: Boxes },
               { id: 'sysml-ibd' as WorkshopId, label: 'SysML · ibd', Icon: Workflow },
@@ -420,7 +485,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navClick(item.id)}
+                  onClick={() => {
+                    if (item.id === 'spark' && onActivateSpark) {
+                      onActivateSpark();
+                      setSysmlOpen(false);
+                      setMobileMenuOpen(false);
+                    } else {
+                      navClick(item.id);
+                    }
+                  }}
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
                     item.premium
                       ? 'spark-logo-tab text-cyan-100'
