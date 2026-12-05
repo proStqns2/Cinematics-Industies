@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --bg-carbon: #070B14;
+    --bg-panel: #0B1120;
+    --bg-elevated: #10182B;
+    --accent-cyan: #00F5D4;
+    --accent-emerald: #10B981;
+    --accent-amber: #F59E0B;
+    --accent-magenta: #F43F5E;
+    --accent-blue: #3B82F6;
+    --border-micro: rgba(148, 163, 184, 0.14);
+    --border-cyan: rgba(0, 245, 212, 0.32);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #070B14;
+    color: #E2E8F0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+/* Dynamic millimeter blueprint grid */
+.hud-grid-bg {
+  background-color: #070B14;
+  background-image:
+    linear-gradient(to right, rgba(0, 245, 212, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 245, 212, 0.065) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+.hud-canvas-grid {
+  background-color: #060A12;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(0, 245, 212, 0.04) 0%, transparent 65%),
+    linear-gradient(to right, rgba(0, 245, 212, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 245, 212, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+
+.glass-panel {
+  background: rgba(11, 17, 32, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.glass-panel-cyan {
+  background: rgba(11, 17, 32, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  box-shadow: 0 0 28px -12px rgba(0, 245, 212, 0.28);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 18px -4px rgba(0, 245, 212, 0.45);
+}
+
+.glow-text-cyan {
+  text-shadow: 0 0 14px rgba(0, 245, 212, 0.45);
+}
+
+/* SysModeler-inspired live verification badges */
+.verify-pill-sync {
+  background: rgba(16, 245, 160, 0.08);
+  border: 1px solid rgba(16, 245, 160, 0.42);
+  color: #34f5b2;
+  box-shadow: 0 0 16px -6px rgba(16, 245, 160, 0.45);
+}
+
+.verify-pill-reverified {
+  background: rgba(0, 245, 212, 0.11);
+  border: 1px solid rgba(0, 245, 212, 0.52);
+  color: #00F5D4;
+  box-shadow: 0 0 18px -5px rgba(0, 245, 212, 0.55);
+}
+
+.verify-pill-drift {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  box-shadow: 0 0 14px -6px rgba(245, 158, 11, 0.4);
+}
+
+/* Custom sleek engineering scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(7, 11, 20, 0.7);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 245, 212, 0.48);
+}
+
+/* Custom range slider for kinematic inputs */
+input[type="range"].hud-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.35), rgba(59, 130, 246, 0.35));
+  outline: none;
+}
+
+input[type="range"].hud-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #00F5D4;
+  border: 2px solid #070B14;
+  box-shadow: 0 0 10px rgba(0, 245, 212, 0.8);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].hud-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type="range"].hud-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #00F5D4;
+  border: 2px solid #070B14;
+  box-shadow: 0 0 10px rgba(0, 245, 212, 0.8);
+  cursor: pointer;
+}
+
+/* KaTeX color harmonization on dark HUD */
+.katex {
+  color: #E2E8F0;
+  font-size: 0.96em;
+}
+.katex .mord.mathnormal {
+  color: #F8FAFC;
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { opacity: 0.35; }
+  85% { opacity: 0.35; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+.hud-scanline {
+  animation: scanline 3.2s linear infinite;
+}
+
+@keyframes pulseRing {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.06); }
+}
+
+.animate-pulse-subtle {
+  animation: pulseRing 2.4s ease-in-out infinite;
+}
+
+/* Clean print formatting for technical report PDF export */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

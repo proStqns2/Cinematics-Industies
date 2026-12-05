@@ -1,0 +1,1331 @@
+import type { JointType, MechaProject, Vec3 } from '../types/mecha';
+import {
+  classifyGrashof,
+  detectGenericFourBarGeometry,
+  detectGenericSliderCrankGeometry,
+  solvePlanarFourBarPose,
+} from './computationalMechanics';
+
+export type ProjectionView = 'xy' | 'xz' | 'yz' | 'iso';
+
+export interface Camera3D {
+  yawDeg: number;
+  pitchDeg: number;
+  scale: number;
+  panX: number;
+  panY: number;
+}
+
+export interface RenderedSegment {
+  id: string;
+  solidId: string;
+  p1: Vec3;
+  p2: Vec3;
+  kind: 'bar' | 'thick' | 'ground-hatched' | 'dashed' | 'screw' | 'rail';
+  width?: number;
+  label?: string;
+}
+
+export interface RenderedPolygon {
+  id: string;
+  solidId: string;
+  points: Vec3[];
+  fillOpacity?: number;
+  strokeWidth?: number;
+  dashed?: boolean;
+}
+
+export interface RenderedCircleGear {
+  id: string;
+  solidId: string;
+  center: Vec3;
+  radius: number;
+  teeth: number;
+  angleRad: number;
+  internal?: boolean;
+  label?: string;
+}
+
+export interface RenderedJoint {
+  id: string;
+  type: JointType;
+  solid1: string;
+  solid2: string;
+  label: string;
+  pos: Vec3;
+  axisVec: Vec3;
+  isAssumed?: boolean;
+}
+
+export interface RenderedVector {
+  id: string;
+  origin: Vec3;
+  dir: Vec3; // scaled displacement in world units
+  label: string;
+  kind: 'velocity' | 'force';
+  solidId: string;
+}
+
+export interface RenderedFrame {
+  id: string;
+  solidId: string;
+  origin: Vec3;
+  angleRad: number;
+  label: string;
+}
+
+export interface RenderedTrajectory {
+  id: string;
+  solidId: string;
+  points: Vec3[];
+  color: string;
+  closed?: boolean;
+  label?: string;
+}
+
+export interface KinematicTelemetryItem {
+  label: string;
+  value: string;
+  unit: string;
+  accent?: string;
+}
+
+export interface KinematicSnapshot {
+  segments: RenderedSegment[];
+  polygons: RenderedPolygon[];
+  gears: RenderedCircleGear[];
+  joints: RenderedJoint[];
+  vectors: RenderedVector[];
+  frames: RenderedFrame[];
+  trajectories: RenderedTrajectory[];
+  groundSupports: Array<{ pos: Vec3; angleDeg: number }>;
+  telemetry: KinematicTelemetryItem[];
+  worldBounds: { cx: number; cy: number; cz: number; radius: number };
+}
+
+export function axisNameToVec3(axis: string): Vec3 {
+  switch (axis) {
+    case 'x': return { x: 1, y: 0, z: 0 };
+    case '-x': return { x: -1, y: 0, z: 0 };
+    case 'y': return { x: 0, y: 1, z: 0 };
+    case '-y': return { x: 0, y: -1, z: 0 };
+    case 'z': return { x: 0, y: 0, z: 1 };
+    case '-z': return { x: 0, y: 0, z: -1 };
+    default: return { x: 0, y: 0, z: 1 };
+  }
+}
+
+/** Projects a 3D mechanical coordinate (x right, y up, z toward viewer) into SVG 2D (x right, y down) */
+export function projectPoint(
+  p: Vec3,
+  view: ProjectionView,
+  camera: Camera3D,
+  center: { cx: number; cy: number; cz: number },
+  viewport: { w: number; h: number }
+): { x: number; y: number; depth: number } {
+  const dx = p.x - center.cx;
+  const dy = p.y - center.cy;
+  const dz = p.z - center.cz;
+
+  let sx = 0;
+  let sy = 0;
+  let depth = 0;
+
+  if (view === 'xy') {
+    sx = dx;
+    sy = -dy;
+    depth = dz;
+  } else if (view === 'xz') {
+    sx = dx;
+    sy = dz;
+    depth = dy;
+  } else if (view === 'yz') {
+    sx = dz;
+    sy = -dy;
+    depth = dx;
+  } else {
+    // True interactive 3D orthographic rotation (yaw around world Y, pitch around camera X)
+    const yaw = (camera.yawDeg * Math.PI) / 180;
+    const pitch = (camera.pitchDeg * Math.PI) / 180;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch);
+    const sinP = Math.sin(pitch);
+
+    const x1 = dx * cosY + dz * sinY;
+    const z1 = -dx * sinY + dz * cosY;
+    const y2 = dy * cosP - z1 * sinP;
+    const z2 = dy * sinP + z1 * cosP;
+
+    sx = x1;
+    sy = -y2;
+    depth = z2;
+  }
+
+  return {
+    x: viewport.w / 2 + camera.panX + sx * camera.scale,
+    y: viewport.h / 2 + camera.panY + sy * camera.scale,
+    depth,
+  };
+}
+
+/** Determine whether a joint axis is perpendicular ('end') or in-plane ('axial') for the current view */
+export function getJointSymbolProjection(
+  axisVec: Vec3,
+  view: ProjectionView,
+  camera: Camera3D
+): { orientation: 'axial' | 'end'; angleDeg: number } {
+  const p0 = projectPoint({ x: 0, y: 0, z: 0 }, view, { ...camera, scale: 100, panX: 0, panY: 0 }, { cx: 0, cy: 0, cz: 0 }, { w: 0, h: 0 });
+  const p1 = projectPoint(axisVec, view, { ...camera, scale: 100, panX: 0, panY: 0 }, { cx: 0, cy: 0, cz: 0 }, { w: 0, h: 0 });
+  const vx = p1.x - p0.x;
+  const vy = p1.y - p0.y;
+  const len = Math.hypot(vx, vy);
+  if (len < 28) {
+    return { orientation: 'end', angleDeg: 0 };
+  }
+  return {
+    orientation: 'axial',
+    angleDeg: (Math.atan2(vy, vx) * 180) / Math.PI,
+  };
+}
+
+/** Build exact parametric gear tooth polyline in 3D plane z = center.z */
+export function buildGearToothPoints(
+  center: Vec3,
+  pitchRadius: number,
+  teeth: number,
+  angleRad: number,
+  internal = false
+): Vec3[] {
+  const count = Math.max(8, Math.min(72, Math.round(teeth)));
+  const m = (2 * pitchRadius) / count;
+  const addendum = m * (internal ? 0.72 : 0.78);
+  const dedendum = m * (internal ? 0.85 : 0.9);
+  const rOuter = internal ? pitchRadius + dedendum : pitchRadius + addendum;
+  const rInner = internal ? pitchRadius - addendum : Math.max(4, pitchRadius - dedendum);
+
+  const pts: Vec3[] = [];
+  const step = (2 * Math.PI) / count;
+  for (let i = 0; i < count; i++) {
+    const a0 = angleRad + i * step;
+    const a1 = a0 + step * 0.16;
+    const a2 = a0 + step * 0.34;
+    const a3 = a0 + step * 0.56;
+    const a4 = a0 + step * 0.74;
+    const rA = internal ? rOuter : rInner;
+    const rB = internal ? rInner : rOuter;
+    pts.push({ x: center.x + rA * Math.cos(a0), y: center.y + rA * Math.sin(a0), z: center.z });
+    pts.push({ x: center.x + rA * Math.cos(a1), y: center.y + rA * Math.sin(a1), z: center.z });
+    pts.push({ x: center.x + rB * Math.cos(a2), y: center.y + rB * Math.sin(a2), z: center.z });
+    pts.push({ x: center.x + rB * Math.cos(a3), y: center.y + rB * Math.sin(a3), z: center.z });
+    pts.push({ x: center.x + rA * Math.cos(a4), y: center.y + rA * Math.sin(a4), z: center.z });
+  }
+  return pts;
+}
+
+/** Main kinematics solver dispatching to closed-form or generic BFS mechanism solver */
+export function solveKinematics(project: MechaProject, inputVal: number): KinematicSnapshot {
+  switch (project.kinematics.preset) {
+    case 'slider-crank':
+      return solveSliderCrank(project, inputVal);
+    case 'screw-gripper':
+      return solveScrewGripper(project, inputVal);
+    case 'planetary-gear':
+      return solvePlanetaryGear(project, inputVal);
+    case 'four-bar':
+      return solveFourBar(project, inputVal);
+    default:
+      return solveGenericMechanism(project, inputVal);
+  }
+}
+
+function getJointType(project: MechaProject, id: string, fallback: JointType): JointType {
+  return project.joints.find((j) => j.id === id)?.type ?? fallback;
+}
+
+function getJointAxis(project: MechaProject, id: string, fallback: Vec3): Vec3 {
+  const j = project.joints.find((item) => item.id === id);
+  return j ? axisNameToVec3(j.axis) : fallback;
+}
+
+function getJointAssumed(project: MechaProject, id: string): boolean {
+  return Boolean(project.joints.find((item) => item.id === id)?.isAssumed);
+}
+
+/* ============================================================================
+ * 1. SLIDER-CRANK (BIELLE-MANIVELLE) — Closed-form exact kinematics
+ * ========================================================================== */
+function solveSliderCrank(project: MechaProject, thetaDeg: number): KinematicSnapshot {
+  const crankBlock = project.bddBlocks.find((b) => b.id === 'BLK-CRANK');
+  const rodBlock = project.bddBlocks.find((b) => b.id === 'BLK-ROD');
+  const rVal = Number(crankBlock?.values.find((v) => v.name === 'rayon_R')?.value);
+  const lVal = Number(rodBlock?.values.find((v) => v.name === 'entraxe_L')?.value);
+
+  const R = Number.isFinite(rVal) && rVal > 10 ? rVal : (project.kinematics.dimensions.R ?? 42);
+  const L = Number.isFinite(lVal) && lVal > R + 15 ? lVal : Math.max(R + 30, project.kinematics.dimensions.L ?? 140);
+  const theta = (thetaDeg * Math.PI) / 180;
+  const lambda = R / L;
+
+  const O: Vec3 = { x: 0, y: 0, z: 0 };
+  const A: Vec3 = { x: R * Math.cos(theta), y: R * Math.sin(theta), z: 0 };
+  const sinBeta = -lambda * Math.sin(theta);
+  const cosBeta = Math.sqrt(Math.max(0.01, 1 - sinBeta * sinBeta));
+  const beta = Math.atan2(sinBeta, cosBeta);
+  const xB = R * Math.cos(theta) + L * cosBeta;
+  const B: Vec3 = { x: xB, y: 0, z: 0 };
+
+  // Angular velocity ω1 = 20 rad/s nominal reference for readable vectors
+  const omega1 = 20;
+  const vAx = -R * omega1 * Math.sin(theta);
+  const vAy = R * omega1 * Math.cos(theta);
+  const vBx = -R * omega1 * (Math.sin(theta) + (lambda * Math.sin(2 * theta)) / (2 * cosBeta));
+  const aBx = -R * omega1 * omega1 * (Math.cos(theta) + lambda * Math.cos(2 * theta));
+
+  // Scale vectors for SVG display
+  const vScale = 0.045;
+  const pistonW = 40;
+  const pistonH = 28;
+  const xMin = L - R;
+  const xMax = L + R;
+
+  // Trajectories: crank circle + rod midpoint oval + piston segment
+  const crankTraj: Vec3[] = [];
+  const midRodTraj: Vec3[] = [];
+  for (let i = 0; i <= 72; i++) {
+    const t = (i / 72) * 2 * Math.PI;
+    const ax = R * Math.cos(t);
+    const ay = R * Math.sin(t);
+    const cb = Math.sqrt(Math.max(0.01, 1 - Math.pow(lambda * Math.sin(t), 2)));
+    const bx = ax + L * cb;
+    crankTraj.push({ x: ax, y: ay, z: 0 });
+    midRodTraj.push({ x: (ax + bx) / 2, y: ay / 2, z: 0 });
+  }
+
+  // Simulated combustion pressure pulse near TDC (0°..120°)
+  const normAngle = ((thetaDeg % 360) + 360) % 360;
+  const gasForceMag = normAngle < 120 ? 38 * Math.exp(-normAngle / 42) + 8 : 8;
+
+  // Give slight z-depth features for 3D isometric richness
+  const crankShaftBack: Vec3 = { x: 0, y: 0, z: -26 };
+  const crankShaftFront: Vec3 = { x: 0, y: 0, z: 22 };
+  const AFront: Vec3 = { x: A.x, y: A.y, z: 8 };
+  const ABack: Vec3 = { x: A.x, y: A.y, z: -8 };
+
+  const segments: RenderedSegment[] = [
+    // Cylinder rails (S0)
+    { id: 'cyl-top', solidId: 'S0', p1: { x: xMin - 28, y: pistonH / 2 + 5, z: 0 }, p2: { x: xMax + 34, y: pistonH / 2 + 5, z: 0 }, kind: 'rail' },
+    { id: 'cyl-bot', solidId: 'S0', p1: { x: xMin - 28, y: -pistonH / 2 - 5, z: 0 }, p2: { x: xMax + 34, y: -pistonH / 2 - 5, z: 0 }, kind: 'rail' },
+    { id: 'cyl-head', solidId: 'S0', p1: { x: xMax + 34, y: -pistonH / 2 - 8, z: 0 }, p2: { x: xMax + 34, y: pistonH / 2 + 8, z: 0 }, kind: 'ground-hatched', width: 3.5 },
+    { id: 'cyl-axis', solidId: 'S0', p1: { x: -R - 22, y: 0, z: 0 }, p2: { x: xMax + 42, y: 0, z: 0 }, kind: 'dashed' },
+    // 3D crankshaft bearing axis
+    { id: 's1-shaft', solidId: 'S1', p1: crankShaftBack, p2: crankShaftFront, kind: 'bar', width: 4 },
+    // Crank counterweight stub
+    { id: 's1-cw', solidId: 'S1', p1: O, p2: { x: -A.x * 0.42, y: -A.y * 0.42, z: 0 }, kind: 'thick', width: 9 },
+    // Crank web arms in 3D
+    { id: 's1-arm-1', solidId: 'S1', p1: { x: 0, y: 0, z: -8 }, p2: ABack, kind: 'thick', width: 5.5 },
+    { id: 's1-arm-2', solidId: 'S1', p1: { x: 0, y: 0, z: 8 }, p2: AFront, kind: 'thick', width: 5.5 },
+    { id: 's1-pin', solidId: 'S1', p1: ABack, p2: AFront, kind: 'bar', width: 4.5 },
+    // Main kinematic segment S1
+    { id: 's1-main', solidId: 'S1', p1: O, p2: A, kind: 'bar', width: 3.5, label: `R = ${R}` },
+    // Connecting rod S2
+    { id: 's2-rod', solidId: 'S2', p1: A, p2: B, kind: 'thick', width: 5.5, label: `L = ${L}` },
+    // Piston guide pin in 3D
+    { id: 's3-pin', solidId: 'S3', p1: { x: B.x, y: 0, z: -12 }, p2: { x: B.x, y: 0, z: 12 }, kind: 'bar', width: 3 },
+  ];
+
+  const polygons: RenderedPolygon[] = [
+    // Combustion chamber translucent gas
+    {
+      id: 'gas-chamber',
+      solidId: 'S0',
+      points: [
+        { x: B.x + pistonW / 2, y: -pistonH / 2 - 3, z: 0 },
+        { x: xMax + 32, y: -pistonH / 2 - 3, z: 0 },
+        { x: xMax + 32, y: pistonH / 2 + 3, z: 0 },
+        { x: B.x + pistonW / 2, y: pistonH / 2 + 3, z: 0 },
+      ],
+      fillOpacity: normAngle < 90 ? 0.22 : 0.06,
+      strokeWidth: 0,
+    },
+    // Piston box S3 (front and back faces for 3D look)
+    {
+      id: 's3-piston-front',
+      solidId: 'S3',
+      points: [
+        { x: B.x - pistonW / 2, y: -pistonH / 2, z: 10 },
+        { x: B.x + pistonW / 2, y: -pistonH / 2, z: 10 },
+        { x: B.x + pistonW / 2, y: pistonH / 2, z: 10 },
+        { x: B.x - pistonW / 2, y: pistonH / 2, z: 10 },
+      ],
+      fillOpacity: 0.2,
+      strokeWidth: 2.2,
+    },
+    {
+      id: 's3-piston-back',
+      solidId: 'S3',
+      points: [
+        { x: B.x - pistonW / 2, y: -pistonH / 2, z: -10 },
+        { x: B.x + pistonW / 2, y: -pistonH / 2, z: -10 },
+        { x: B.x + pistonW / 2, y: pistonH / 2, z: -10 },
+        { x: B.x - pistonW / 2, y: pistonH / 2, z: -10 },
+      ],
+      fillOpacity: 0.12,
+      strokeWidth: 1.5,
+      dashed: true,
+    },
+  ];
+
+  const joints: RenderedJoint[] = [
+    { id: 'L01', type: getJointType(project, 'L01', 'pivot'), solid1: 'S0', solid2: 'S1', label: 'O (L01)', pos: O, axisVec: getJointAxis(project, 'L01', { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, 'L01') },
+    { id: 'L12', type: getJointType(project, 'L12', 'rotule'), solid1: 'S1', solid2: 'S2', label: 'A (L12)', pos: A, axisVec: getJointAxis(project, 'L12', { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, 'L12') },
+    { id: 'L23', type: getJointType(project, 'L23', 'pivot'), solid1: 'S2', solid2: 'S3', label: 'B (L23)', pos: B, axisVec: getJointAxis(project, 'L23', { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, 'L23') },
+    { id: 'L30', type: getJointType(project, 'L30', 'pivot_glissant'), solid1: 'S3', solid2: 'S0', label: 'L30', pos: { x: B.x, y: -pistonH / 2 - 5, z: 0 }, axisVec: getJointAxis(project, 'L30', { x: 1, y: 0, z: 0 }), isAssumed: getJointAssumed(project, 'L30') },
+  ];
+
+  const vectors: RenderedVector[] = [
+    {
+      id: 'v-A',
+      origin: A,
+      dir: { x: vAx * vScale, y: vAy * vScale, z: 0 },
+      label: `V(A) = ${(Math.hypot(vAx, vAy) / 1000).toFixed(2)} m/s`,
+      kind: 'velocity',
+      solidId: 'S1',
+    },
+    {
+      id: 'v-B',
+      origin: { x: B.x, y: pistonH / 2 + 12, z: 0 },
+      dir: { x: vBx * vScale, y: 0, z: 0 },
+      label: `V(B) = ${(vBx / 1000).toFixed(2)} m/s`,
+      kind: 'velocity',
+      solidId: 'S3',
+    },
+    {
+      id: 'f-gas',
+      origin: { x: xMax + 26, y: 0, z: 0 },
+      dir: { x: -gasForceMag, y: 0, z: 0 },
+      label: 'F_gaz',
+      kind: 'force',
+      solidId: 'S3',
+    },
+  ];
+
+  const frames: RenderedFrame[] = [
+    { id: 'R0', solidId: 'S0', origin: O, angleRad: 0, label: 'R₀' },
+    { id: 'R1', solidId: 'S1', origin: A, angleRad: theta, label: 'R₁' },
+    { id: 'R2', solidId: 'S2', origin: { x: (A.x + B.x) / 2, y: A.y / 2, z: 0 }, angleRad: beta, label: 'R₂' },
+  ];
+
+  const trajectories: RenderedTrajectory[] = [
+    { id: 't-A', solidId: 'S1', points: crankTraj, color: '#00F5D4', closed: true, label: 'T(A ∈ S1/S0)' },
+    { id: 't-G2', solidId: 'S2', points: midRodTraj, color: '#F59E0B', closed: true, label: 'T(G₂ ∈ S2/S0)' },
+    { id: 't-B', solidId: 'S3', points: [{ x: xMin, y: 0, z: 0 }, { x: xMax, y: 0, z: 0 }], color: '#F43F5E', closed: false, label: 'Course 2R' },
+  ];
+
+  const strokePos = xMax - xB;
+  const tdcState = strokePos < 2 ? 'PMH' : strokePos > 2 * R - 2 ? 'PMB' : 'Course';
+
+  return {
+    segments,
+    polygons,
+    gears: [],
+    joints,
+    vectors,
+    frames,
+    trajectories,
+    groundSupports: [
+      { pos: { x: 0, y: -16, z: 0 }, angleDeg: 0 },
+      { pos: { x: xMin + 12, y: -pistonH / 2 - 12, z: 0 }, angleDeg: 0 },
+      { pos: { x: xMax + 10, y: pistonH / 2 + 12, z: 0 }, angleDeg: 180 },
+    ],
+    telemetry: [
+      { label: 'Angle θ₁', value: `${thetaDeg.toFixed(0)}`, unit: '°', accent: '#00F5D4' },
+      { label: 'Obliquité β', value: `${((beta * 180) / Math.PI).toFixed(1)}`, unit: '°', accent: '#F59E0B' },
+      { label: 'Position x_B', value: `${xB.toFixed(1)}`, unit: 'mm', accent: '#F43F5E' },
+      { label: 'Course / PMH', value: `${strokePos.toFixed(1)}`, unit: `mm (${tdcState})`, accent: '#E2E8F0' },
+      { label: 'Vitesse v_B', value: `${(vBx / 1000).toFixed(2)}`, unit: 'm/s (@20rad/s)', accent: '#10B981' },
+      { label: 'Accél. a_B', value: `${(aBx / 1000).toFixed(1)}`, unit: 'm/s²', accent: '#A78BFA' },
+    ],
+    worldBounds: { cx: (xMax - R) / 2 + 8, cy: 0, cz: 0, radius: (xMax + R) / 2 + 52 },
+  };
+}
+
+/* ============================================================================
+ * 2. SCREW-NUT SYMMETRICAL GRIPPER — Closed-form exact circle-circle IK
+ * ========================================================================== */
+function solveCircleIntersection(
+  b: { x: number; y: number },
+  r1: number,
+  d: { x: number; y: number },
+  r2: number,
+  upper: boolean
+): { x: number; y: number } {
+  const dx = d.x - b.x;
+  const dy = d.y - b.y;
+  const dist = Math.max(0.001, Math.hypot(dx, dy));
+  const clamped = Math.min(r1 + r2 - 0.5, Math.max(Math.abs(r1 - r2) + 0.5, dist));
+  const a = (r1 * r1 - r2 * r2 + clamped * clamped) / (2 * clamped);
+  const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+  const px = b.x + (a * dx) / dist;
+  const py = b.y + (a * dy) / dist;
+  const rx = (-dy * h) / dist;
+  const ry = (dx * h) / dist;
+  const c1 = { x: px + rx, y: py + ry };
+  const c2 = { x: px - rx, y: py - ry };
+  return upper ? (c1.y >= c2.y ? c1 : c2) : c1.y <= c2.y ? c1 : c2;
+}
+
+function solveScrewGripper(project: MechaProject, strokeMm: number): KinematicSnapshot {
+  const screwBlock = project.bddBlocks.find((b) => b.id === 'BLK-SCREW');
+  const pVal = Number(screwBlock?.values.find((v) => v.name === 'pas_p')?.value);
+  const pitch = Number.isFinite(pVal) && pVal > 0 ? pVal : 4;
+
+  const nutX = -22 + strokeMm * 0.96;
+  const nutY = 14;
+  const linkLen = 62;
+  const leverBack = 32;
+  const jawLen = 62;
+  const tipLen = 20;
+  const D1 = { x: 74, y: 26, z: 0 };
+  const D2 = { x: 74, y: -26, z: 0 };
+  const B1 = { x: nutX + 12, y: nutY, z: 0 };
+  const B2 = { x: nutX + 12, y: -nutY, z: 0 };
+
+  const c1xy = solveCircleIntersection(B1, linkLen, D1, leverBack, true);
+  const c2xy = solveCircleIntersection(B2, linkLen, D2, leverBack, false);
+  const C1: Vec3 = { x: c1xy.x, y: c1xy.y, z: 0 };
+  const C2: Vec3 = { x: c2xy.x, y: c2xy.y, z: 0 };
+
+  // Rigid-body finger jaw & pad rotation derived from lever D->C
+  const alphaBack1 = Math.atan2(C1.y - D1.y, C1.x - D1.x);
+  const alphaJaw1 = alphaBack1 - (120 * Math.PI) / 180;
+  const alphaBack2 = Math.atan2(C2.y - D2.y, C2.x - D2.x);
+  const alphaJaw2 = alphaBack2 + (120 * Math.PI) / 180;
+
+  const E1: Vec3 = { x: D1.x + jawLen * Math.cos(alphaJaw1), y: D1.y + jawLen * Math.sin(alphaJaw1), z: 0 };
+  const E2: Vec3 = { x: D2.x + jawLen * Math.cos(alphaJaw2), y: D2.y + jawLen * Math.sin(alphaJaw2), z: 0 };
+  const tipAng1 = alphaJaw1 - (22 * Math.PI) / 180;
+  const tipAng2 = alphaJaw2 + (22 * Math.PI) / 180;
+  const Tip1: Vec3 = { x: E1.x + tipLen * Math.cos(tipAng1), y: E1.y + tipLen * Math.sin(tipAng1), z: 0 };
+  const Tip2: Vec3 = { x: E2.x + tipLen * Math.cos(tipAng2), y: E2.y + tipLen * Math.sin(tipAng2), z: 0 };
+
+  const openingMm = Math.max(0, (Tip1.y - Tip2.y) * 0.547);
+  const screwTurns = strokeMm / pitch;
+
+  // Trajectories for C1, Tip1, Tip2
+  const trajTip1: Vec3[] = [];
+  const trajTip2: Vec3[] = [];
+  const trajC1: Vec3[] = [];
+  for (let i = 0; i <= 32; i++) {
+    const s = (i / 32) * 28;
+    const nx = -22 + s * 0.96;
+    const cc1 = solveCircleIntersection({ x: nx + 12, y: nutY }, linkLen, D1, leverBack, true);
+    const cc2 = solveCircleIntersection({ x: nx + 12, y: -nutY }, linkLen, D2, leverBack, false);
+    const a1 = Math.atan2(cc1.y - D1.y, cc1.x - D1.x) - (120 * Math.PI) / 180;
+    const a2 = Math.atan2(cc2.y - D2.y, cc2.x - D2.x) + (120 * Math.PI) / 180;
+    const ta1 = a1 - (22 * Math.PI) / 180;
+    const ta2 = a2 + (22 * Math.PI) / 180;
+    trajC1.push({ x: cc1.x, y: cc1.y, z: 0 });
+    trajTip1.push({ x: D1.x + jawLen * Math.cos(a1) + tipLen * Math.cos(ta1), y: D1.y + jawLen * Math.sin(a1) + tipLen * Math.sin(ta1), z: 0 });
+    trajTip2.push({ x: D2.x + jawLen * Math.cos(a2) + tipLen * Math.cos(ta2), y: D2.y + jawLen * Math.sin(a2) + tipLen * Math.sin(ta2), z: 0 });
+  }
+
+  // Numerical velocity of tips for dx = +0.4 mm
+  const dt = 0.4;
+  const nx2 = -22 + Math.min(28, strokeMm + dt) * 0.96;
+  const cc1n = solveCircleIntersection({ x: nx2 + 12, y: nutY }, linkLen, D1, leverBack, true);
+  const a1n = Math.atan2(cc1n.y - D1.y, cc1n.x - D1.x) - (120 * Math.PI) / 180;
+  const ta1n = a1n - (22 * Math.PI) / 180;
+  const tip1n = { x: D1.x + jawLen * Math.cos(a1n) + tipLen * Math.cos(ta1n), y: D1.y + jawLen * Math.sin(a1n) + tipLen * Math.sin(ta1n) };
+  const vTipY = (tip1n.y - Tip1.y) / dt;
+  const vTipX = (tip1n.x - Tip1.x) / dt;
+
+  const segments: RenderedSegment[] = [
+    // Chassis frame S0
+    { id: 'f-left', solidId: 'S0', p1: { x: -102, y: -40, z: 0 }, p2: { x: -102, y: 40, z: 0 }, kind: 'ground-hatched', width: 3.5 },
+    { id: 'f-top', solidId: 'S0', p1: { x: -102, y: 40, z: 0 }, p2: { x: 74, y: 40, z: 0 }, kind: 'rail' },
+    { id: 'f-bot', solidId: 'S0', p1: { x: -102, y: -40, z: 0 }, p2: { x: 74, y: -40, z: 0 }, kind: 'rail' },
+    { id: 'f-d1', solidId: 'S0', p1: { x: 74, y: 40, z: 0 }, p2: D1, kind: 'bar', width: 2.5 },
+    { id: 'f-d2', solidId: 'S0', p1: { x: 74, y: -40, z: 0 }, p2: D2, kind: 'bar', width: 2.5 },
+    { id: 'f-guide', solidId: 'S0', p1: { x: -55, y: 0, z: -14 }, p2: { x: 45, y: 0, z: -14 }, kind: 'rail' },
+    { id: 'f-axis', solidId: 'S0', p1: { x: -118, y: 0, z: 0 }, p2: { x: 185, y: 0, z: 0 }, kind: 'dashed' },
+    // Screw S1
+    { id: 's1-motor', solidId: 'S1', p1: { x: -118, y: 0, z: 0 }, p2: { x: -78, y: 0, z: 0 }, kind: 'thick', width: 8 },
+    { id: 's1-screw', solidId: 'S1', p1: { x: -78, y: 0, z: 0 }, p2: { x: 48, y: 0, z: 0 }, kind: 'screw', width: 4.5, label: `p = ${pitch} mm` },
+    // Nut S2 bracket
+    { id: 's2-vert', solidId: 'S2', p1: B2, p2: B1, kind: 'thick', width: 5 },
+    { id: 's2-arm1', solidId: 'S2', p1: { x: nutX, y: 0, z: 0 }, p2: { x: nutX + 12, y: 0, z: 0 }, kind: 'thick', width: 6 },
+    // Upper link S3
+    { id: 's3-link', solidId: 'S3', p1: B1, p2: C1, kind: 'thick', width: 4.2 },
+    // Lower link S4
+    { id: 's4-link', solidId: 'S4', p1: B2, p2: C2, kind: 'thick', width: 4.2 },
+    // Upper finger S5
+    { id: 's5-back', solidId: 'S5', p1: C1, p2: D1, kind: 'thick', width: 5.5 },
+    { id: 's5-jaw', solidId: 'S5', p1: D1, p2: E1, kind: 'thick', width: 5.5 },
+    { id: 's5-tip', solidId: 'S5', p1: E1, p2: Tip1, kind: 'thick', width: 7 },
+    // Lower finger S6
+    { id: 's6-back', solidId: 'S6', p1: C2, p2: D2, kind: 'thick', width: 5.5 },
+    { id: 's6-jaw', solidId: 'S6', p1: D2, p2: E2, kind: 'thick', width: 5.5 },
+    { id: 's6-tip', solidId: 'S6', p1: E2, p2: Tip2, kind: 'thick', width: 7 },
+  ];
+
+  // Add subtle animated thread notches on screw S1 showing real rotation!
+  const phase = (strokeMm % pitch) * 1.45;
+  for (let x = -70 + phase; x < 44; x += 8) {
+    segments.push({
+      id: `th-${x.toFixed(1)}`,
+      solidId: 'S1',
+      p1: { x, y: -5, z: 4 },
+      p2: { x: x + 3, y: 5, z: -4 },
+      kind: 'bar',
+      width: 1.2,
+    });
+  }
+
+  const polygons: RenderedPolygon[] = [
+    // Nut S2 housing
+    {
+      id: 's2-box',
+      solidId: 'S2',
+      points: [
+        { x: nutX - 12, y: -10, z: 8 },
+        { x: nutX + 12, y: -10, z: 8 },
+        { x: nutX + 12, y: 10, z: 8 },
+        { x: nutX - 12, y: 10, z: 8 },
+      ],
+      fillOpacity: 0.25,
+      strokeWidth: 2,
+    },
+    // Gripped target object preview
+    {
+      id: 'target-obj',
+      solidId: 'S0',
+      points: [
+        { x: 145, y: -6, z: 0 },
+        { x: 162, y: -6, z: 0 },
+        { x: 162, y: 6, z: 0 },
+        { x: 145, y: 6, z: 0 },
+      ],
+      fillOpacity: 0.14,
+      strokeWidth: 1.2,
+      dashed: true,
+    },
+  ];
+
+  const joints: RenderedJoint[] = [
+    { id: 'L01', type: getJointType(project, 'L01', 'pivot'), solid1: 'S0', solid2: 'S1', label: 'O (L01)', pos: { x: -78, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L01', { x: 1, y: 0, z: 0 }) },
+    { id: 'L12', type: getJointType(project, 'L12', 'helicoidale'), solid1: 'S1', solid2: 'S2', label: 'A (L12)', pos: { x: nutX, y: 0, z: 0 }, axisVec: getJointAxis(project, 'L12', { x: 1, y: 0, z: 0 }) },
+    { id: 'L02', type: getJointType(project, 'L02', 'glissiere'), solid1: 'S0', solid2: 'S2', label: 'E (L02)', pos: { x: nutX, y: 0, z: -14 }, axisVec: getJointAxis(project, 'L02', { x: 1, y: 0, z: 0 }) },
+    { id: 'L23', type: getJointType(project, 'L23', 'rotule'), solid1: 'S2', solid2: 'S3', label: 'B₁', pos: B1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L23') },
+    { id: 'L35', type: getJointType(project, 'L35', 'rotule'), solid1: 'S3', solid2: 'S5', label: 'C₁', pos: C1, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L35') },
+    { id: 'L05', type: getJointType(project, 'L05', 'pivot'), solid1: 'S0', solid2: 'S5', label: 'D₁', pos: D1, axisVec: { x: 0, y: 0, z: 1 } },
+    { id: 'L24', type: getJointType(project, 'L24', 'rotule'), solid1: 'S2', solid2: 'S4', label: 'B₂', pos: B2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L24') },
+    { id: 'L46', type: getJointType(project, 'L46', 'rotule'), solid1: 'S4', solid2: 'S6', label: 'C₂', pos: C2, axisVec: { x: 0, y: 0, z: 1 }, isAssumed: getJointAssumed(project, 'L46') },
+    { id: 'L06', type: getJointType(project, 'L06', 'pivot'), solid1: 'S0', solid2: 'S6', label: 'D₂', pos: D2, axisVec: { x: 0, y: 0, z: 1 } },
+  ];
+
+  const vectors: RenderedVector[] = [
+    { id: 'v-nut', origin: { x: nutX, y: 18, z: 0 }, dir: { x: 26, y: 0, z: 0 }, label: 'V(S2/S0)', kind: 'velocity', solidId: 'S2' },
+    { id: 'v-t1', origin: Tip1, dir: { x: vTipX * 14, y: vTipY * 14, z: 0 }, label: 'V(P₁)', kind: 'velocity', solidId: 'S5' },
+    { id: 'v-t2', origin: Tip2, dir: { x: vTipX * 14, y: -vTipY * 14, z: 0 }, label: 'V(P₂)', kind: 'velocity', solidId: 'S6' },
+    { id: 'f-s1', origin: { x: Tip1.x, y: Tip1.y - 2, z: 0 }, dir: { x: 0, y: -20, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S5' },
+    { id: 'f-s2', origin: { x: Tip2.x, y: Tip2.y + 2, z: 0 }, dir: { x: 0, y: 20, z: 0 }, label: 'F_serrage', kind: 'force', solidId: 'S6' },
+  ];
+
+  const effRatio = Math.max(0.25, Math.abs(vTipY) > 0.05 ? 1 / Math.abs(vTipY) : 1.5);
+  const fAxial = (0.45 * 2 * Math.PI * 0.42) / (pitch / 1000);
+  const fClamp = Math.min(260, (fAxial / 2) * 0.36 * effRatio);
+
+  return {
+    segments,
+    polygons,
+    gears: [],
+    joints,
+    vectors,
+    frames: [
+      { id: 'R0', solidId: 'S0', origin: { x: -78, y: 0, z: 0 }, angleRad: 0, label: 'R₀' },
+      { id: 'R5', solidId: 'S5', origin: D1, angleRad: alphaJaw1, label: 'R₅' },
+    ],
+    trajectories: [
+      { id: 't-c1', solidId: 'S3', points: trajC1, color: '#F43F5E', label: 'Arc C₁' },
+      { id: 't-tip1', solidId: 'S5', points: trajTip1, color: '#10B981', label: 'Mors sup.' },
+      { id: 't-tip2', solidId: 'S6', points: trajTip2, color: '#38BDF8', label: 'Mors inf.' },
+    ],
+    groundSupports: [
+      { pos: { x: -102, y: -46, z: 0 }, angleDeg: 0 },
+      { pos: { x: 74, y: 46, z: 0 }, angleDeg: 180 },
+      { pos: { x: 74, y: -46, z: 0 }, angleDeg: 0 },
+    ],
+    telemetry: [
+      { label: 'Course écrou x', value: `${strokeMm.toFixed(1)}`, unit: 'mm', accent: '#F59E0B' },
+      { label: 'Rotations vis', value: `${screwTurns.toFixed(2)}`, unit: 'tr', accent: '#00F5D4' },
+      { label: 'Ouverture mors', value: `${openingMm.toFixed(1)}`, unit: 'mm', accent: '#10B981' },
+      { label: 'Angle doigt', value: `${((alphaJaw1 * 180) / Math.PI).toFixed(1)}`, unit: '°', accent: '#38BDF8' },
+      { label: 'Effort axial vis', value: `${fAxial.toFixed(0)}`, unit: 'N', accent: '#A78BFA' },
+      { label: 'Serrage estimé', value: `${fClamp.toFixed(0)}`, unit: 'N / mors', accent: '#F43F5E' },
+    ],
+    worldBounds: { cx: 36, cy: 0, cz: 0, radius: 175 },
+  };
+}
+
+/* ============================================================================
+ * 3. EPICYCLIC PLANETARY GEAR TRAIN — Exact Willis formula
+ * ========================================================================== */
+function solvePlanetaryGear(project: MechaProject, thetaSunDeg: number): KinematicSnapshot {
+  const sunBlk = project.bddBlocks.find((b) => b.id === 'BLK-SUN');
+  const satBlk = project.bddBlocks.find((b) => b.id === 'BLK-SAT');
+  const ringBlk = project.bddBlocks.find((b) => b.id === 'BLK-RING');
+
+  const Z1 = Number(sunBlk?.values.find((v) => v.name === 'dents_Z1')?.value) || (project.kinematics.dimensions.Z1 ?? 20);
+  const Z2 = Number(satBlk?.values.find((v) => v.name === 'dents_Z2')?.value) || (project.kinematics.dimensions.Z2 ?? 20);
+  const Z0 = Number(ringBlk?.values.find((v) => v.name === 'dents_Z0')?.value) || (project.kinematics.dimensions.Z0 ?? Z1 + 2 * Z2);
+  const m = 2.6; // visual pitch scale
+
+  const R1 = (m * Z1) / 2;
+  const R2 = (m * Z2) / 2;
+  const R0 = R1 + 2 * R2; // exact visual mesh radius
+  const Rc = R1 + R2; // carrier radius OB
+
+  // Willis: r = ω3/ω1 = Z1 / (Z1 + Z0)
+  const ratio = Z1 / (Z1 + Z0);
+  const theta1 = (thetaSunDeg * Math.PI) / 180;
+  const theta3 = theta1 * ratio;
+  // ω2/0 = ω3/0 - (Z1/Z2)*(ω1/0 - ω3/0)
+  const omega2Ratio = ratio - (Z1 / Z2) * (1 - ratio);
+  const theta2 = theta1 * omega2Ratio;
+
+  const numPlanets = 3;
+  const gears: RenderedCircleGear[] = [
+    { id: 'g-ring', solidId: 'S0', center: { x: 0, y: 0, z: 0 }, radius: R0, teeth: Z0, angleRad: 0, internal: true, label: `Z₀=${Z0}` },
+    { id: 'g-sun', solidId: 'S1', center: { x: 0, y: 0, z: 0 }, radius: R1, teeth: Z1, angleRad: theta1, label: `Z₁=${Z1}` },
+  ];
+
+  const segments: RenderedSegment[] = [
+    // Input & output coaxial shafts in 3D
+    { id: 'sh-in', solidId: 'S1', p1: { x: 0, y: 0, z: -40 }, p2: { x: 0, y: 0, z: 10 }, kind: 'thick', width: 5.5, label: 'Entrée ω₁' },
+    { id: 'sh-out', solidId: 'S3', p1: { x: 0, y: 0, z: 18 }, p2: { x: 0, y: 0, z: 54 }, kind: 'thick', width: 6.5, label: 'Sortie ω₃' },
+    // Sun radial index marker
+    { id: 'sun-mark', solidId: 'S1', p1: { x: 0, y: 0, z: 2 }, p2: { x: R1 * 0.78 * Math.cos(theta1), y: R1 * 0.78 * Math.sin(theta1), z: 2 }, kind: 'bar', width: 3 },
+  ];
+
+  const planetCenters: Vec3[] = [];
+  for (let k = 0; k < numPlanets; k++) {
+    const phi = theta3 + (k * 2 * Math.PI) / numPlanets;
+    const B: Vec3 = { x: Rc * Math.cos(phi), y: Rc * Math.sin(phi), z: 0 };
+    planetCenters.push(B);
+    const phaseTooth = Math.PI / Z2 + phi * (1 + Z1 / Z2);
+    gears.push({
+      id: `g-sat-${k}`,
+      solidId: 'S2',
+      center: B,
+      radius: R2,
+      teeth: Z2,
+      angleRad: theta2 + phaseTooth,
+      label: k === 0 ? `Z₂=${Z2}` : undefined,
+    });
+    // Carrier arm S3 offset in z = +18 for clear 3D readability
+    segments.push({
+      id: `car-arm-${k}`,
+      solidId: 'S3',
+      p1: { x: 0, y: 0, z: 18 },
+      p2: { x: B.x, y: B.y, z: 18 },
+      kind: 'thick',
+      width: 4.5,
+    });
+    segments.push({
+      id: `car-pin-${k}`,
+      solidId: 'S3',
+      p1: { x: B.x, y: B.y, z: 18 },
+      p2: { x: B.x, y: B.y, z: -6 },
+      kind: 'bar',
+      width: 3,
+    });
+    // Planet spin marker line
+    const pAngle = theta2 + (k * 2 * Math.PI) / numPlanets;
+    segments.push({
+      id: `sat-mark-${k}`,
+      solidId: 'S2',
+      p1: { x: B.x, y: B.y, z: 2 },
+      p2: { x: B.x + R2 * 0.75 * Math.cos(pAngle), y: B.y + R2 * 0.75 * Math.sin(pAngle), z: 2 },
+      kind: 'bar',
+      width: 2.5,
+    });
+  }
+
+  const B0 = planetCenters[0];
+  const phi0 = theta3;
+  const I1: Vec3 = { x: R1 * Math.cos(phi0), y: R1 * Math.sin(phi0), z: 0 };
+  const I0: Vec3 = { x: R0 * Math.cos(phi0), y: R0 * Math.sin(phi0), z: 0 };
+
+  // Carrier orbit + hypocycloid curve of a point on planet S2!
+  const carrierTraj: Vec3[] = [];
+  const hypoTraj: Vec3[] = [];
+  for (let i = 0; i <= 144; i++) {
+    const t1 = (i / 144) * 4 * Math.PI * (1 / ratio) * 0.5;
+    const t3 = t1 * ratio;
+    const t2 = t1 * omega2Ratio;
+    const cx = Rc * Math.cos(t3);
+    const cy = Rc * Math.sin(t3);
+    if (i <= 72) {
+      const a = (i / 72) * 2 * Math.PI;
+      carrierTraj.push({ x: Rc * Math.cos(a), y: Rc * Math.sin(a), z: 0 });
+    }
+    hypoTraj.push({
+      x: cx + R2 * 0.85 * Math.cos(t2),
+      y: cy + R2 * 0.85 * Math.sin(t2),
+      z: 0,
+    });
+  }
+
+  // Tangential unit vector at phi0
+  const tx = -Math.sin(phi0);
+  const ty = Math.cos(phi0);
+
+  const joints: RenderedJoint[] = [
+    { id: 'L01', type: getJointType(project, 'L01', 'pivot'), solid1: 'S0', solid2: 'S1', label: 'O (L01)', pos: { x: 0, y: 0, z: -24 }, axisVec: { x: 0, y: 0, z: 1 } },
+    { id: 'L03', type: getJointType(project, 'L03', 'pivot'), solid1: 'S0', solid2: 'S3', label: 'O (L03)', pos: { x: 0, y: 0, z: 32 }, axisVec: { x: 0, y: 0, z: 1 } },
+    { id: 'L32', type: getJointType(project, 'L32', 'pivot'), solid1: 'S3', solid2: 'S2', label: 'B (L32)', pos: B0, axisVec: { x: 0, y: 0, z: 1 } },
+    { id: 'L12', type: getJointType(project, 'L12', 'engrenage'), solid1: 'S1', solid2: 'S2', label: 'I₁ (L12)', pos: I1, axisVec: { x: tx, y: ty, z: 0 } },
+    { id: 'L02', type: getJointType(project, 'L02', 'engrenage'), solid1: 'S0', solid2: 'S2', label: 'I₀ (L02)', pos: I0, axisVec: { x: tx, y: ty, z: 0 } },
+  ];
+
+  const vectors: RenderedVector[] = [
+    { id: 'v-i1', origin: I1, dir: { x: tx * 34, y: ty * 34, z: 0 }, label: 'V(I₁) = R₁ω₁', kind: 'velocity', solidId: 'S1' },
+    { id: 'v-b0', origin: B0, dir: { x: tx * 17, y: ty * 17, z: 0 }, label: 'V(B) = ½ V(I₁)', kind: 'velocity', solidId: 'S3' },
+    { id: 'f-t1', origin: I1, dir: { x: tx * 22, y: ty * 22, z: 0 }, label: 'F_t1', kind: 'force', solidId: 'S2' },
+  ];
+
+  const assemblyOk = (Z1 + Z0) % numPlanets === 0;
+
+  return {
+    segments,
+    polygons: [],
+    gears,
+    joints,
+    vectors,
+    frames: [
+      { id: 'R0', solidId: 'S0', origin: { x: 0, y: 0, z: 0 }, angleRad: 0, label: 'R₀' },
+      { id: 'R3', solidId: 'S3', origin: B0, angleRad: phi0, label: 'R₃' },
+    ],
+    trajectories: [
+      { id: 't-car', solidId: 'S3', points: carrierTraj, color: '#10B981', closed: true, label: 'Orbite B' },
+      { id: 't-hypo', solidId: 'S2', points: hypoTraj, color: '#F59E0B', closed: false, label: 'Hypocycloïde S2' },
+    ],
+    groundSupports: [
+      { pos: { x: 0, y: -R0 - 10, z: 0 }, angleDeg: 0 },
+      { pos: { x: 0, y: R0 + 10, z: 0 }, angleDeg: 180 },
+    ],
+    telemetry: [
+      { label: 'Rapport Willis r', value: `${ratio.toFixed(3)}`, unit: `(1:${(1 / ratio).toFixed(2)})`, accent: '#00F5D4' },
+      { label: 'Angle solaire θ₁', value: `${thetaSunDeg.toFixed(0)}`, unit: '°', accent: '#00F5D4' },
+      { label: 'Angle sortie θ₃', value: `${(thetaSunDeg * ratio).toFixed(1)}`, unit: '°', accent: '#10B981' },
+      { label: 'Spin sat. ω₂/ω₁', value: `${omega2Ratio.toFixed(2)}`, unit: '', accent: '#F59E0B' },
+      { label: 'Dentures Z₁/Z₂/Z₀', value: `${Z1}/${Z2}/${Z0}`, unit: 'dents', accent: '#E2E8F0' },
+      { label: 'Montage k=3', value: assemblyOk ? 'VALIDE' : 'NON ENTIER', unit: `(${((Z1 + Z0) / 3).toFixed(2)})`, accent: assemblyOk ? '#10B981' : '#F43F5E' },
+    ],
+    worldBounds: { cx: 0, cy: 0, cz: 0, radius: R0 + 42 },
+  };
+}
+
+/* ============================================================================
+ * 4. FOUR-BAR GRASHOF LINKAGE (QUADRILATÈRE ARTICULÉ 4R) — Exact loop closure
+ * ========================================================================== */
+function solveFourBar(
+  project: MechaProject,
+  thetaDeg: number,
+  override?: {
+    groundId: string;
+    crankId: string;
+    couplerId: string;
+    rockerId: string;
+    O: Vec3;
+    D: Vec3;
+    a: number;
+    b: number;
+    c: number;
+    d: number;
+    jointIds: [string, string, string, string];
+    jointLabels: [string, string, string, string];
+  }
+): KinematicSnapshot {
+  const dim = project.kinematics.dimensions;
+  const gId = override?.groundId ?? 'S0';
+  const cId = override?.crankId ?? 'S1';
+  const cpId = override?.couplerId ?? 'S2';
+  const rId = override?.rockerId ?? 'S3';
+
+  const aRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-CRANK')?.values.find((v) => v.name === 'longueur_a')?.value);
+  const bRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-COUPLER')?.values.find((v) => v.name === 'longueur_b')?.value);
+  const cRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-ROCKER')?.values.find((v) => v.name === 'longueur_c')?.value);
+  const dRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-GROUND')?.values.find((v) => v.name === 'entraxe_d')?.value);
+
+  const a = override?.a ?? (Number.isFinite(aRaw) && aRaw > 8 ? aRaw : (dim.a ?? 46));
+  const b = override?.b ?? (Number.isFinite(bRaw) && bRaw > 15 ? bRaw : (dim.b ?? 135));
+  const c = override?.c ?? (Number.isFinite(cRaw) && cRaw > 15 ? cRaw : (dim.c ?? 96));
+  const d = override?.d ?? (Number.isFinite(dRaw) && dRaw > 20 ? dRaw : (dim.d ?? 150));
+
+  const O: Vec3 = override?.O ?? { x: 0, y: 0, z: 0 };
+  const D: Vec3 = override?.D ?? { x: d, y: 0, z: 0 };
+  const theta = (thetaDeg * Math.PI) / 180;
+  const pose = solvePlanarFourBarPose(O, D, a, b, c, theta, true);
+  const A: Vec3 = { x: pose.A.x, y: pose.A.y, z: 6 };
+  const B: Vec3 = { x: pose.B.x, y: pose.B.y, z: 6 };
+
+  // Triangular coupler tracing point M (offset perpendicular to AB by 0.30*b)
+  const ux = (B.x - A.x) / Math.max(1e-4, Math.hypot(B.x - A.x, B.y - A.y));
+  const uy = (B.y - A.y) / Math.max(1e-4, Math.hypot(B.x - A.x, B.y - A.y));
+  const nx = -uy;
+  const ny = ux;
+  const M: Vec3 = {
+    x: (A.x + B.x) * 0.5 + nx * b * 0.28,
+    y: (A.y + B.y) * 0.5 + ny * b * 0.28,
+    z: 10,
+  };
+
+  // Numerical velocity vectors via finite difference (dθ = 1° at ω1 = 10 rad/s)
+  const dTheta = 0.015;
+  const omega1 = 10;
+  const pNext = solvePlanarFourBarPose(O, D, a, b, c, theta + dTheta, true);
+  const vAx = ((pNext.A.x - pose.A.x) / dTheta) * omega1;
+  const vAy = ((pNext.A.y - pose.A.y) / dTheta) * omega1;
+  const vBx = ((pNext.B.x - pose.B.x) / dTheta) * omega1;
+  const vBy = ((pNext.B.y - pose.B.y) / dTheta) * omega1;
+  const uxN = (pNext.B.x - pNext.A.x) / Math.max(1e-4, Math.hypot(pNext.B.x - pNext.A.x, pNext.B.y - pNext.A.y));
+  const uyN = (pNext.B.y - pNext.A.y) / Math.max(1e-4, Math.hypot(pNext.B.x - pNext.A.x, pNext.B.y - pNext.A.y));
+  const mxN = (pNext.A.x + pNext.B.x) * 0.5 - uyN * b * 0.28;
+  const myN = (pNext.A.y + pNext.B.y) * 0.5 + uxN * b * 0.28;
+  const vMx = ((mxN - M.x) / dTheta) * omega1;
+  const vMy = ((myN - M.y) / dTheta) * omega1;
+
+  // Trajectories: crank circle, rocker arc & exact coupler curve T(M)
+  const trajA: Vec3[] = [];
+  const trajB: Vec3[] = [];
+  const trajM: Vec3[] = [];
+  const gr = classifyGrashof(a, b, c, d);
+  for (let i = 0; i <= 96; i++) {
+    const t = (i / 96) * 2 * Math.PI;
+    const sp = solvePlanarFourBarPose(O, D, a, b, c, t, true);
+    if (!sp.valid) continue;
+    trajA.push({ x: sp.A.x, y: sp.A.y, z: 6 });
+    trajB.push({ x: sp.B.x, y: sp.B.y, z: 6 });
+    const bux = (sp.B.x - sp.A.x) / Math.max(1e-4, Math.hypot(sp.B.x - sp.A.x, sp.B.y - sp.A.y));
+    const buy = (sp.B.y - sp.A.y) / Math.max(1e-4, Math.hypot(sp.B.x - sp.A.x, sp.B.y - sp.A.y));
+    trajM.push({
+      x: (sp.A.x + sp.B.x) * 0.5 - buy * b * 0.28,
+      y: (sp.A.y + sp.B.y) * 0.5 + bux * b * 0.28,
+      z: 10,
+    });
+  }
+
+  const [jOId, jAId, jBId, jDId] = override?.jointIds ?? ['L01', 'L12', 'L23', 'L03'];
+  const [lO, lA, lB, lD] = override?.jointLabels ?? ['O (L01)', 'A (L12)', 'B (L23)', 'D (L03)'];
+  const vScale = 0.068;
+
+  const segments: RenderedSegment[] = [
+    { id: 'fb-gnd', solidId: gId, p1: O, p2: D, kind: 'rail', width: 3.2, label: `d = ${d.toFixed(0)}` },
+    { id: 'fb-axis', solidId: gId, p1: { x: O.x - a - 16, y: O.y, z: 0 }, p2: { x: D.x + c * 0.55, y: D.y, z: 0 }, kind: 'dashed' },
+    // Crank S1 + 3D shaft
+    { id: 'fb-sh1', solidId: cId, p1: { x: O.x, y: O.y, z: -18 }, p2: { x: O.x, y: O.y, z: 10 }, kind: 'bar', width: 4 },
+    { id: 'fb-crank', solidId: cId, p1: { x: O.x, y: O.y, z: 6 }, p2: A, kind: 'thick', width: 6, label: `a = ${a.toFixed(0)}` },
+    // Coupler S2
+    { id: 'fb-coup', solidId: cpId, p1: A, p2: B, kind: 'thick', width: 5.5, label: `b = ${b.toFixed(0)}` },
+    { id: 'fb-cm1', solidId: cpId, p1: A, p2: M, kind: 'bar', width: 2.2 },
+    { id: 'fb-cm2', solidId: cpId, p1: B, p2: M, kind: 'bar', width: 2.2 },
+    // Rocker S3 + 3D pivot pin
+    { id: 'fb-sh3', solidId: rId, p1: { x: D.x, y: D.y, z: -16 }, p2: { x: D.x, y: D.y, z: 10 }, kind: 'bar', width: 4 },
+    { id: 'fb-rock', solidId: rId, p1: { x: D.x, y: D.y, z: 6 }, p2: B, kind: 'thick', width: 6, label: `c = ${c.toFixed(0)}` },
+  ];
+
+  const polygons: RenderedPolygon[] = [
+    {
+      id: 'fb-coupler-plate',
+      solidId: cpId,
+      points: [A, B, M],
+      fillOpacity: 0.14,
+      strokeWidth: 1.4,
+      dashed: false,
+    },
+  ];
+
+  const joints: RenderedJoint[] = [
+    { id: jOId, type: getJointType(project, jOId, 'pivot'), solid1: gId, solid2: cId, label: lO, pos: { x: O.x, y: O.y, z: 6 }, axisVec: getJointAxis(project, jOId, { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, jOId) },
+    { id: jAId, type: getJointType(project, jAId, 'pivot'), solid1: cId, solid2: cpId, label: lA, pos: A, axisVec: getJointAxis(project, jAId, { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, jAId) },
+    { id: jBId, type: getJointType(project, jBId, 'rotule'), solid1: cpId, solid2: rId, label: lB, pos: B, axisVec: getJointAxis(project, jBId, { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, jBId) },
+    { id: jDId, type: getJointType(project, jDId, 'pivot'), solid1: gId, solid2: rId, label: lD, pos: { x: D.x, y: D.y, z: 6 }, axisVec: getJointAxis(project, jDId, { x: 0, y: 0, z: 1 }), isAssumed: getJointAssumed(project, jDId) },
+  ];
+
+  const vectors: RenderedVector[] = [
+    { id: 'v-fb-A', origin: A, dir: { x: vAx * vScale, y: vAy * vScale, z: 0 }, label: `V(A) = ${(Math.hypot(vAx, vAy) / 1000).toFixed(2)} m/s`, kind: 'velocity', solidId: cId },
+    { id: 'v-fb-B', origin: B, dir: { x: vBx * vScale, y: vBy * vScale, z: 0 }, label: `V(B) = ${(Math.hypot(vBx, vBy) / 1000).toFixed(2)} m/s`, kind: 'velocity', solidId: rId },
+    { id: 'v-fb-M', origin: M, dir: { x: vMx * vScale, y: vMy * vScale, z: 0 }, label: `V(M)`, kind: 'velocity', solidId: cpId },
+  ];
+
+  const maxSpan = Math.max(d + a + c * 0.5, a + b, c + b * 0.4);
+
+  return {
+    segments,
+    polygons,
+    gears: [],
+    joints,
+    vectors,
+    frames: [
+      { id: 'R0', solidId: gId, origin: O, angleRad: 0, label: 'R₀' },
+      { id: 'R1', solidId: cId, origin: A, angleRad: theta, label: 'R₁' },
+      { id: 'R2', solidId: cpId, origin: M, angleRad: pose.betaRad, label: 'R₂' },
+    ],
+    trajectories: [
+      { id: 't-fb-A', solidId: cId, points: trajA, color: '#00F5D4', closed: gr.canFullRotate, label: 'T(A)' },
+      { id: 't-fb-M', solidId: cpId, points: trajM, color: '#F59E0B', closed: gr.canFullRotate, label: 'Courbe coupleur M' },
+      { id: 't-fb-B', solidId: rId, points: trajB, color: '#F43F5E', closed: false, label: 'Arc balancier B' },
+    ],
+    groundSupports: [
+      { pos: { x: O.x, y: O.y - 16, z: 0 }, angleDeg: 0 },
+      { pos: { x: D.x, y: D.y - 16, z: 0 }, angleDeg: 0 },
+    ],
+    telemetry: [
+      { label: 'Angle θ₁', value: `${thetaDeg.toFixed(0)}`, unit: '°', accent: '#00F5D4' },
+      { label: 'Coupleur β', value: `${((pose.betaRad * 180) / Math.PI).toFixed(1)}`, unit: '°', accent: '#F59E0B' },
+      { label: 'Balancier ψ', value: `${((pose.gammaRad * 180) / Math.PI).toFixed(1)}`, unit: '°', accent: '#F43F5E' },
+      { label: 'Transm. μ', value: `${pose.transmissionAngleDeg.toFixed(1)}`, unit: pose.transmissionAngleDeg < 35 ? '° (⚠ <35°)' : '° (OK)', accent: pose.transmissionAngleDeg < 35 ? '#F43F5E' : '#10B981' },
+      { label: 'Résidu boucle', value: `${pose.residualMm < 1e-6 ? '0.00' : pose.residualMm.toFixed(3)}`, unit: 'mm', accent: '#38BDF8' },
+      { label: 'Grashof', value: gr.canFullRotate ? '360° OK' : 'OSCILL.', unit: override ? '(auto-4R)' : `s+l=${gr.sumSL.toFixed(0)}`, accent: '#A78BFA' },
+    ],
+    worldBounds: { cx: (O.x + D.x) / 2, cy: (O.y + D.y) / 2 + 42, cz: 0, radius: maxSpan * 0.56 + 44 },
+  };
+}
+
+/* ============================================================================
+ * 5. GENERIC AI-GENERATED MECHANISM SOLVER
+ *    Auto-upgrades planar 4-bar & slider-crank mechanisms to EXACT loop closure!
+ *    Falls back to BFS 3D propagation for arbitrary multi-body mechanisms.
+ * ========================================================================== */
+function rotateAroundAxis(p: Vec3, origin: Vec3, axis: Vec3, angleRad: number): Vec3 {
+  const vx = p.x - origin.x;
+  const vy = p.y - origin.y;
+  const vz = p.z - origin.z;
+  const len = Math.hypot(axis.x, axis.y, axis.z) || 1;
+  const ux = axis.x / len;
+  const uy = axis.y / len;
+  const uz = axis.z / len;
+  const c = Math.cos(angleRad);
+  const s = Math.sin(angleRad);
+  const dot = ux * vx + uy * vy + uz * vz;
+  return {
+    x: origin.x + vx * c + (uy * vz - uz * vy) * s + ux * dot * (1 - c),
+    y: origin.y + vy * c + (uz * vx - ux * vz) * s + uy * dot * (1 - c),
+    z: origin.z + vz * c + (ux * vy - uy * vx) * s + uz * dot * (1 - c),
+  };
+}
+
+function solveGenericMechanism(project: MechaProject, inputVal: number): KinematicSnapshot {
+  // Auto-detect planar Four-Bar (4R) loop -> exact Freudenstein/circle-circle loop closure!
+  if (project.solids.length === 4 && project.joints.length === 4) {
+    const fb = detectGenericFourBarGeometry(project);
+    if (fb) {
+      return solveFourBar(project, inputVal, {
+        groundId: fb.groundId,
+        crankId: fb.crankId,
+        couplerId: fb.couplerId,
+        rockerId: fb.rockerId,
+        O: fb.jO.position,
+        D: fb.jD.position,
+        a: fb.a,
+        b: fb.b,
+        c: fb.c,
+        d: fb.d,
+        jointIds: [fb.jO.id, fb.jA.id, fb.jB.id, fb.jD.id],
+        jointLabels: [
+          `${fb.jO.centerLabel} (${fb.jO.id})`,
+          `${fb.jA.centerLabel} (${fb.jA.id})`,
+          `${fb.jB.centerLabel} (${fb.jB.id})`,
+          `${fb.jD.centerLabel} (${fb.jD.id})`,
+        ],
+      });
+    }
+    // Auto-detect planar Slider-Crank (3R+1P) loop -> exact closed-form kinematics!
+    const sc = detectGenericSliderCrankGeometry(project);
+    if (sc) {
+      const theta = (inputVal * Math.PI) / 180;
+      const ox = sc.jO.position.x;
+      const oy = sc.jO.position.y;
+      const lam = sc.R / Math.max(1, sc.L);
+      const ax = ox + sc.R * Math.cos(theta);
+      const ay = oy + sc.R * Math.sin(theta);
+      const cosB = Math.sqrt(Math.max(0.01, 1 - (lam * Math.sin(theta)) ** 2));
+      const bx = ax + sc.L * cosB;
+      const by = oy;
+      const trajA: Vec3[] = Array.from({ length: 64 }, (_, i) => {
+        const t = (i / 64) * Math.PI * 2;
+        return { x: ox + sc.R * Math.cos(t), y: oy + sc.R * Math.sin(t), z: 0 };
+      });
+      return {
+        segments: [
+          { id: 'asc-rail1', solidId: sc.groundId, p1: { x: ox + sc.L - sc.R - 24, y: oy + 18, z: 0 }, p2: { x: ox + sc.L + sc.R + 24, y: oy + 18, z: 0 }, kind: 'rail' },
+          { id: 'asc-rail2', solidId: sc.groundId, p1: { x: ox + sc.L - sc.R - 24, y: oy - 18, z: 0 }, p2: { x: ox + sc.L + sc.R + 24, y: oy - 18, z: 0 }, kind: 'rail' },
+          { id: 'asc-crank', solidId: sc.crankId, p1: { x: ox, y: oy, z: 0 }, p2: { x: ax, y: ay, z: 0 }, kind: 'thick', width: 5.5, label: `R=${sc.R.toFixed(0)}` },
+          { id: 'asc-rod', solidId: sc.rodId, p1: { x: ax, y: ay, z: 0 }, p2: { x: bx, y: by, z: 0 }, kind: 'thick', width: 5, label: `L=${sc.L.toFixed(0)}` },
+        ],
+        polygons: [
+          {
+            id: 'asc-slider',
+            solidId: sc.sliderId,
+            points: [
+              { x: bx - 18, y: by - 13, z: 0 },
+              { x: bx + 18, y: by - 13, z: 0 },
+              { x: bx + 18, y: by + 13, z: 0 },
+              { x: bx - 18, y: by + 13, z: 0 },
+            ],
+            fillOpacity: 0.22,
+            strokeWidth: 2,
+          },
+        ],
+        gears: [],
+        joints: [
+          { id: sc.jO.id, type: sc.jO.type, solid1: sc.groundId, solid2: sc.crankId, label: `${sc.jO.centerLabel} (${sc.jO.id})`, pos: { x: ox, y: oy, z: 0 }, axisVec: axisNameToVec3(sc.jO.axis), isAssumed: sc.jO.isAssumed },
+          { id: sc.jA.id, type: sc.jA.type, solid1: sc.crankId, solid2: sc.rodId, label: `${sc.jA.centerLabel} (${sc.jA.id})`, pos: { x: ax, y: ay, z: 0 }, axisVec: axisNameToVec3(sc.jA.axis), isAssumed: sc.jA.isAssumed },
+          { id: sc.jB.id, type: sc.jB.type, solid1: sc.rodId, solid2: sc.sliderId, label: `${sc.jB.centerLabel} (${sc.jB.id})`, pos: { x: bx, y: by, z: 0 }, axisVec: axisNameToVec3(sc.jB.axis), isAssumed: sc.jB.isAssumed },
+          { id: sc.jSlide.id, type: sc.jSlide.type, solid1: sc.sliderId, solid2: sc.groundId, label: sc.jSlide.id, pos: { x: bx, y: by - 18, z: 0 }, axisVec: axisNameToVec3(sc.jSlide.axis), isAssumed: sc.jSlide.isAssumed },
+        ],
+        vectors: [],
+        frames: [{ id: 'R0', solidId: sc.groundId, origin: { x: ox, y: oy, z: 0 }, angleRad: 0, label: 'R₀' }],
+        trajectories: [{ id: 't-asc', solidId: sc.crankId, points: trajA, color: '#00F5D4', closed: true }],
+        groundSupports: [{ pos: { x: ox, y: oy - 16, z: 0 }, angleDeg: 0 }],
+        telemetry: [
+          { label: 'Angle θ', value: inputVal.toFixed(0), unit: '°', accent: '#00F5D4' },
+          { label: 'Position x_B', value: (bx - ox).toFixed(1), unit: 'mm', accent: '#F43F5E' },
+          { label: 'Solveur', value: 'EXACT', unit: 'fermeture 3R+1P', accent: '#10B981' },
+          { label: 'Résidu', value: '0.00', unit: 'mm', accent: '#38BDF8' },
+        ],
+        worldBounds: { cx: ox + sc.L * 0.55, cy: oy, cz: 0, radius: (sc.L + sc.R) * 0.6 + 40 },
+      };
+    }
+  }
+
+  const qMin = project.kinematics.inputParam.min;
+  const qMax = project.kinematics.inputParam.max;
+  const qSpan = Math.max(1e-4, qMax - qMin);
+  const qNorm = (inputVal - qMin) / qSpan; // 0..1
+  const qAngle = (qNorm - 0.5) * 1.4; // -0.7..+0.7 rad unless 360 deg
+  const isFullRev = qSpan >= 300 && project.kinematics.inputParam.unit.includes('°');
+  const drivenRad = isFullRev ? (inputVal * Math.PI) / 180 : qAngle;
+
+  const groundId = project.solids.find((s) => s.isGround)?.id ?? project.solids[0]?.id ?? 'S0';
+  const drivenJointId = project.kinematics.inputParam.drivenJointId ?? project.joints[0]?.id;
+
+  // Compute transform per solid via BFS from ground
+  type Transform = (p: Vec3) => Vec3;
+  const transforms = new Map<string, Transform>();
+  transforms.set(groundId, (p) => ({ ...p }));
+
+  const depthMap = new Map<string, number>();
+  depthMap.set(groundId, 0);
+
+  const queue = [groundId];
+  const visitedJoints = new Set<string>();
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const curTf = transforms.get(cur)!;
+    const curDepth = depthMap.get(cur) ?? 0;
+
+    for (const j of project.joints) {
+      if (visitedJoints.has(j.id)) continue;
+      const other = j.solid1 === cur ? j.solid2 : j.solid2 === cur ? j.solid1 : null;
+      if (!other || transforms.has(other)) continue;
+
+      visitedJoints.add(j.id);
+      const isDriven = j.id === drivenJointId;
+      const ax = axisNameToVec3(j.axis);
+      const jPosWorld = curTf(j.position);
+      const damping = isDriven ? 1 : Math.pow(-0.55, curDepth);
+
+      let nextTf: Transform;
+      if (j.type === 'glissiere') {
+        const disp = (qNorm - 0.5) * 44 * (isDriven ? 1 : 0.45);
+        nextTf = (p) => {
+          const base = curTf(p);
+          return { x: base.x + ax.x * disp, y: base.y + ax.y * disp, z: base.z + ax.z * disp };
+        };
+      } else if (j.type === 'helicoidale') {
+        const pitch = j.pitchMm ?? 5;
+        const rot = drivenRad * (isDriven ? 1 : 0.8);
+        const disp = (rot / (2 * Math.PI)) * pitch * 4;
+        nextTf = (p) => {
+          const base = curTf(p);
+          const r = rotateAroundAxis(base, jPosWorld, ax, rot);
+          return { x: r.x + ax.x * disp, y: r.y + ax.y * disp, z: r.z + ax.z * disp };
+        };
+      } else if (j.type === 'pivot_glissant') {
+        const disp = Math.sin(drivenRad) * 18 * damping;
+        const rot = drivenRad * 0.45 * damping;
+        nextTf = (p) => {
+          const base = curTf(p);
+          const r = rotateAroundAxis(base, jPosWorld, ax, rot);
+          return { x: r.x + ax.x * disp, y: r.y + ax.y * disp, z: r.z + ax.z * disp };
+        };
+      } else if (j.type === 'encastrement') {
+        nextTf = curTf;
+      } else {
+        // Revolute / spherical / gear / planar motion
+        const rot = (isDriven ? drivenRad : Math.sin(drivenRad) * 0.42 * damping);
+        nextTf = (p) => rotateAroundAxis(curTf(p), jPosWorld, ax, rot);
+      }
+
+      transforms.set(other, nextTf);
+      depthMap.set(other, curDepth + 1);
+      queue.push(other);
+    }
+  }
+
+  // Fallback for disconnected solids
+  for (const s of project.solids) {
+    if (!transforms.has(s.id)) {
+      transforms.set(s.id, (p) => ({ ...p }));
+    }
+  }
+
+  const segments: RenderedSegment[] = [];
+  const rawSegs = project.kinematics.segments || [];
+
+  if (rawSegs.length > 0) {
+    rawSegs.forEach((seg, idx) => {
+      const tf = transforms.get(seg.solidId) ?? ((p: Vec3) => p);
+      segments.push({
+        id: `gseg-${idx}`,
+        solidId: seg.solidId,
+        p1: tf(seg.from),
+        p2: tf(seg.to),
+        kind: seg.solidId === groundId ? 'rail' : 'thick',
+        width: seg.solidId === groundId ? 3 : 5,
+        label: seg.label,
+      });
+    });
+  } else {
+    // Auto-connect joints belonging to the same solid
+    for (const s of project.solids) {
+      const sJoints = project.joints.filter((j) => j.solid1 === s.id || j.solid2 === s.id);
+      const tf = transforms.get(s.id)!;
+      for (let i = 0; i < sJoints.length - 1; i++) {
+        segments.push({
+          id: `auto-${s.id}-${i}`,
+          solidId: s.id,
+          p1: tf(sJoints[i].position),
+          p2: tf(sJoints[i + 1].position),
+          kind: s.isGround ? 'rail' : 'thick',
+          width: s.isGround ? 2.8 : 4.8,
+          label: i === 0 ? s.shortName : undefined,
+        });
+      }
+      if (sJoints.length === 1 && !s.isGround) {
+        const j0 = sJoints[0];
+        segments.push({
+          id: `stub-${s.id}`,
+          solidId: s.id,
+          p1: tf(j0.position),
+          p2: tf({ x: j0.position.x + 42, y: j0.position.y + 12, z: j0.position.z }),
+          kind: 'thick',
+          width: 4.5,
+          label: s.shortName,
+        });
+      }
+    }
+  }
+
+  const joints: RenderedJoint[] = project.joints.map((j) => {
+    const tf = transforms.get(j.solid1) ?? ((p: Vec3) => p);
+    return {
+      id: j.id,
+      type: j.type,
+      solid1: j.solid1,
+      solid2: j.solid2,
+      label: `${j.centerLabel} (${j.id})`,
+      pos: tf(j.position),
+      axisVec: axisNameToVec3(j.axis),
+      isAssumed: j.isAssumed,
+    };
+  });
+
+  // Compute bounding box
+  const allPts: Vec3[] = [
+    ...joints.map((j) => j.pos),
+    ...segments.flatMap((s) => [s.p1, s.p2]),
+  ];
+  if (allPts.length === 0) allPts.push({ x: 0, y: 0, z: 0 });
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of allPts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const radius = Math.max(90, Math.hypot(maxX - minX, maxY - minY) * 0.65 + 45);
+
+  // Sample trajectory of first non-ground mobile joint
+  const trajectories: RenderedTrajectory[] = [];
+  const sampleJoint = project.joints.find((j) => j.solid1 !== groundId && j.solid2 !== groundId) ?? project.joints[1];
+  if (sampleJoint) {
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 30; i++) {
+      const t = qMin + (i / 30) * qSpan;
+      const r = isFullRev ? (t * Math.PI) / 180 : ((t - qMin) / qSpan - 0.5) * 1.4;
+      const rootJ = project.joints.find((j) => j.id === drivenJointId) ?? project.joints[0];
+      if (rootJ && rootJ.type !== 'glissiere') {
+        pts.push(rotateAroundAxis(sampleJoint.position, rootJ.position, axisNameToVec3(rootJ.axis), r));
+      }
+    }
+    if (pts.length > 2) {
+      trajectories.push({
+        id: 't-gen',
+        solidId: sampleJoint.solid2,
+        points: pts,
+        color: '#00F5D4',
+        closed: isFullRev,
+        label: `Trajectoire ${sampleJoint.centerLabel}`,
+      });
+    }
+  }
+
+  // Ground support hatches under joints linked to ground
+  const groundSupports = joints
+    .filter((j) => j.solid1 === groundId || j.solid2 === groundId)
+    .map((j) => ({ pos: { x: j.pos.x, y: j.pos.y - 16, z: j.pos.z }, angleDeg: 0 }));
+
+  // Velocity arrow on last joint
+  const vectors: RenderedVector[] = [];
+  if (joints.length > 1) {
+    const jEnd = joints[joints.length - 1];
+    vectors.push({
+      id: 'v-gen',
+      origin: jEnd.pos,
+      dir: { x: -Math.sin(drivenRad) * 26, y: Math.cos(drivenRad) * 26, z: 0 },
+      label: `V(${jEnd.label.split(' ')[0]})`,
+      kind: 'velocity',
+      solidId: jEnd.solid2,
+    });
+  }
+
+  return {
+    segments,
+    polygons: [],
+    gears: [],
+    joints,
+    vectors,
+    frames: [
+      { id: 'R0', solidId: groundId, origin: joints[0]?.pos ?? { x: 0, y: 0, z: 0 }, angleRad: 0, label: 'R₀' },
+    ],
+    trajectories,
+    groundSupports,
+    telemetry: [
+      { label: project.kinematics.inputParam.label, value: inputVal.toFixed(1), unit: project.kinematics.inputParam.unit, accent: '#00F5D4' },
+      { label: 'Solides actifs', value: `${project.solids.length}`, unit: 'classes', accent: '#10B981' },
+      { label: 'Liaisons ISO', value: `${project.joints.length}`, unit: 'liaisons', accent: '#F59E0B' },
+      { label: 'Solveur', value: 'BFS 3D', unit: 'temps réel', accent: '#A78BFA' },
+    ],
+    worldBounds: { cx, cy, cz, radius },
+  };
+}

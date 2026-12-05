@@ -1,0 +1,1041 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Layers,
+  Download,
+  Image as ImageIcon,
+  Box,
+  Compass,
+  ZoomIn,
+  ZoomOut,
+  ExternalLink,
+  Sigma,
+} from 'lucide-react';
+import type { MechanicalAnalysis, MechaProject } from '../../types/mecha';
+import {
+  buildGearToothPoints,
+  getJointSymbolProjection,
+  projectPoint,
+  solveKinematics,
+  type Camera3D,
+  type ProjectionView,
+} from '../../engine/kinematicEngine';
+import { computeComputationalMechanics } from '../../engine/computationalMechanics';
+import { Iso3952Symbol } from '../../engine/iso3952Symbols';
+import { buildKinematicTorsorLatex, JOINT_CATALOG } from '../../utils/mechanicalCalc';
+import { MathFormula } from '../../utils/mathLatex';
+import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
+
+interface KinematicWorkshopProps {
+  project: MechaProject;
+  analysis: MechanicalAnalysis;
+  selectedSolidId: string | null;
+  selectedJointId: string | null;
+  onSelectSolid: (id: string | null) => void;
+  onSelectJoint: (id: string | null) => void;
+  onOpenJointWorkshop: (jointId: string) => void;
+  onNotify: (msg: string) => void;
+}
+
+const VIEW_WIDTH = 1040;
+const VIEW_HEIGHT = 580;
+
+export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
+  project,
+  analysis,
+  selectedSolidId,
+  selectedJointId,
+  onSelectSolid,
+  onSelectJoint,
+  onOpenJointWorkshop,
+  onNotify,
+}) => {
+  const inputDef = project.kinematics.inputParam;
+  const [inputVal, setInputVal] = useState(inputDef.defaultValue);
+  const [playing, setPlaying] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [view, setView] = useState<ProjectionView>('xy');
+  const [camera, setCamera] = useState<Camera3D>({
+    yawDeg: -28,
+    pitchDeg: 22,
+    scale: 2.2,
+    panX: 0,
+    panY: 0,
+  });
+
+  const [layers, setLayers] = useState({
+    solids: true,
+    symbols: true,
+    frames: true,
+    trajectories: true,
+    velocities: true,
+    forces: true,
+    titleBlock: true,
+  });
+  const [showClosureLab, setShowClosureLab] = useState(false);
+
+  const svgRef = useRef<SVGSVGElement>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    x: number;
+    y: number;
+    yaw: number;
+    pitch: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const dirRef = useRef<1 | -1>(1);
+
+  // Reset input & auto-fit scale when project changes
+  useEffect(() => {
+    setInputVal(project.kinematics.inputParam.defaultValue);
+    dirRef.current = 1;
+    const snap = solveKinematics(project, project.kinematics.inputParam.defaultValue);
+    const fitScale = Math.max(
+      1.1,
+      Math.min(2.7, (Math.min(VIEW_WIDTH, VIEW_HEIGHT) * 0.42) / Math.max(80, snap.worldBounds.radius))
+    );
+    setCamera((c) => ({ ...c, scale: Number(fitScale.toFixed(2)), panX: 0, panY: 0 }));
+  }, [project.id]);
+
+  // Keyboard shortcut: Space toggles kinematic simulation (inspired by MechSim)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Smooth 60fps animation loop
+  useEffect(() => {
+    if (!playing) return;
+    let rafId = 0;
+    let last = performance.now();
+    const span = Math.max(1, inputDef.max - inputDef.min);
+    const isContinuous =
+      project.kinematics.preset === 'slider-crank' ||
+      project.kinematics.preset === 'planetary-gear' ||
+      project.kinematics.preset === 'four-bar' ||
+      (span >= 300 && inputDef.unit.includes('°'));
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      setInputVal((prev) => {
+        const rate = isContinuous ? span * 0.16 * speed : span * 0.34 * speed;
+        if (isContinuous) {
+          let next = prev + rate * dt;
+          if (next > inputDef.max) next = inputDef.min + (next - inputDef.max);
+          return next;
+        }
+        let next = prev + dirRef.current * rate * dt;
+        if (next >= inputDef.max) {
+          next = inputDef.max;
+          dirRef.current = -1;
+        } else if (next <= inputDef.min) {
+          next = inputDef.min;
+          dirRef.current = 1;
+        }
+        return next;
+      });
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing, speed, inputDef.min, inputDef.max, inputDef.unit, project.kinematics.preset]);
+
+  const solidMap = useMemo(
+    () => new Map(project.solids.map((s) => [s.id, s])),
+    [project.solids]
+  );
+
+  const snapshot = useMemo(() => solveKinematics(project, inputVal), [project, inputVal]);
+  const compClosure = useMemo(
+    () => (showClosureLab ? computeComputationalMechanics(project, inputVal) : null),
+    [showClosureLab, project, inputVal]
+  );
+
+  const proj = (p: { x: number; y: number; z: number }) =>
+    projectPoint(p, view, camera, snapshot.worldBounds, { w: VIEW_WIDTH, h: VIEW_HEIGHT });
+
+  const solidColor = (id: string) => solidMap.get(id)?.color ?? '#94A3B8';
+  const solidDimmed = (id: string) => Boolean(selectedSolidId && selectedSolidId !== id);
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if ((e.target as HTMLElement).dataset?.interactive === 'true') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      active: true,
+      x: e.clientX,
+      y: e.clientY,
+      yaw: camera.yawDeg,
+      pitch: camera.pitchDeg,
+      panX: camera.panX,
+      panY: camera.panY,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (!d?.active) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (view === 'iso' && !e.shiftKey) {
+      setCamera((c) => ({
+        ...c,
+        yawDeg: d.yaw + dx * 0.45,
+        pitchDeg: Math.max(-80, Math.min(80, d.pitch + dy * 0.45)),
+      }));
+    } else {
+      setCamera((c) => ({
+        ...c,
+        panX: d.panX + dx,
+        panY: d.panY + dy,
+      }));
+    }
+  };
+
+  const handlePointerUp = () => {
+    dragRef.current = null;
+  };
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.09 : 0.92;
+    setCamera((c) => ({
+      ...c,
+      scale: Math.max(0.6, Math.min(5.5, c.scale * factor)),
+    }));
+  };
+
+  const resetCamera = () => {
+    const fitScale = Math.max(
+      1.1,
+      Math.min(2.7, (Math.min(VIEW_WIDTH, VIEW_HEIGHT) * 0.42) / Math.max(80, snapshot.worldBounds.radius))
+    );
+    setCamera({ yawDeg: -28, pitchDeg: 22, scale: Number(fitScale.toFixed(2)), panX: 0, panY: 0 });
+  };
+
+  const activeJoint = selectedJointId
+    ? project.joints.find((j) => j.id === selectedJointId) ?? null
+    : null;
+  const activeSolid = selectedSolidId ? solidMap.get(selectedSolidId) ?? null : null;
+
+  const handleExportSvg = () => {
+    if (!svgRef.current) return;
+    exportSvgFromElement(svgRef.current, `${slugify(project.name)}_cinematique_${view}.svg`);
+    onNotify('Schéma cinématique SVG HD exporté.');
+  };
+
+  const handleExportPng = async () => {
+    if (!svgRef.current) return;
+    await exportPng4KFromSvg(svgRef.current, `${slugify(project.name)}_cinematique_${view}_4K.png`);
+    onNotify('Schéma cinématique PNG 4K (3840px) exporté.');
+  };
+
+  return (
+    <div className="h-full flex flex-col overflow-hidden bg-[#060A12]">
+      {/* Top Toolbar: Projection + Layers + Export */}
+      <div className="px-3 py-2 glass-panel border-x-0 border-t-0 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        {/* Projection selector */}
+        <div className="flex items-center gap-1 bg-[#060A12] p-0.5 rounded-lg border border-slate-800">
+          {(
+            [
+              { id: 'xy', label: 'Face (x,y)' },
+              { id: 'xz', label: 'Dessus (x,z)' },
+              { id: 'yz', label: 'Droite (y,z)' },
+              { id: 'iso', label: 'Iso 3D', icon: true },
+            ] as const
+          ).map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setView(p.id)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer ${
+                view === p.id
+                  ? 'bg-[#00F5D4] text-[#070B14] font-bold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {'icon' in p && p.icon && <Box className="w-3 h-3" />}
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Layer toggles */}
+        <div className="flex flex-wrap items-center gap-1">
+          <Layers className="w-3.5 h-3.5 text-slate-500 mr-0.5 hidden sm:block" />
+          {(
+            [
+              ['solids', 'Solides'],
+              ['symbols', 'ISO 3952'],
+              ['frames', 'Repères'],
+              ['trajectories', 'Traj.'],
+              ['velocities', 'Vitesses'],
+              ['forces', 'Efforts'],
+              ['titleBlock', 'Cartouche'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
+              className={`px-2 py-1 rounded-md text-[10px] font-mono border transition-colors cursor-pointer ${
+                layers[key]
+                  ? 'bg-[#00F5D4]/12 border-[#00F5D4]/40 text-[#00F5D4]'
+                  : 'bg-slate-900/60 border-slate-800 text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Zoom + Quick Exports */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setCamera((c) => ({ ...c, scale: Math.max(0.6, c.scale * 0.86) }))}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
+            title="Dézoomer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setCamera((c) => ({ ...c, scale: Math.min(5.5, c.scale * 1.15) }))}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
+            title="Zoomer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={resetCamera}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-[#00F5D4] cursor-pointer"
+            title="Recentrer la vue"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setShowClosureLab((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono cursor-pointer transition-colors ${
+              showClosureLab
+                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+            title="Afficher les équations de fermeture géométrique & rang jacobien (Labo)"
+          >
+            <Sigma className="w-3 h-3 text-violet-300" />
+            Labo
+          </button>
+          <div className="w-px h-4 bg-slate-800 mx-0.5" />
+          <button
+            onClick={handleExportSvg}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-200 cursor-pointer"
+            title="Exporter SVG HD"
+          >
+            <Download className="w-3 h-3 text-[#00F5D4]" />
+            SVG
+          </button>
+          <button
+            onClick={handleExportPng}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-200 cursor-pointer"
+            title="Exporter PNG 4K"
+          >
+            <ImageIcon className="w-3 h-3 text-amber-400" />
+            4K
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive SVG Stage */}
+      <div className="relative flex-1 min-h-0 overflow-hidden hud-canvas-grid">
+        {/* Live Telemetry Floating HUD Ribbon (Top-Left) */}
+        <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 pointer-events-none max-w-[78%]">
+          {snapshot.telemetry.map((t) => (
+            <div
+              key={t.label}
+              className="px-2.5 py-1 rounded-lg bg-[#070B14]/82 backdrop-blur-md border border-slate-800/90 leading-tight"
+            >
+              <div className="text-[9px] font-mono uppercase tracking-wider text-slate-400">
+                {t.label}
+              </div>
+              <div className="font-mono text-xs font-bold" style={{ color: t.accent || '#E2E8F0' }}>
+                {t.value}{' '}
+                <span className="text-[10px] font-normal text-slate-400">{t.unit}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* ISO 3D Rotation Hint */}
+        {view === 'iso' && (
+          <div className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-lg bg-[#00F5D4]/12 border border-[#00F5D4]/35 text-[10px] font-mono text-[#00F5D4] flex items-center gap-1.5 pointer-events-none">
+            <Compass className="w-3.5 h-3.5" />
+            Glisser = Rotation 3D · Yaw {Math.round(camera.yawDeg)}° / Pitch {Math.round(camera.pitchDeg)}°
+          </div>
+        )}
+
+        {/* Progressive-Disclosure Labo Loop-Closure Popover */}
+        {showClosureLab && compClosure && (
+          <div className="absolute top-14 right-3 z-20 w-[340px] max-w-[calc(100%-1.5rem)] rounded-xl glass-panel-cyan p-3 shadow-2xl space-y-2">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-violet-300 font-bold">
+                <Sigma className="w-3.5 h-3.5" />
+                Labo · Fermeture & Rang
+              </div>
+              <button
+                onClick={() => setShowClosureLab(false)}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <div className="text-[11px] font-semibold text-white">{compClosure.closure.label}</div>
+            {compClosure.closure.grashofClass && (
+              <div className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded px-2 py-0.5">
+                {compClosure.closure.grashofClass}
+              </div>
+            )}
+            <div className="space-y-1.5 bg-[#050810] border border-slate-800 rounded-lg p-2 overflow-x-auto text-[11px]">
+              {compClosure.closure.equationsLatex.map((eq, i) => (
+                <div key={i}>
+                  <MathFormula latex={eq} />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 font-mono text-[9.5px] text-center">
+              <div className="p-1.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-500">Rang r_c</div>
+                <div className="text-[#00F5D4] font-bold">
+                  {compClosure.jacobian.rankSpatial}/{compClosure.jacobian.equationsSpatial}
+                </div>
+              </div>
+              <div className="p-1.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-500">Résidu</div>
+                <div className="text-emerald-300 font-bold">
+                  {compClosure.closure.residualMm < 1e-6 ? '0.00' : compClosure.closure.residualMm} mm
+                </div>
+              </div>
+              <div className="p-1.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-500">Boucles γ</div>
+                <div className="text-amber-300 font-bold">{compClosure.closedLoops.length}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+          className={`w-full h-full select-none ${
+            view === 'iso' ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
+          }`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onWheel={handleWheel}
+        >
+          <defs>
+            <filter id="mecha-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <marker
+              id="arrow-vel"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981" />
+            </marker>
+            <marker
+              id="arrow-force"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#F43F5E" />
+            </marker>
+            <pattern id="ground-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#64748B" strokeWidth="1.4" strokeOpacity="0.6" />
+            </pattern>
+          </defs>
+
+          {/* Subtle center blueprint crosshairs inside SVG for exported image sharpness */}
+          <g stroke="rgba(0, 245, 212, 0.06)" strokeWidth="1">
+            {Array.from({ length: 11 }).map((_, i) => (
+              <line key={`vg-${i}`} x1={i * 104} y1={0} x2={i * 104} y2={VIEW_HEIGHT} />
+            ))}
+            {Array.from({ length: 7 }).map((_, i) => (
+              <line key={`hg-${i}`} x1={0} y1={i * 96} x2={VIEW_WIDTH} y2={i * 96} />
+            ))}
+          </g>
+
+          {/* 1. Trajectories Layer */}
+          {layers.trajectories &&
+            snapshot.trajectories.map((traj) => {
+              const pts = traj.points.map((pt) => {
+                const s = proj(pt);
+                return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+              });
+              const dimmed = solidDimmed(traj.solidId);
+              return (
+                <g key={traj.id} opacity={dimmed ? 0.12 : 0.65}>
+                  {traj.closed ? (
+                    <polygon
+                      points={pts.join(' ')}
+                      fill="none"
+                      stroke={traj.color}
+                      strokeWidth={1.3}
+                      strokeDasharray="5 4"
+                    />
+                  ) : (
+                    <polyline
+                      points={pts.join(' ')}
+                      fill="none"
+                      stroke={traj.color}
+                      strokeWidth={1.3}
+                      strokeDasharray="5 4"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+          {/* 2. Gears Layer (for planetary gearbox) */}
+          {layers.solids &&
+            snapshot.gears.map((gear) => {
+              const toothPts = buildGearToothPoints(
+                gear.center,
+                gear.radius,
+                gear.teeth,
+                gear.angleRad,
+                gear.internal
+              )
+                .map((p) => {
+                  const s = proj(p);
+                  return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+                })
+                .join(' ');
+              const pitchPts = Array.from({ length: 48 }, (_, i) => {
+                const a = (i / 48) * 2 * Math.PI;
+                const s = proj({
+                  x: gear.center.x + gear.radius * Math.cos(a),
+                  y: gear.center.y + gear.radius * Math.sin(a),
+                  z: gear.center.z,
+                });
+                return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+              }).join(' ');
+              const col = solidColor(gear.solidId);
+              const dimmed = solidDimmed(gear.solidId);
+              const isSelected = selectedSolidId === gear.solidId;
+              const outerRingPts = gear.internal
+                ? Array.from({ length: 48 }, (_, i) => {
+                    const a = (i / 48) * 2 * Math.PI;
+                    const s = proj({
+                      x: gear.center.x + (gear.radius + 12) * Math.cos(a),
+                      y: gear.center.y + (gear.radius + 12) * Math.sin(a),
+                      z: gear.center.z,
+                    });
+                    return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+                  }).join(' ')
+                : null;
+
+              return (
+                <g
+                  key={gear.id}
+                  opacity={dimmed ? 0.2 : 1}
+                  className="cursor-pointer"
+                  data-interactive="true"
+                  onClick={() => onSelectSolid(isSelected ? null : gear.solidId)}
+                  filter={isSelected ? 'url(#mecha-glow)' : undefined}
+                >
+                  {outerRingPts && (
+                    <polygon
+                      points={outerRingPts}
+                      fill="url(#ground-hatch)"
+                      fillOpacity={0.25}
+                      stroke={col}
+                      strokeWidth={2.4}
+                    />
+                  )}
+                  <polygon
+                    points={toothPts}
+                    fill={gear.internal ? '#060A12' : col}
+                    fillOpacity={gear.internal ? 0.92 : 0.14}
+                    stroke={col}
+                    strokeWidth={isSelected ? 2.4 : 1.7}
+                  />
+                  {/* ISO pitch circle (cercle primitif trait mixte) */}
+                  <polygon
+                    points={pitchPts}
+                    fill="none"
+                    stroke={col}
+                    strokeOpacity={0.55}
+                    strokeWidth={1}
+                    strokeDasharray="8 3 2 3"
+                  />
+                </g>
+              );
+            })}
+
+          {/* 3. Solid Polygons (piston, nut, chamber) */}
+          {layers.solids &&
+            snapshot.polygons.map((poly) => {
+              const pts = poly.points
+                .map((p) => {
+                  const s = proj(p);
+                  return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+                })
+                .join(' ');
+              const col = poly.id === 'gas-chamber' ? '#F59E0B' : solidColor(poly.solidId);
+              const dimmed = poly.id === 'gas-chamber' ? false : solidDimmed(poly.solidId);
+              const isSel = selectedSolidId === poly.solidId;
+              return (
+                <polygon
+                  key={poly.id}
+                  points={pts}
+                  fill={col}
+                  fillOpacity={poly.fillOpacity ?? 0.16}
+                  stroke={poly.strokeWidth === 0 ? 'none' : col}
+                  strokeWidth={isSel ? (poly.strokeWidth ?? 2) + 1 : poly.strokeWidth ?? 2}
+                  strokeDasharray={poly.dashed ? '4 3' : undefined}
+                  opacity={dimmed ? 0.2 : 1}
+                  className="cursor-pointer"
+                  data-interactive="true"
+                  onClick={() => onSelectSolid(isSel ? null : poly.solidId)}
+                />
+              );
+            })}
+
+          {/* 4. Ground hatch symbols (ISO bâti) */}
+          {layers.solids &&
+            snapshot.groundSupports.map((gs, idx) => {
+              const p = proj(gs.pos);
+              return (
+                <g
+                  key={`gs-${idx}`}
+                  transform={`translate(${p.x}, ${p.y}) rotate(${gs.angleDeg})`}
+                  opacity={solidDimmed('S0') ? 0.2 : 0.85}
+                >
+                  <line x1={-16} y1={0} x2={16} y2={0} stroke="#64748B" strokeWidth={2} />
+                  {[-12, -6, 0, 6, 12].map((hx) => (
+                    <line
+                      key={hx}
+                      x1={hx}
+                      y1={0}
+                      x2={hx - 5}
+                      y2={7}
+                      stroke="#64748B"
+                      strokeWidth={1.3}
+                    />
+                  ))}
+                </g>
+              );
+            })}
+
+          {/* 5. Solid Kinematic Segments (sorted back-to-front in 3D!) */}
+          {layers.solids &&
+            [...snapshot.segments]
+              .map((seg) => {
+                const s1 = proj(seg.p1);
+                const s2 = proj(seg.p2);
+                return { seg, s1, s2, depth: (s1.depth + s2.depth) / 2 };
+              })
+              .sort((a, b) => a.depth - b.depth)
+              .map(({ seg, s1, s2 }) => {
+                const col = solidColor(seg.solidId);
+                const dimmed = solidDimmed(seg.solidId);
+                const isSel = selectedSolidId === seg.solidId;
+                const baseW = seg.width ?? (seg.kind === 'thick' ? 5 : 2.6);
+                return (
+                  <g
+                    key={seg.id}
+                    opacity={dimmed ? 0.18 : 1}
+                    className={seg.kind === 'dashed' ? '' : 'cursor-pointer'}
+                    data-interactive={seg.kind === 'dashed' ? undefined : 'true'}
+                    onClick={() => {
+                      if (seg.kind !== 'dashed') {
+                        onSelectSolid(isSel ? null : seg.solidId);
+                      }
+                    }}
+                    filter={isSel ? 'url(#mecha-glow)' : undefined}
+                  >
+                    <line
+                      x1={s1.x}
+                      y1={s1.y}
+                      x2={s2.x}
+                      y2={s2.y}
+                      stroke={col}
+                      strokeWidth={
+                        seg.kind === 'dashed'
+                          ? 1
+                          : isSel
+                          ? baseW + 2.2
+                          : baseW
+                      }
+                      strokeDasharray={
+                        seg.kind === 'dashed' ? '10 4 2 4' : undefined
+                      }
+                      strokeOpacity={seg.kind === 'dashed' ? 0.35 : 0.96}
+                      strokeLinecap="round"
+                    />
+                    {seg.label && !dimmed && (
+                      <text
+                        x={(s1.x + s2.x) / 2}
+                        y={(s1.y + s2.y) / 2 - 10}
+                        textAnchor="middle"
+                        fill={col}
+                        fontSize={10.5}
+                        fontWeight={600}
+                        className="pointer-events-none"
+                      >
+                        {seg.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+
+          {/* 6. Local Coordinate Frames R_i */}
+          {layers.frames &&
+            snapshot.frames.map((fr) => {
+              const len = 24;
+              const o = proj(fr.origin);
+              const px = proj({
+                x: fr.origin.x + len * Math.cos(fr.angleRad),
+                y: fr.origin.y + len * Math.sin(fr.angleRad),
+                z: fr.origin.z,
+              });
+              const py = proj({
+                x: fr.origin.x - len * Math.sin(fr.angleRad),
+                y: fr.origin.y + len * Math.cos(fr.angleRad),
+                z: fr.origin.z,
+              });
+              const col = solidColor(fr.solidId);
+              return (
+                <g key={fr.id} opacity={solidDimmed(fr.solidId) ? 0.18 : 0.72} className="pointer-events-none">
+                  <line x1={o.x} y1={o.y} x2={px.x} y2={px.y} stroke={col} strokeWidth={1.1} strokeDasharray="3 2" />
+                  <line x1={o.x} y1={o.y} x2={py.x} y2={py.y} stroke={col} strokeWidth={1.1} strokeDasharray="3 2" />
+                  <circle cx={px.x} cy={px.y} r={1.8} fill={col} />
+                  <circle cx={py.x} cy={py.y} r={1.8} fill={col} />
+                  <text x={px.x + 5} y={px.y + 3} fontSize={9.5} fill={col} fontWeight={600}>
+                    {fr.label}
+                  </text>
+                </g>
+              );
+            })}
+
+          {/* 7. Normalized ISO 3952 Joint Symbols */}
+          {layers.symbols &&
+            snapshot.joints.map((j) => {
+              const p = proj(j.pos);
+              const { orientation, angleDeg } = getJointSymbolProjection(j.axisVec, view, camera);
+              const isJointSel = selectedJointId === j.id;
+              const relatedToSolid =
+                !selectedSolidId || j.solid1 === selectedSolidId || j.solid2 === selectedSolidId;
+              return (
+                <g
+                  key={j.id}
+                  transform={`translate(${p.x}, ${p.y})`}
+                  opacity={relatedToSolid ? 1 : 0.25}
+                  className="cursor-pointer"
+                  data-interactive="true"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectJoint(isJointSel ? null : j.id);
+                  }}
+                >
+                  {/* Invisible generous hit area */}
+                  <circle r={18} fill="transparent" data-interactive="true" />
+                  {isJointSel && (
+                    <circle
+                      r={18}
+                      fill="rgba(0, 245, 212, 0.12)"
+                      stroke="#00F5D4"
+                      strokeWidth={1.5}
+                      strokeDasharray="4 2"
+                    />
+                  )}
+                  <Iso3952Symbol
+                    type={j.type}
+                    color1={solidColor(j.solid1)}
+                    color2={solidColor(j.solid2)}
+                    angleDeg={angleDeg}
+                    orientation={orientation}
+                    scale={1.08}
+                    highlighted={isJointSel}
+                  />
+                  {j.isAssumed && (
+                    <circle cx={12} cy={-12} r={3.5} fill="#F59E0B" stroke="#070B14" strokeWidth={1} />
+                  )}
+                  <text
+                    x={0}
+                    y={-15}
+                    textAnchor="middle"
+                    fontSize={10}
+                    fontWeight={isJointSel ? 700 : 600}
+                    fill={isJointSel ? '#00F5D4' : '#E2E8F0'}
+                    className="pointer-events-none"
+                  >
+                    {j.label}
+                  </text>
+                </g>
+              );
+            })}
+
+          {/* 8. Velocity & Force Vectors */}
+          {snapshot.vectors.map((vec) => {
+            if (vec.kind === 'velocity' && !layers.velocities) return null;
+            if (vec.kind === 'force' && !layers.forces) return null;
+            const p0 = proj(vec.origin);
+            const p1 = proj({
+              x: vec.origin.x + vec.dir.x,
+              y: vec.origin.y + vec.dir.y,
+              z: vec.origin.z + vec.dir.z,
+            });
+            if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 4) return null;
+            const col = vec.kind === 'velocity' ? '#10B981' : '#F43F5E';
+            return (
+              <g
+                key={vec.id}
+                opacity={solidDimmed(vec.solidId) ? 0.15 : 0.95}
+                className="pointer-events-none"
+              >
+                <line
+                  x1={p0.x}
+                  y1={p0.y}
+                  x2={p1.x}
+                  y2={p1.y}
+                  stroke={col}
+                  strokeWidth={2.2}
+                  markerEnd={vec.kind === 'velocity' ? 'url(#arrow-vel)' : 'url(#arrow-force)'}
+                />
+                <text
+                  x={p1.x + (p1.x >= p0.x ? 6 : -6)}
+                  y={p1.y - 4}
+                  textAnchor={p1.x >= p0.x ? 'start' : 'end'}
+                  fontSize={9.5}
+                  fontWeight={600}
+                  fill={col}
+                >
+                  {vec.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* 9. Global Reference Triad (Bottom-Left) */}
+          <g transform="translate(52, 528)" className="pointer-events-none">
+            <circle cx={0} cy={0} r={28} fill="rgba(7,11,20,0.75)" stroke="rgba(148,163,184,0.22)" />
+            {(
+              [
+                { ax: { x: 1, y: 0, z: 0 }, label: 'x', col: '#F43F5E' },
+                { ax: { x: 0, y: 1, z: 0 }, label: 'y', col: '#10B981' },
+                { ax: { x: 0, y: 0, z: 1 }, label: 'z', col: '#38BDF8' },
+              ] as const
+            ).map((item) => {
+              const p0 = projectPoint(
+                { x: 0, y: 0, z: 0 },
+                view,
+                { ...camera, scale: 20, panX: 0, panY: 0 },
+                { cx: 0, cy: 0, cz: 0 },
+                { w: 0, h: 0 }
+              );
+              const p1 = projectPoint(
+                item.ax,
+                view,
+                { ...camera, scale: 20, panX: 0, panY: 0 },
+                { cx: 0, cy: 0, cz: 0 },
+                { w: 0, h: 0 }
+              );
+              const dx = p1.x - p0.x;
+              const dy = p1.y - p0.y;
+              if (Math.hypot(dx, dy) < 2) {
+                return (
+                  <g key={item.label}>
+                    <circle cx={0} cy={0} r={3.5} fill="none" stroke={item.col} strokeWidth={1.3} />
+                    <circle cx={0} cy={0} r={1.2} fill={item.col} />
+                    <text x={5} y={13} fontSize={8.5} fill={item.col} fontWeight={700}>
+                      {item.label}⊙
+                    </text>
+                  </g>
+                );
+              }
+              return (
+                <g key={item.label}>
+                  <line x1={0} y1={0} x2={dx} y2={dy} stroke={item.col} strokeWidth={1.7} />
+                  <text x={dx * 1.28} y={dy * 1.28 + 3} fontSize={9} fill={item.col} fontWeight={700} textAnchor="middle">
+                    {item.label}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+
+          {/* 10. Normalized Technical Title Block (Cartouche ISO) */}
+          {layers.titleBlock && (
+            <g transform={`translate(${VIEW_WIDTH - 306}, ${VIEW_HEIGHT - 86})`} className="pointer-events-none">
+              <rect
+                x={0}
+                y={0}
+                width={292}
+                height={72}
+                rx={4}
+                fill="rgba(7, 11, 20, 0.88)"
+                stroke="rgba(0, 245, 212, 0.35)"
+                strokeWidth={1}
+              />
+              <line x1={0} y1={24} x2={292} y2={24} stroke="rgba(148,163,184,0.22)" />
+              <line x1={0} y1={48} x2={292} y2={48} stroke="rgba(148,163,184,0.22)" />
+              <line x1={192} y1={24} x2={192} y2={72} stroke="rgba(148,163,184,0.22)" />
+              <text x={10} y={16} fontSize={10.5} fontWeight={700} fill="#00F5D4">
+                {project.name.toUpperCase().slice(0, 34)}
+              </text>
+              <text x={10} y={39} fontSize={9} fill="#CBD5E1">
+                SCHÉMA CINÉMATIQUE · {view.toUpperCase()}
+              </text>
+              <text x={200} y={39} fontSize={9} fill="#10B981" fontWeight={700}>
+                h = {analysis.h} · γ = {analysis.gamma}
+              </text>
+              <text x={10} y={63} fontSize={8.5} fill="#94A3B8">
+                NORME ISO 3952 · N={analysis.N} / L={analysis.L}
+              </text>
+              <text x={200} y={63} fontSize={8.5} fill="#94A3B8">
+                MECHA-CORE v1
+              </text>
+            </g>
+          )}
+        </svg>
+
+        {/* Floating Selection Inspector Card (Bottom-Left above triad) */}
+        {(activeJoint || activeSolid) && (
+          <div className="absolute bottom-3 left-24 z-10 w-80 max-w-[calc(100%-7rem)] rounded-xl glass-panel-cyan p-3 shadow-2xl">
+            {activeJoint ? (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-bold text-[#00F5D4]">
+                    {activeJoint.id} · {JOINT_CATALOG[activeJoint.type].label}
+                  </span>
+                  <button
+                    onClick={() => onSelectJoint(null)}
+                    className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5">
+                  Solides <strong className="font-mono">{activeJoint.solid1}</strong> /{' '}
+                  <strong className="font-mono">{activeJoint.solid2}</strong> ·{' '}
+                  <strong className="font-mono text-emerald-300">{activeJoint.ddl} DDL</strong>
+                </div>
+                <div className="mt-2 p-2 rounded-lg bg-[#050810] border border-slate-800 overflow-x-auto text-[11px]">
+                  <MathFormula latex={buildKinematicTorsorLatex(activeJoint)} />
+                </div>
+                <button
+                  onClick={() => onOpenJointWorkshop(activeJoint.id)}
+                  className="mt-2 inline-flex items-center gap-1 text-[10px] font-mono text-[#00F5D4] hover:underline cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Éditer dans Atelier 02 (Graphe & Torseurs)
+                </button>
+              </div>
+            ) : activeSolid ? (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: activeSolid.color }}
+                    />
+                    <span className="text-xs font-bold text-white truncate">
+                      {activeSolid.id} — {activeSolid.name}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => onSelectSolid(null)}
+                    className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-1 leading-snug">{activeSolid.role}</p>
+                <div className="mt-1.5 text-[10px] font-mono text-slate-400">
+                  Pièces : {activeSolid.parts.join(' · ')}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Simulation Drive Deck */}
+      <div className="px-4 py-2.5 glass-panel border-x-0 border-b-0 flex flex-wrap items-center gap-3 shrink-0">
+        <button
+          onClick={() => setPlaying((p) => !p)}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-display font-bold tracking-wide transition-all cursor-pointer shrink-0 ${
+            playing
+              ? 'bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 hover:bg-emerald-500/30'
+              : 'bg-[#00F5D4] text-[#070B14] glow-cyan hover:bg-[#24ffe2]'
+          }`}
+        >
+          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          {playing ? 'PAUSE SIMU' : 'SIMULER LE MOUVEMENT'}
+        </button>
+
+        <div className="flex-1 min-w-[200px] flex items-center gap-3">
+          <span className="text-xs font-mono text-slate-300 shrink-0 hidden sm:inline">
+            {inputDef.label}
+          </span>
+          <input
+            type="range"
+            min={inputDef.min}
+            max={inputDef.max}
+            step={inputDef.step || 1}
+            value={inputVal}
+            onChange={(e) => {
+              setPlaying(false);
+              setInputVal(Number(e.target.value));
+            }}
+            className="hud-slider flex-1"
+          />
+          <span className="font-mono text-xs font-bold text-[#00F5D4] w-20 text-right shrink-0">
+            {inputVal.toFixed(inputDef.step < 1 ? 1 : 0)} {inputDef.unit}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-[10px] font-mono text-slate-400">Vitesse</span>
+          {[0.25, 0.5, 1, 2].map((s) => (
+            <button
+              key={s}
+              onClick={() => setSpeed(s)}
+              className={`px-2 py-1 rounded text-[10px] font-mono border cursor-pointer ${
+                speed === s
+                  ? 'bg-[#00F5D4]/18 border-[#00F5D4]/55 text-[#00F5D4]'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+              }`}
+            >
+              {s}x
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
