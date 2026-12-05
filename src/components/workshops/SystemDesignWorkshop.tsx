@@ -1136,6 +1136,7 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
               {canvasDim === '3d' ? (
                 <SystemDesign3DStudio
                   activeSim={activeSim3D}
+                  blueprint={blueprint}
                   onChangeSim={setActiveSim3D}
                   onBackTo2D={() => setCanvasDim('2d')}
                   onOpenLinkedPreset={(pid) => {

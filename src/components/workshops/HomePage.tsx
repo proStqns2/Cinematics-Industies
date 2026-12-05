@@ -15,12 +15,22 @@ import {
   Shield,
   FilePlus2,
   Zap,
+  Wand2,
+  Database,
+  Workflow,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { JointType, MechaProject, WorkshopId } from '../../types/mecha';
 import { DEMO_SYSTEMS } from '../../data/demoSystems';
 import { JOINT_CATALOG, computeMechanicalAnalysis } from '../../utils/mechanicalCalc';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
 import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
+import {
+  DEFAULT_WIZARD_PARAMS,
+  buildMechanismFromWizard,
+  type WizardArchetype,
+} from '../../engine/customMechanismSolver';
 
 const FEATURED_JOINTS: JointType[] = [
   'pivot',
@@ -60,6 +70,11 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const [hoveredJoint, setHoveredJoint] = useState<JointType>('pivot');
   const [galleryFilter, setGalleryFilter] = useState<'all' | 'new' | 'classic'>('all');
+  const [showRefExamples, setShowRefExamples] = useState(false);
+  const [quickArchetype, setQuickArchetype] = useState<WizardArchetype>('arm_2r');
+  const [quickName, setQuickName] = useState('Mon Mécanisme');
+  const [quickL1, setQuickL1] = useState(75);
+  const [quickL2, setQuickL2] = useState(95);
 
   const activeJointMeta = JOINT_CATALOG[hoveredJoint];
 
@@ -134,11 +149,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 qui prennent vie.
               </h1>
               <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                Assemblez vos mécanismes par <strong className="text-white">symboles de liaisons normalisés ISO 3952</strong>,
-                générez instantanément un système complet par prompt avec{' '}
-                <strong className="text-amber-300">Cinematics Spark</strong>, simulez trajectoires,
-                vitesses &amp; torseurs et collaborez en temps réel via{' '}
-                <strong className="text-[#00F5D4]">Multi-Work Cloud</strong>.
+                <strong className="text-white">Créez et modelez vos propres systèmes de zéro :</strong> schémas cinématiques{' '}
+                <strong className="text-white">ISO 3952 paramétriques</strong>, pipelines{' '}
+                <strong className="text-[#00F5D4]">Apache PySpark &amp; Spark SQL</strong>, architectures{' '}
+                <strong className="text-sky-300">System Design 2D→3D WebGL</strong> et génération par IA{' '}
+                <strong className="text-amber-300">Spark</strong>.
               </p>
             </div>
 
@@ -150,19 +165,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#00F5D4] to-cyan-300 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_36px_-6px_rgba(0,245,212,0.65)] transition hover:scale-[1.02] hover:brightness-110"
               >
                 <PenTool className="h-4 w-4" />
-                Construire un Schéma ISO
+                Créer un Schéma Vierge
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('spark')}
-                className="spark-btn-premium group inline-flex items-center gap-2.5 rounded-2xl px-6 py-3.5 text-sm font-bold text-amber-100 transition hover:scale-[1.02]"
+                className="spark-logo-tab group inline-flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold text-cyan-100 transition hover:scale-[1.02]"
               >
-                <Sparkles className="h-4 w-4 text-amber-300" />
-                Cinematics Spark IA
-                <span className="rounded-md bg-amber-400/25 px-1.5 py-0.5 font-mono text-[9px] uppercase text-amber-200">
-                  PRO
+                <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-5 w-auto object-contain" />
+                <span className="rounded-md bg-cyan-400/20 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-[#00F5D4] ring-1 ring-cyan-400/40">
+                  PY·SQL·IA
                 </span>
               </button>
 
@@ -191,8 +205,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="grid max-w-xl grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
               {[
                 { val: '12', label: 'Symboles ISO 3952', accent: 'text-[#00F5D4]' },
-                { val: '8', label: 'Solveurs animés', accent: 'text-amber-300' },
-                { val: hasGeminiKey ? 'ON' : 'READY', label: 'Spark Gemini IA', accent: 'text-rose-400' },
+                { val: '27', label: 'Opérateurs PySpark', accent: 'text-sky-300' },
+                { val: '2D→3D', label: 'Projection live', accent: 'text-amber-300' },
                 { val: `${openTabCount}`, label: 'Onglet(s) ouverts', accent: 'text-emerald-300' },
               ].map((st) => (
                 <div
@@ -209,8 +223,182 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         {/* Bottom subtle scroll indicator */}
         <div className="pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400/75 sm:flex">
-          <span>Explorer les symboles &amp; mécanismes animés</span>
+          <span>Créer &amp; modéliser de zéro</span>
           <span className="h-3 w-px bg-gradient-to-b from-[#00F5D4] to-transparent" />
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * 1B. CREATE-FROM-SCRATCH STUDIO LAUNCHPAD + INLINE PARAMETRIC WIZARD
+       * ================================================================== */}
+      <section className="mx-auto max-w-[1440px] px-5 pt-14 sm:px-8 lg:px-12">
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F5D4]">
+            00 // ATELIERS DE CRÉATION LIBRE (PARTIR DE ZÉRO)
+          </div>
+          <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            Que voulez-vous concevoir aujourd’hui ?
+          </h2>
+          <p className="max-w-3xl text-sm text-slate-400">
+            Fini les modèles figés : chaque atelier vous ouvre un véritable environnement de modélisation interactive avec solveurs numériques, édition paramétrique, sauvegarde et export natif.
+          </p>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            {
+              title: 'Schéma ISO 3952 vierge',
+              badge: 'CAO 2D/3D',
+              desc: 'Posez vos solides Sᵢ, liaisons normalisées, barres, engrenages & lois moteur.',
+              accent: 'border-[#00F5D4]/40 hover:border-[#00F5D4] bg-[#00F5D4]/5',
+              iconColor: 'text-[#00F5D4]',
+              Icon: PenTool,
+              onClick: () => onStartBlankBuilder('pivot'),
+            },
+            {
+              title: 'Pipeline PySpark & SQL',
+              badge: 'APACHE SPARK',
+              desc: 'Créez vos tables, assemblez un DAG 27 opérateurs, exécutez SQL/MLlib & exportez .py/.ipynb.',
+              accent: 'border-sky-400/40 hover:border-sky-300 bg-sky-500/5',
+              iconColor: 'text-sky-300',
+              Icon: Workflow,
+              onClick: () => onNavigate('spark'),
+            },
+            {
+              title: 'Architecture 2D → 3D',
+              badge: 'SYSTEM DESIGN',
+              desc: 'Dessinez vos services, caches, files & bases et visualisez VOTRE schéma animé en 3D WebGL.',
+              accent: 'border-violet-400/40 hover:border-violet-300 bg-violet-500/5',
+              iconColor: 'text-violet-300',
+              Icon: Network,
+              onClick: () => onNavigate('system-design'),
+            },
+            {
+              title: 'Graphe & Torseurs',
+              badge: 'TOPOLOGIE',
+              desc: 'Reliez vos classes d’équivalence, analysez mobilité m, cycles γ & hyperstaticité h.',
+              accent: 'border-amber-400/40 hover:border-amber-300 bg-amber-500/5',
+              iconColor: 'text-amber-300',
+              Icon: GitFork,
+              onClick: () => onNavigate('joints'),
+            },
+            {
+              title: 'Modèle SysML complet',
+              badge: 'REQ · BDD · IBD',
+              desc: 'Rédigez exigences, blocs de définition et flux matière/énergie/info audités.',
+              accent: 'border-emerald-400/40 hover:border-emerald-300 bg-emerald-500/5',
+              iconColor: 'text-emerald-300',
+              Icon: Boxes,
+              onClick: () => onNavigate('sysml-req'),
+            },
+          ].map((c) => (
+            <button
+              key={c.title}
+              type="button"
+              onClick={c.onClick}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${c.accent}`}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <c.Icon className={`h-5 w-5 ${c.iconColor}`} />
+                  <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-300">
+                    {c.badge}
+                  </span>
+                </div>
+                <div className="mt-3 font-display text-sm font-bold text-white">{c.title}</div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{c.desc}</p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold ${c.iconColor}`}>
+                <span>Créer maintenant</span>
+                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* INLINE PARAMETRIC MECHANISM CREATOR */}
+        <div className="mt-6 rounded-3xl border border-cyan-500/30 bg-gradient-to-r from-[#071121] via-[#091529] to-[#07101f] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/40">
+                <Wand2 className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="font-display text-sm font-bold text-white">
+                  Assistant Rapide — Initialiser votre mécanisme avec vos propres cotes (mm)
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  S’ouvre directement en mode édition libre (solveur PBD boucles fermées + grille aimantée + modeleur CAO).
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const proj = buildMechanismFromWizard({
+                  ...DEFAULT_WIZARD_PARAMS,
+                  name: quickName.trim() || 'Mon Mécanisme',
+                  archetype: quickArchetype,
+                  l1: quickL1,
+                  l2: quickL2,
+                });
+                onOpenProject(proj, true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#00F5D4] to-sky-400 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-110"
+            >
+              <Database className="h-3.5 w-3.5" />
+              Générer &amp; éditer mon modèle
+            </button>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-[11px] text-slate-400">
+              Nom du projet
+              <input
+                type="text"
+                value={quickName}
+                onChange={(e) => setQuickName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-[#00F5D4] focus:outline-none"
+              />
+            </label>
+            <label className="text-[11px] text-slate-400">
+              Base structurelle
+              <select
+                value={quickArchetype}
+                onChange={(e) => setQuickArchetype(e.target.value as WizardArchetype)}
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-cyan-200 focus:border-[#00F5D4] focus:outline-none"
+              >
+                <option value="blank_empty">Canvas 100 % vierge (bâti S0)</option>
+                <option value="arm_2r">Chaîne ouverte 2R (2 bras)</option>
+                <option value="arm_3r">Bras robotique 3R</option>
+                <option value="custom_4r">Quadrilatère fermé 4R</option>
+                <option value="motor_slider">Axe linéaire (glissière)</option>
+                <option value="screw_nut">Actionneur Vis-Écrou</option>
+                <option value="gear_pair">Train d’engrenage (2 roues)</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-slate-400">
+              Cote L₁ : <strong className="font-mono text-[#00F5D4]">{quickL1} mm</strong>
+              <input
+                type="range"
+                min={30}
+                max={160}
+                value={quickL1}
+                onChange={(e) => setQuickL1(Number(e.target.value))}
+                className="mt-2.5 w-full accent-[#00F5D4]"
+              />
+            </label>
+            <label className="text-[11px] text-slate-400">
+              Cote L₂ : <strong className="font-mono text-sky-300">{quickL2} mm</strong>
+              <input
+                type="range"
+                min={35}
+                max={190}
+                value={quickL2}
+                onChange={(e) => setQuickL2(Number(e.target.value))}
+                className="mt-2.5 w-full accent-sky-400"
+              />
+            </label>
+          </div>
         </div>
       </section>
 
@@ -282,45 +470,78 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* ====================================================================
-       * 3. LIVE REMARKABLE MOVING MECHANISMS GALLERY (8 ANALYTICAL SOLVERS!)
+       * 3. OPTIONAL REFERENCE EXAMPLES GALLERY (8 PRESERVED SOLVERS — SECONDARY)
        * ================================================================== */}
       <section className="border-y border-slate-800/80 bg-gradient-to-b from-[#070c17] to-[#050810]">
-        <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-                02 // BIBLIOTHÈQUE CINÉMATIQUE EN MOUVEMENT
+        <div className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 lg:px-12">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                02 // EXEMPLES DE RÉFÉRENCE (OPTIONNELS · POUR INSPIRATION OU DUPLICATION)
               </div>
-              <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
-                8 mécanismes remarquables animés en temps réel
+              <h2 className="font-display text-lg font-bold text-slate-100 sm:text-xl">
+                Bibliothèque pédagogique — 8 mécanismes animés à modifier librement
               </h2>
-              <p className="text-sm text-slate-400">
-                Chaque schéma tourne en direct sur son solveur analytique exact (lois de levée, ressorts dynamiques, engrenages, Croix de Malte, retour rapide…).
-              </p>
             </div>
 
-            <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-medium">
-              {([
-                ['all', 'Tous (8)'],
-                ['new', 'Nouveaux ★ (4)'],
-                ['classic', 'Classiques CPGE (4)'],
-              ] as const).map(([key, lbl]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setGalleryFilter(key)}
-                  className={`rounded-lg px-3 py-1.5 transition ${
-                    galleryFilter === key
-                      ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              {showRefExamples && (
+                <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-medium">
+                  {([
+                    ['all', 'Tous (8)'],
+                    ['new', 'Avancés (4)'],
+                    ['classic', 'Classiques CPGE (4)'],
+                  ] as const).map(([key, lbl]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setGalleryFilter(key)}
+                      className={`rounded-lg px-3 py-1.5 transition ${
+                        galleryFilter === key
+                          ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowRefExamples((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/60 hover:text-white"
+              >
+                {showRefExamples ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5 text-[#00F5D4]" /> Masquer les exemples
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#00F5D4]" /> Afficher les 8 exemples
+                  </>
+                )}
+              </button>
             </div>
           </div>
 
+          {!showRefExamples && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {DEMO_SYSTEMS.map((demo) => (
+                <button
+                  key={demo.id}
+                  type="button"
+                  onClick={() => onOpenProject(demo, true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-[#00F5D4]/50 hover:text-white"
+                >
+                  <PenTool className="h-3 w-3 text-slate-500" />
+                  <span>{demo.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {showRefExamples && (
           <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
             {displayedDemos.map((demo) => {
               const an = computeMechanicalAnalysis(demo);
@@ -394,32 +615,35 @@ export const HomePage: React.FC<HomePageProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       </section>
 
       {/* ====================================================================
-       * 4. PLATFORM BENTO ARCHITECTURE — SPARK, MULTI-WORK, SYSML, SYSTEM DESIGN
+       * 4. PLATFORM BENTO ARCHITECTURE — SPARK (PYSPARK + IA), MULTI-WORK, SYSML
        * ================================================================== */}
       <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Flagship Spark Card */}
-          <div className="spark-card-glow flex flex-col justify-between rounded-3xl p-6 sm:p-8 lg:col-span-7">
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-[#061326] via-[#08192e] to-[#0a1222] p-6 sm:p-8 lg:col-span-7 shadow-[0_0_50px_-20px_rgba(0,245,212,0.45)]">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                PAGE PREMIUM · CINEMATICS SPARK
+              <div className="flex flex-wrap items-center gap-3">
+                <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-8 w-auto object-contain" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#00F5D4]">
+                  APACHE PYSPARK · SQL · SPARK IA {hasGeminiKey ? '· GEMINI ON' : ''}
+                </span>
               </div>
               <h3 className="font-display text-2xl font-bold text-white sm:text-3xl">
-                Un prompt texte → Schéma cinématique animé + Schéma des liaisons
+                PySpark Studio (DAG · SQL · MLlib · Cluster AQE) + Spark Méca-IA
               </h3>
               <p className="max-w-xl text-sm leading-relaxed text-slate-300">
-                Connectez votre clé API Gemini (AI Studio ou Vertex Express), décrivez n’importe quel mécanisme
-                (<em>« pompe à pistons radiaux »</em>, <em>« bras SCARA 3 axes »</em>, <em>« croix de Malte »</em>…) et Spark génère instantanément les solides <code className="text-amber-300">Sᵢ</code>, liaisons normalisées <code className="text-cyan-300">Lⱼ</code>, animation temps réel, graphe nodal, torseurs KaTeX et exigences SysML.
+                Construisez vos propres pipelines analytiques <strong>Apache Spark™</strong> (27 opérateurs DataFrame,
+                notebook ANSI SQL, MLlib KMeans / OLS / Z-Score, simulateur Spark UI &amp; AQE, export <code className="text-[#00F5D4]">.py</code> / <code className="text-sky-300">.ipynb</code> / Docker <code className="text-emerald-300">spark:python3</code> + package Python <code className="text-cyan-300">pyspark_engine/</code>), ou générez un mécanisme ISO 3952 complet par prompt Gemini.
               </p>
               <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-slate-300">
-                {['Animation 2D/3D directe', 'Graphe liaisons + h auto', 'Mode isostatique h=0', 'Sauvegarde Cloud 1-clic'].map((chip) => (
-                  <span key={chip} className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1">
-                    <CheckCircle2 className="h-3 w-3 text-amber-300" />
+                {['Constructeur DAG 27 ops', 'Notebook PySpark & SQL', 'Simulateur Cluster AQE', 'Spark Méca-IA ISO 3952'].map((chip) => (
+                  <span key={chip} className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/20 bg-black/40 px-2.5 py-1">
+                    <CheckCircle2 className="h-3 w-3 text-[#00F5D4]" />
                     {chip}
                   </span>
                 ))}
@@ -429,10 +653,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('spark')}
-                className="spark-btn-premium inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-amber-100"
+                className="spark-logo-tab inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white"
               >
-                <Zap className="h-4 w-4 text-amber-300" />
-                Lancer Cinematics Spark
+                <Zap className="h-4 w-4 text-[#00F5D4]" />
+                Ouvrir SPARK Studio
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button

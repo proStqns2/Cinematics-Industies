@@ -17,6 +17,9 @@ export default defineConfig({
     port: 4173,
     allowedHosts: true,
   },
+  worker: {
+    format: 'es',
+  },
   optimizeDeps: {
     exclude: ['pdfjs-dist'],
   },
@@ -29,6 +32,11 @@ export default defineConfig({
           'vendor-pdf': ['pdfjs-dist'],
           'vendor-katex': ['katex'],
           'vendor-react': ['react', 'react-dom', 'lucide-react'],
+          'vendor-three': ['three'],
+          'vendor-math': ['mathjs'],
+          'vendor-physics': ['matter-js'],
+          'vendor-graph': ['cytoscape', 'd3-zoom', 'd3-selection'],
+          'vendor-collab': ['yjs', 'comlink', 'zod'],
         },
       },
     },

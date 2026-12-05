@@ -11,12 +11,27 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@supabase/supabase-js": "^2.120.0",
+    "@types/cytoscape": "^3.21.9",
+    "@types/d3-selection": "^3.0.14",
+    "@types/d3-zoom": "^3.0.9",
+    "@types/matter-js": "^0.20.2",
+    "@types/three": "^0.187.0",
+    "comlink": "^4.4.2",
+    "cytoscape": "^3.35.0",
+    "d3-selection": "^3.0.1",
+    "d3-zoom": "^3.0.1",
     "katex": "^0.16.21",
     "lucide-react": "^0.511.0",
+    "mathjs": "^15.3.0",
+    "matter-js": "^0.20.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.187.0",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.4",

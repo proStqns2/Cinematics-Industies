@@ -14,6 +14,8 @@ import {
   Sigma,
   PenTool,
   Activity,
+  Sliders,
+  Sparkles,
 } from 'lucide-react';
 import type { JointType, MechanicalAnalysis, MechaProject } from '../../types/mecha';
 import {
@@ -31,6 +33,8 @@ import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
 import { DEMO_SYSTEMS } from '../../data/demoSystems';
 import { IsoBuilderDock, type BuilderToolState } from '../kinematics/IsoBuilderDock';
+import { ParametricModelerPanel } from '../kinematics/ParametricModelerPanel';
+import { evaluateMotionLaw, type MotionLawKind } from '../../engine/customMechanismSolver';
 
 interface KinematicWorkshopProps {
   project: MechaProject;
@@ -44,6 +48,8 @@ interface KinematicWorkshopProps {
   onToggleBuilder?: (open: boolean) => void;
   onUpdateProject?: (updater: (p: MechaProject) => MechaProject) => void;
   onSelectDemo?: (demo: MechaProject) => void;
+  onLoadCustomProject?: (proj: MechaProject) => void;
+  onOpenPySpark?: () => void;
   onNewBlank?: () => void;
   onUndo?: () => void;
   onRedo?: () => void;
@@ -68,6 +74,8 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   onToggleBuilder,
   onUpdateProject,
   onSelectDemo,
+  onLoadCustomProject,
+  onOpenPySpark,
   onNewBlank,
   onUndo,
   onRedo,
@@ -82,6 +90,10 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<ProjectionView>('xy');
   const [localBuilderOpen, setLocalBuilderOpen] = useState(builderOpen);
+  const [showParametricModeler, setShowParametricModeler] = useState(false);
+  const [snapGridMm, setSnapGridMm] = useState(10);
+  const [motionLaw, setMotionLaw] = useState<MotionLawKind>('linear');
+  const phaseRef = useRef(0);
   const isBuilderVisible = onToggleBuilder ? builderOpen : localBuilderOpen;
   const setBuilderVisible = (next: boolean) => {
     if (onToggleBuilder) onToggleBuilder(next);
@@ -184,6 +196,23 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (motionLaw !== 'linear') {
+        const freq = (isContinuous ? 0.16 : 0.34) * speed;
+        phaseRef.current += (isContinuous ? 1 : dirRef.current) * freq * dt;
+        if (isContinuous) {
+          phaseRef.current = ((phaseRef.current % 1) + 1) % 1;
+        } else if (phaseRef.current >= 1) {
+          phaseRef.current = 1;
+          dirRef.current = -1;
+        } else if (phaseRef.current <= 0) {
+          phaseRef.current = 0;
+          dirRef.current = 1;
+        }
+        const shaped = evaluateMotionLaw(phaseRef.current, motionLaw);
+        setInputVal(inputDef.min + shaped * span);
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       setInputVal((prev) => {
         const rate = isContinuous ? span * 0.16 * speed : span * 0.34 * speed;
         if (isContinuous) {
@@ -205,7 +234,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, speed, inputDef.min, inputDef.max, inputDef.unit, project.kinematics.preset]);
+  }, [playing, speed, inputDef.min, inputDef.max, inputDef.unit, project.kinematics.preset, motionLaw]);
 
   const solidMap = useMemo(
     () => new Map(project.solids.map((s) => [s.id, s])),
@@ -261,10 +290,19 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     return { pts, minY, maxY: maxY === minY ? minY + 1 : maxY, label, unit };
   }, [showLiveScope, project, inputDef.min, inputDef.max, snapshot.telemetry]);
 
+  const snapCoord = (pt: { x: number; y: number; z: number }) =>
+    snapGridMm > 0
+      ? {
+          x: Math.round(pt.x / snapGridMm) * snapGridMm,
+          y: Math.round(pt.y / snapGridMm) * snapGridMm,
+          z: Math.round(pt.z / snapGridMm) * snapGridMm,
+        }
+      : pt;
+
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     // ISO 3952 Symbol Placement Mode: click anywhere on grid to drop joint!
     if (isBuilderVisible && builderTool.mode === 'place_joint' && onUpdateProject) {
-      const worldPt = clientToWorld2D(e.clientX, e.clientY);
+      const worldPt = snapCoord(clientToWorld2D(e.clientX, e.clientY));
       const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       let nextIdx = project.joints.length + 1;
       let jId = `L${String(nextIdx).padStart(2, '0')}`;
@@ -325,7 +363,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (dragJointRef.current && onUpdateProject) {
       const targetId = dragJointRef.current.jointId;
-      const worldPt = clientToWorld2D(e.clientX, e.clientY);
+      const worldPt = snapCoord(clientToWorld2D(e.clientX, e.clientY));
       onUpdateProject((p) => ({
         ...p,
         kinematics: { ...p.kinematics, preset: 'generic' },
@@ -540,6 +578,28 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             <Sigma className="w-3 h-3 text-violet-300" />
             Labo
           </button>
+          <button
+            onClick={() => setShowParametricModeler((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono cursor-pointer transition-colors ${
+              showParametricModeler
+                ? 'bg-[#00F5D4]/20 border-[#00F5D4]/70 text-[#00F5D4]'
+                : 'bg-slate-900 hover:bg-slate-800 border-cyan-500/40 text-cyan-200'
+            }`}
+            title="Modeleur Paramétrique & CAO Libre (Solides, Liaisons, Barres, Assistant Créer, Lois moteur)"
+          >
+            <Sliders className="w-3 h-3 text-[#00F5D4]" />
+            Modeleur CAO
+          </button>
+          {onOpenPySpark && (
+            <button
+              onClick={onOpenPySpark}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-[10px] font-mono text-sky-200 cursor-pointer transition-colors"
+              title="Analyser la télémétrie de ce mécanisme dans Apache PySpark Studio"
+            >
+              <Sparkles className="w-3 h-3 text-sky-300" />
+              PySpark
+            </button>
+          )}
           <div className="w-px h-4 bg-slate-800 mx-0.5" />
           <button
             onClick={handleExportSvg}
@@ -559,6 +619,30 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Optional CAD Parametric Modeler Drawer (Create & Edit from scratch!) */}
+      {showParametricModeler && onUpdateProject && (
+        <div className="border-b border-slate-800 bg-[#050914] px-3 py-2.5">
+          <ParametricModelerPanel
+            project={project}
+            selectedSolidId={selectedSolidId}
+            selectedJointId={selectedJointId}
+            snapGridMm={snapGridMm}
+            motionLaw={motionLaw}
+            onChangeSnapGrid={setSnapGridMm}
+            onChangeMotionLaw={setMotionLaw}
+            onUpdateProject={onUpdateProject}
+            onLoadProject={(proj) => {
+              if (onLoadCustomProject) onLoadCustomProject(proj);
+              else onUpdateProject(() => proj);
+            }}
+            onSelectSolid={onSelectSolid}
+            onSelectJoint={onSelectJoint}
+            onClose={() => setShowParametricModeler(false)}
+            onNotify={onNotify}
+          />
+        </div>
+      )}
 
       {/* Main Split: Optional ISO 3952 Symbol Builder Dock + Interactive SVG Stage */}
       <div className="flex flex-1 min-h-0 overflow-hidden">

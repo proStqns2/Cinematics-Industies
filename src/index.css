@@ -211,6 +211,35 @@ input[type="range"].hud-slider::-moz-range-thumb {
   box-shadow: 0 0 26px -2px rgba(245, 158, 11, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
+.spark-logo-tab {
+  position: relative;
+  background: linear-gradient(135deg, rgba(7, 19, 36, 0.96) 0%, rgba(10, 32, 54, 0.92) 60%, rgba(6, 52, 68, 0.88) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 20px -5px rgba(0, 245, 212, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.spark-logo-tab:hover {
+  background: linear-gradient(135deg, rgba(8, 25, 48, 0.98) 0%, rgba(10, 44, 72, 0.96) 55%, rgba(0, 82, 102, 0.92) 100%);
+  border-color: rgba(0, 245, 212, 0.85);
+  box-shadow: 0 0 28px -3px rgba(0, 245, 212, 0.72), 0 0 12px -2px rgba(56, 189, 248, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.spark-logo-tab-active {
+  border-color: rgba(0, 245, 212, 0.95);
+  box-shadow: 0 0 30px -2px rgba(0, 245, 212, 0.8), inset 0 0 14px rgba(0, 245, 212, 0.18);
+}
+
+.spark-logo-img {
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
+  transition: filter 180ms ease, transform 180ms ease;
+}
+
+.group:hover .spark-logo-img,
+.spark-logo-tab:hover .spark-logo-img {
+  filter: drop-shadow(0 0 10px rgba(0, 245, 212, 0.85));
+  transform: scale(1.03);
+}
+
 .spark-card-glow {
   background: radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.08), transparent 42%),
               radial-gradient(circle at 88% 85%, rgba(0, 245, 212, 0.07), transparent 42%),
@@ -231,6 +260,123 @@ input[type="range"].hud-slider::-moz-range-thumb {
 
 .gear-spin-hover:hover {
   animation: slowSpinGear 14s linear infinite;
+}
+
+/* ============================================================================
+ * DOCTOR DOOM SANCTUM ANIMATED BACKDROP & RETRO AGENT MASCOT MOTION (SPARK)
+ * ========================================================================== */
+@keyframes doomKenBurns {
+  0% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(0, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+}
+
+.doom-ken-burns {
+  animation: doomKenBurns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.doom-sunbeams {
+  background:
+    conic-gradient(
+      from 168deg at 50% -10%,
+      transparent 0deg,
+      rgba(251, 191, 36, 0.2) 8deg,
+      transparent 16deg,
+      rgba(52, 245, 132, 0.22) 25deg,
+      transparent 35deg,
+      rgba(251, 191, 36, 0.16) 44deg,
+      transparent 56deg
+    );
+}
+
+@keyframes doomBeamsDrift {
+  0%, 100% {
+    transform: translateX(-2%) scale(1.02);
+    opacity: 0.26;
+  }
+  50% {
+    transform: translateX(2.5%) scale(1.06);
+    opacity: 0.42;
+  }
+}
+
+.doom-beams-drift {
+  animation: doomBeamsDrift 14s ease-in-out infinite;
+}
+
+@keyframes doomRunePulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+.doom-rune-pulse {
+  animation: doomRunePulse 5.6s ease-in-out infinite;
+}
+
+@keyframes doomRuneSpin {
+  from {
+    transform: perspective(500px) rotateX(68deg) rotateZ(0deg);
+  }
+  to {
+    transform: perspective(500px) rotateX(68deg) rotateZ(360deg);
+  }
+}
+
+.doom-rune-spin {
+  animation: doomRuneSpin 48s linear infinite;
+}
+
+@keyframes agentIdleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.agent-idle-float {
+  animation: agentIdleFloat 3.4s ease-in-out infinite;
+}
+
+@keyframes agentWorkingBounce {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  35% {
+    transform: translateY(-6px) scale(1.06) rotate(-2deg);
+  }
+  70% {
+    transform: translateY(-2px) scale(1.03) rotate(2deg);
+  }
+}
+
+.agent-working-bounce {
+  animation: agentWorkingBounce 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doom-ken-burns,
+  .doom-beams-drift,
+  .doom-rune-pulse,
+  .doom-rune-spin,
+  .agent-idle-float,
+  .agent-working-bounce {
+    animation: none !important;
+  }
 }
 
 .svg-label-halo {

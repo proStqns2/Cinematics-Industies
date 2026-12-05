@@ -17,6 +17,9 @@ import {
   Trash2,
   Wand2,
   ShieldCheck,
+  Zap,
+  Radio,
+  Cpu,
 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { TelemetryEmitter } from '../../engine/geminiOrchestrator';
@@ -35,10 +38,22 @@ import {
 import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportSvgFromElement, slugify } from '../../engine/exportEngine';
+import { PySparkStudio } from '../spark/PySparkStudio';
+import { DoomSparkBackdrop } from '../spark/DoomSparkBackdrop';
+import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
+import { TechPlaygroundArena } from '../spark/TechPlaygroundArena';
+import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
+import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
+
+export type SparkStudioMode = 'pyspark' | 'ai' | 'live' | 'arcade';
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
 
 interface CinematicsSparkWorkshopProps {
+  activeProject?: MechaProject;
+  initialMode?: SparkStudioMode;
+  requestedModeToken?: number;
+  liveWorkersController?: LiveAndWorkersController;
   geminiConfig: GeminiConfig;
   isAuthenticated: boolean;
   onOpenApiModal: () => void;
@@ -50,6 +65,10 @@ interface CinematicsSparkWorkshopProps {
 }
 
 export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = ({
+  activeProject,
+  initialMode = 'pyspark',
+  requestedModeToken,
+  liveWorkersController,
   geminiConfig,
   isAuthenticated,
   onOpenApiModal,
@@ -59,6 +78,13 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   onLog,
   onNotify,
 }) => {
+  const [studioMode, setStudioMode] = useState<SparkStudioMode>(initialMode);
+
+  useEffect(() => {
+    if (requestedModeToken !== undefined && requestedModeToken > 0) {
+      setStudioMode(initialMode);
+    }
+  }, [initialMode, requestedModeToken]);
   const [prompt, setPrompt] = useState('');
   const [options, setOptions] = useState<SparkGenerationOptions>({
     level: 'cpge',
@@ -186,10 +212,167 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     null;
 
   return (
-    <div className="min-h-full bg-[#050810] px-4 py-6 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-[1520px] space-y-6 pb-10">
+    <DoomSparkBackdrop defaultMode="balanced">
+    <div className="min-h-full px-4 py-6 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1520px] space-y-6 pb-14">
         {/* ==================================================================
-         * PREMIUM HERO COMPOSER
+         * UNIFIED ARTISTIC SPARK SANCTUM HEADER (Doctor Doom + 8 AI Agents)
+         * ================================================================ */}
+        <div className="relative overflow-hidden rounded-3xl border border-emerald-400/40 bg-gradient-to-r from-[#040d14]/88 via-[#071a20]/84 to-[#050d18]/88 p-4 sm:p-5 shadow-[0_0_56px_-14px_rgba(52,245,132,0.45)] backdrop-blur-xl">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-emerald-400 via-[#00F5D4] to-amber-400" />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <img
+                src="/spark-logo.png"
+                alt="SPARK Studio"
+                className="spark-logo-img h-9 w-auto object-contain sm:h-11"
+              />
+              <div className="hidden h-8 w-px bg-emerald-400/30 sm:block" />
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-emerald-300">
+                  <span>Apache Spark™ · PySpark 3.5+</span>
+                  <span className="text-slate-600">•</span>
+                  <span className="text-amber-300">Méca-IA ISO 3952</span>
+                  <span className="text-slate-600">•</span>
+                  <span className="text-[#00F5D4]">3 Workers Comlink &amp; Yjs Live</span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-200/90">
+                  Pipelines DataFrame/MLlib, générateur ISO 3952, escouade 8 agents IA Multi-Workers &amp; arcade Matter.js / Three.js / Cytoscape / math.js / Zod.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-emerald-400/30 bg-slate-950/85 p-1">
+              <button
+                type="button"
+                onClick={() => setStudioMode('pyspark')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  studioMode === 'pyspark'
+                    ? 'bg-gradient-to-r from-[#00F5D4] to-sky-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(0,245,212,0.7)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                PySpark Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('ai')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  studioMode === 'ai'
+                    ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.6)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Spark Méca-IA
+              </button>
+              {liveWorkersController && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setStudioMode('live')}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                      studioMode === 'live'
+                        ? 'bg-gradient-to-r from-emerald-400 to-[#00F5D4] text-slate-950 shadow-[0_0_20px_-4px_rgba(52,245,132,0.7)]'
+                        : 'text-emerald-200/90 hover:text-white'
+                    }`}
+                  >
+                    <Radio
+                      className={`h-3.5 w-3.5 ${
+                        liveWorkersController.liveState.enabled ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    Live &amp; Workers
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudioMode('arcade')}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                      studioMode === 'arcade'
+                        ? 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-300 text-slate-950 shadow-[0_0_20px_-4px_rgba(167,139,250,0.65)]'
+                        : 'text-violet-200/90 hover:text-white'
+                    }`}
+                  >
+                    <Cpu className="h-3.5 w-3.5" />
+                    Labo Tech
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Cute 8 Pixel-Art AI Agent Mascots Live Mini-Strip */}
+          {liveWorkersController && (
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-400/20 pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {AGENT_MASCOT_SQUAD.map((agent) => {
+                  const busyW =
+                    Boolean(agent.workerId) &&
+                    liveWorkersController.workerStates[agent.workerId!].status === 'running';
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      onClick={() => setStudioMode('live')}
+                      title={`${agent.name} — ${agent.role} (${agent.techStack.join(', ')})`}
+                      className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#06121d]/85 px-1.5 py-1 text-[10px] text-slate-200 transition hover:-translate-y-0.5 hover:border-emerald-400/70 hover:text-white"
+                    >
+                      <img
+                        src={agent.image}
+                        alt={agent.name}
+                        className={`h-6 w-6 rounded-md object-cover ${
+                          busyW ? 'agent-working-bounce' : 'group-hover:scale-110 transition'
+                        }`}
+                      />
+                      <span className="hidden font-medium xl:inline">{agent.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setStudioMode('live');
+                  void liveWorkersController.runFullWorkerRaid();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+              >
+                <Play className="h-3 w-3" />
+                Raid 3 Workers
+                {liveWorkersController.liveState.enabled && (
+                  <span className="ml-1 rounded-full bg-emerald-400 px-1.5 py-0.2 text-[8px] text-slate-950">
+                    LIVE · {liveWorkersController.liveState.peers.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {studioMode === 'pyspark' ? (
+          <PySparkStudio
+            activeProject={activeProject ?? result}
+            onNotify={onNotify}
+          />
+        ) : studioMode === 'live' && liveWorkersController ? (
+          <LiveMultiWorkersDeck
+            project={activeProject ?? result}
+            controller={liveWorkersController}
+            onNotify={onNotify}
+          />
+        ) : studioMode === 'arcade' && liveWorkersController ? (
+          <TechPlaygroundArena
+            project={activeProject ?? result}
+            geminiConfig={geminiConfig}
+            controller={liveWorkersController}
+            onOpenApiModal={onOpenApiModal}
+            onNotify={onNotify}
+          />
+        ) : (
+        <>
+        {/* ==================================================================
+         * PREMIUM HERO COMPOSER (Spark Méca-IA)
          * ================================================================ */}
         <section className="spark-card-glow relative overflow-hidden rounded-3xl p-5 sm:p-8 shadow-2xl">
           {/* Subtle top gold/crimson/cyan light edge */}
@@ -747,7 +930,10 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
+    </DoomSparkBackdrop>
   );
 };

@@ -11,6 +11,7 @@ import {
   solveToggleClamp,
   solveWhitworthQuickReturn,
 } from './advancedSolvers';
+import { solveCustomJointPositions } from './customMechanismSolver';
 
 export type ProjectionView = 'xy' | 'xz' | 'yz' | 'iso';
 
@@ -1201,17 +1202,80 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
   }
 
   const segments: RenderedSegment[] = [];
+  const gears: RenderedCircleGear[] = [];
+  const polygons: RenderedPolygon[] = [];
   const rawSegs = project.kinematics.segments || [];
+
+  const gammaLoops = Math.max(0, project.joints.length - project.solids.length + 1);
+  const hasGearsOrHelix = project.joints.some((j) => j.type === 'engrenage' || j.type === 'helicoidale');
+  const usePbd = (gammaLoops >= 1 && project.joints.length >= 3) || hasGearsOrHelix;
+  const pbd = usePbd ? solveCustomJointPositions(project, inputVal) : null;
 
   if (rawSegs.length > 0) {
     rawSegs.forEach((seg, idx) => {
       const tf = transforms.get(seg.solidId) ?? ((p: Vec3) => p);
+      if (seg.kind === 'wheel') {
+        const radius = seg.radius ?? Math.max(16, Math.hypot(seg.to.x - seg.from.x, seg.to.y - seg.from.y));
+        const teeth = Math.max(10, Math.min(48, Math.round(radius * 0.48)));
+        const angleRad = pbd?.gearAngles.get(seg.solidId) ?? (seg.solidId === groundId ? 0 : drivenRad);
+        gears.push({
+          id: `gwheel-${idx}`,
+          solidId: seg.solidId,
+          center: seg.from,
+          radius,
+          teeth,
+          angleRad,
+          label: seg.label,
+        });
+        return;
+      }
+      if (seg.kind === 'piston') {
+        const p1 = tf(seg.from);
+        const p2 = tf(seg.to);
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2;
+        const hw = Math.max(18, Math.hypot(p2.x - p1.x, p2.y - p1.y) / 2);
+        const hh = 13;
+        polygons.push({
+          id: `gpiston-${idx}`,
+          solidId: seg.solidId,
+          points: [
+            { x: mx - hw, y: my - hh, z: p1.z },
+            { x: mx + hw, y: my - hh, z: p1.z },
+            { x: mx + hw, y: my + hh, z: p1.z },
+            { x: mx - hw, y: my + hh, z: p1.z },
+          ],
+          fillOpacity: 0.24,
+          strokeWidth: 2,
+        });
+        return;
+      }
+      // If PBD solved updated joint positions matching segment endpoints, track them cleanly!
+      let p1 = tf(seg.from);
+      let p2 = tf(seg.to);
+      if (pbd && seg.kind !== 'screw' && seg.solidId !== groundId) {
+        const jMatch1 = project.joints.find(
+          (j) => (j.solid1 === seg.solidId || j.solid2 === seg.solidId) &&
+            Math.hypot(j.position.x - seg.from.x, j.position.y - seg.from.y) < 3
+        );
+        const jMatch2 = project.joints.find(
+          (j) => (j.solid1 === seg.solidId || j.solid2 === seg.solidId) &&
+            Math.hypot(j.position.x - seg.to.x, j.position.y - seg.to.y) < 3
+        );
+        if (jMatch1 && pbd.jointPos.has(jMatch1.id)) p1 = pbd.jointPos.get(jMatch1.id)!;
+        if (jMatch2 && pbd.jointPos.has(jMatch2.id)) p2 = pbd.jointPos.get(jMatch2.id)!;
+      }
       segments.push({
         id: `gseg-${idx}`,
         solidId: seg.solidId,
-        p1: tf(seg.from),
-        p2: tf(seg.to),
-        kind: seg.solidId === groundId ? 'rail' : 'thick',
+        p1,
+        p2,
+        kind:
+          seg.kind === 'screw'
+            ? 'screw'
+            : seg.kind === 'ground' || seg.solidId === groundId
+              ? 'rail'
+              : 'thick',
         width: seg.solidId === groundId ? 3 : 5,
         label: seg.label,
       });
@@ -1222,11 +1286,13 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       const sJoints = project.joints.filter((j) => j.solid1 === s.id || j.solid2 === s.id);
       const tf = transforms.get(s.id)!;
       for (let i = 0; i < sJoints.length - 1; i++) {
+        const jA = sJoints[i];
+        const jB = sJoints[i + 1];
         segments.push({
           id: `auto-${s.id}-${i}`,
           solidId: s.id,
-          p1: tf(sJoints[i].position),
-          p2: tf(sJoints[i + 1].position),
+          p1: pbd?.jointPos.get(jA.id) ?? tf(jA.position),
+          p2: pbd?.jointPos.get(jB.id) ?? tf(jB.position),
           kind: s.isGround ? 'rail' : 'thick',
           width: s.isGround ? 2.8 : 4.8,
           label: i === 0 ? s.shortName : undefined,
@@ -1234,11 +1300,12 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       }
       if (sJoints.length === 1 && !s.isGround) {
         const j0 = sJoints[0];
+        const baseP = pbd?.jointPos.get(j0.id) ?? tf(j0.position);
         segments.push({
           id: `stub-${s.id}`,
           solidId: s.id,
-          p1: tf(j0.position),
-          p2: tf({ x: j0.position.x + 42, y: j0.position.y + 12, z: j0.position.z }),
+          p1: baseP,
+          p2: { x: baseP.x + 42, y: baseP.y + 12, z: baseP.z },
           kind: 'thick',
           width: 4.5,
           label: s.shortName,
@@ -1255,7 +1322,7 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       solid1: j.solid1,
       solid2: j.solid2,
       label: `${j.centerLabel} (${j.id})`,
-      pos: tf(j.position),
+      pos: pbd?.jointPos.get(j.id) ?? tf(j.position),
       axisVec: axisNameToVec3(j.axis),
       isAssumed: j.isAssumed,
     };
@@ -1328,8 +1395,8 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
 
   return {
     segments,
-    polygons: [],
-    gears: [],
+    polygons,
+    gears,
     joints,
     vectors,
     frames: [
@@ -1341,7 +1408,12 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       { label: project.kinematics.inputParam.label, value: inputVal.toFixed(1), unit: project.kinematics.inputParam.unit, accent: '#00F5D4' },
       { label: 'Solides actifs', value: `${project.solids.length}`, unit: 'classes', accent: '#10B981' },
       { label: 'Liaisons ISO', value: `${project.joints.length}`, unit: 'liaisons', accent: '#F59E0B' },
-      { label: 'Solveur', value: 'BFS 3D', unit: 'temps réel', accent: '#A78BFA' },
+      {
+        label: pbd ? 'Solveur PBD' : 'Solveur',
+        value: pbd ? `err ${pbd.residualMm} mm` : 'BFS 3D',
+        unit: pbd ? `${gammaLoops} boucle(s)` : 'temps réel',
+        accent: '#A78BFA',
+      },
     ],
     worldBounds: { cx, cy, cz, radius },
   };

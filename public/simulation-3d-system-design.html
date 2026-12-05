@@ -2564,7 +2564,121 @@ if(initParam && sims[initParam] && initParam!=='sim1'){
 } else {
   setTimeout(()=>{ const s=sims.sim1; if(activeSimId==='sim1' && !s.autoPlayed && !s.scenario){ s.autoPlayed=true; runScenario(s, s.scenarios[0]); } }, 3400);
 }
+function rebuildCustomBlueprintSim(bp){
+  if(!bp || !Array.isArray(bp.nodes) || bp.nodes.length===0) return false;
+  if(sims.sim_custom){
+    try{ stopScenario(sims.sim_custom); }catch(_e){}
+    if(sims.sim_custom.group){ scene.remove(sims.sim_custom.group); }
+    delete sims.sim_custom;
+  }
+  const kindColors={
+    client:[0x38bdf8,'#38bdf8','mobile'], cdn:[0x06b6d4,'#22d3ee','globe'], dns:[0x818cf8,'#818cf8','globe'],
+    lb:[0x8b5cf6,'#a78bfa','lb'], gateway:[0x00f5d4,'#00f5d4','gw'], api_gw:[0x00f5d4,'#00f5d4','gw'],
+    ws_gateway:[0x2dd4bf,'#2dd4bf','gw'], service:[0x10b981,'#34d399','srv'], payment:[0xf59e0b,'#fbbf24','srv'],
+    iot:[0x00f5d4,'#00f5d4','tx'], worker:[0xc084fc,'#c084fc','tx'], cache:[0xf87171,'#f87171','db'],
+    sql_db:[0x60a5fa,'#60a5fa','db'], sql:[0x60a5fa,'#60a5fa','db'], nosql_db:[0x3b82f6,'#60a5fa','db'],
+    nosql:[0x3b82f6,'#60a5fa','db'], search:[0xfbbf24,'#fbbf24','tx'], queue:[0xf97316,'#fb923c','q'],
+    stream:[0xf59e0b,'#fbbf24','q'], blob:[0x22c55e,'#4ade80','bkt'], object_store:[0x22c55e,'#4ade80','bkt'],
+    warehouse:[0x14b8a6,'#2dd4bf','db'], monitoring:[0x94a3b8,'#cbd5e1','cloud'], external:[0x64748b,'#94a3b8','cloud'],
+    ml:[0xec4899,'#f472b6','tx'],
+  };
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  bp.nodes.forEach(n=>{
+    const nx=Number(n.x||0), ny=Number(n.y||0);
+    if(nx<minX) minX=nx; if(nx>maxX) maxX=nx;
+    if(ny<minY) minY=ny; if(ny>maxY) maxY=ny;
+  });
+  const spanX=Math.max(120, maxX-minX), spanY=Math.max(120, maxY-minY);
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  const scaleX=Math.min(0.032, 24/spanX), scaleZ=Math.min(0.032, 16/spanY);
+  const idSet=new Set();
+  const defs=bp.nodes.map((n,idx)=>{
+    const id=String(n.id||('n'+idx));
+    idSet.add(id);
+    const k=kindColors[n.kind]||kindColors.service;
+    const hex=k[0], css=k[1], shape=k[2];
+    const x=Number(((Number(n.x||0)-cx)*scaleX).toFixed(2));
+    const z=Number(((Number(n.y||0)-cy)*scaleZ).toFixed(2));
+    const buildFn=()=>{
+      if(shape==='mobile') return buildMobile(hex);
+      if(shape==='globe') return buildGlobe();
+      if(shape==='lb') return buildLoadBalancer(hex);
+      if(shape==='gw') return buildGateway();
+      if(shape==='db') return buildDatabase(hex);
+      if(shape==='q') return buildQueue(hex);
+      if(shape==='bkt') return buildBucket(hex);
+      if(shape==='tx') return buildTransform(hex);
+      if(shape==='cloud') return buildCloud(hex);
+      return buildServer(hex);
+    };
+    return {
+      id,
+      name: String(n.label||id).slice(0,28),
+      sub: String(n.tech||n.kind||'Service').slice(0,26),
+      color: hex,
+      css,
+      x, z,
+      topY: shape==='db'?2.3:2.5,
+      build: buildFn,
+      role: String(n.notes||('Composant '+String(n.kind||'service')+' ('+String(n.replicas||1)+' réplica(s))')),
+      tech: String(n.tech||n.kind||'Custom'),
+    };
+  });
+  const edges=(bp.edges||[]).filter(e=>idSet.has(String(e.from))&&idSet.has(String(e.to))).map((e,idx)=>{
+    const proto=String(e.protocol||'HTTP');
+    const col = proto.toLowerCase().includes('async')||proto.toLowerCase().includes('kafka') ? 0xf97316
+      : proto.toLowerCase().includes('sql') ? 0x60a5fa
+      : proto.toLowerCase().includes('cache')||proto.toLowerCase().includes('redis') ? 0xf87171
+      : 0x00f5d4;
+    return {
+      id: String(e.id||('ce'+idx)),
+      from: String(e.from),
+      to: String(e.to),
+      color: col,
+      lift: 0.95 + (idx%3)*0.2,
+      side: (idx%2===0?0.12:-0.12),
+      label: String(e.label||proto).slice(0,22),
+    };
+  });
+  const steps = edges.length>0 ? edges.slice(0,14).map((e,i)=>({
+    edge: e.id,
+    msg: 'Flux #'+(i+1)+' : '+e.from+' → '+e.to+(e.label?' ('+e.label+')':''),
+    focus: [e.from, e.to],
+  })) : [];
+  const revSteps = edges.length>0 ? edges.slice(0,10).reverse().map((e,i)=>({
+    edge: e.id,
+    dir: -1,
+    msg: 'Retour #'+(i+1)+' : '+e.to+' → '+e.from,
+    focus: [e.to, e.from],
+  })) : [];
+  const scenarios = steps.length>0 ? [
+    {id:'custom_fwd', title:'⚡ Parcours complet ('+steps.length+' flux)', steps},
+    {id:'custom_ret', title:'↩️ Réponse / Retour client', steps: revSteps},
+  ] : [{id:'custom_idle', title:'🧭 Vue statique (ajoutez des flux en 2D)', steps:[]}];
+  const legendMap=new Map();
+  defs.forEach(d=>{ if(!legendMap.has(d.css)) legendMap.set(d.css, {css:d.css, label:d.sub}); });
+  const legend=Array.from(legendMap.values()).slice(0,8);
+  buildSim('sim_custom', defs, edges, [], new THREE.Vector3(0, 16, 22), new THREE.Vector3(0, 1, 0), scenarios, legend);
+  sims.sim_custom.group.visible=(activeSimId==='sim_custom');
+  return true;
+}
+
 window.addEventListener('message', function(ev){
+  if(ev && ev.data && ev.data.type==='ci-sd3d-custom-blueprint' && ev.data.blueprint){
+    const ok = rebuildCustomBlueprintSim(ev.data.blueprint);
+    if(ok && (ev.data.activate || activeSimId==='sim_custom')){
+      if(activeSimId==='sim_custom'){
+        const s=sims.sim_custom;
+        s.group.visible=true;
+        buildScenarioButtons(s);
+        buildLegend(s);
+        renderFlowLegend(s);
+        flyTo(s.camHome, s.targetHome, 1.0);
+      } else {
+        switchTab('sim_custom');
+      }
+    }
+  }
   if(ev && ev.data && ev.data.type==='ci-sd3d-switch' && sims[ev.data.sim]){
     switchTab(ev.data.sim);
   }

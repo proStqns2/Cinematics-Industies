@@ -11,7 +11,9 @@ import {
   X,
 } from 'lucide-react';
 
-export type Sim3DId = 'sim1' | 'sim2' | 'sim3' | 'sim4' | 'sim5';
+import type { SystemDesignBlueprint } from '../../types/systemDesign';
+
+export type Sim3DId = 'sim_custom' | 'sim1' | 'sim2' | 'sim3' | 'sim4' | 'sim5';
 
 export interface Sim3DCatalogItem {
   id: Sim3DId;
@@ -25,6 +27,14 @@ export interface Sim3DCatalogItem {
 }
 
 export const SIM_3D_CATALOG: Sim3DCatalogItem[] = [
+  {
+    id: 'sim_custom',
+    badge: 'LIVE ★',
+    title: 'Mon Schéma 2D en 3D',
+    subtitle: 'Projection Three.js en direct de l’architecture que VOUS avez créée',
+    source: 'Votre Modèle',
+    accent: 'text-[#00F5D4] border-[#00F5D4]/65 bg-[#00F5D4]/15',
+  },
   {
     id: 'sim1',
     badge: 'Sim 1',
@@ -74,6 +84,7 @@ export const SIM_3D_CATALOG: Sim3DCatalogItem[] = [
 
 interface SystemDesign3DStudioProps {
   activeSim: Sim3DId;
+  blueprint?: SystemDesignBlueprint;
   onChangeSim: (sim: Sim3DId) => void;
   onBackTo2D: () => void;
   onOpenLinkedPreset?: (presetId: string) => void;
@@ -81,21 +92,62 @@ interface SystemDesign3DStudioProps {
 
 export const SystemDesign3DStudio: React.FC<SystemDesign3DStudioProps> = ({
   activeSim,
+  blueprint,
   onChangeSim,
   onBackTo2D,
   onOpenLinkedPreset,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const initialSimRef = useRef<Sim3DId>(activeSim);
+  const initialSimRef = useRef<Sim3DId>(activeSim === 'sim_custom' ? 'sim1' : activeSim);
   const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showRefDrawer, setShowRefDrawer] = useState(false);
 
-  const meta = SIM_3D_CATALOG.find((s) => s.id === activeSim) ?? SIM_3D_CATALOG[0];
+  const visibleCatalog = blueprint && blueprint.nodes.length > 0
+    ? SIM_3D_CATALOG
+    : SIM_3D_CATALOG.filter((s) => s.id !== 'sim_custom');
+
+  const meta = visibleCatalog.find((s) => s.id === activeSim) ?? visibleCatalog[0];
+
+  // Stream user's live 2D blueprint into Three.js WebGL scene as sim_custom
+  useEffect(() => {
+    if (!loaded || !blueprint || blueprint.nodes.length === 0) return;
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        {
+          type: 'ci-sd3d-custom-blueprint',
+          blueprint: {
+            title: blueprint.name,
+            nodes: blueprint.nodes.map((n) => ({
+              id: n.id,
+              label: n.label,
+              kind: n.kind,
+              tech: n.tech,
+              x: n.x,
+              y: n.y,
+              replicas: n.replicas,
+              notes: n.notes,
+            })),
+            edges: blueprint.edges.map((e) => ({
+              id: e.id,
+              from: e.from,
+              to: e.to,
+              protocol: e.protocol,
+              label: e.label,
+            })),
+          },
+          activate: activeSim === 'sim_custom',
+        },
+        '*'
+      );
+    } catch {
+      // ignore
+    }
+  }, [blueprint, loaded, activeSim]);
 
   // Switch scene inside Three.js iframe via postMessage (keeps WebGL context hot!)
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || activeSim === 'sim_custom') return;
     try {
       iframeRef.current?.contentWindow?.postMessage(
         { type: 'ci-sd3d-switch', sim: activeSim },
@@ -155,7 +207,7 @@ export const SystemDesign3DStudio: React.FC<SystemDesign3DStudioProps> = ({
           </div>
 
           <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto">
-            {SIM_3D_CATALOG.map((item) => {
+            {visibleCatalog.map((item) => {
               const sel = item.id === activeSim;
               return (
                 <button

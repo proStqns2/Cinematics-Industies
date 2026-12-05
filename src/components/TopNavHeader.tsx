@@ -30,6 +30,8 @@ import type {
   WorkshopId,
 } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
+import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
+import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
 
 interface TopNavHeaderProps {
   activeWorkshop: WorkshopId;
@@ -43,6 +45,8 @@ interface TopNavHeaderProps {
   userProfile: UserProfile | null;
   userEmail: string | null;
   onlineUsers: OnlineCollaborator[];
+  liveWorkersController?: LiveAndWorkersController;
+  onOpenLiveCommandDeck?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
   onOpenApiModal: () => void;
   onOpenAuthModal: () => void;
@@ -75,6 +79,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   userProfile,
   userEmail,
   onlineUsers,
+  liveWorkersController,
+  onOpenLiveCommandDeck,
   onSelectWorkshop,
   onOpenApiModal,
   onOpenAuthModal,
@@ -170,20 +176,22 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             label="Schéma ISO"
           />
 
-          {/* PREMIUM SPARK BUTTON */}
+          {/* PREMIUM SPARK & PYSPARK TAB — ENHANCED UPLOADED LOGO */}
           <button
             type="button"
             onClick={() => navClick('spark')}
-            className={`spark-btn-premium inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold tracking-tight transition ${
-              activeWorkshop === 'spark'
-                ? 'text-amber-100 ring-1 ring-amber-300/80'
-                : 'text-amber-200'
+            title="SPARK Studio — Apache PySpark · Spark SQL · Spark Méca-IA"
+            className={`spark-logo-tab group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 transition ${
+              activeWorkshop === 'spark' ? 'spark-logo-tab-active ring-1 ring-[#00F5D4]/80' : ''
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            <span>Cinematics Spark</span>
-            <span className="rounded bg-amber-400/25 px-1 py-0.5 font-mono text-[8px] font-extrabold uppercase tracking-wider text-amber-200">
-              PRO
+            <img
+              src="/spark-logo.png"
+              alt="SPARK"
+              className="spark-logo-img h-[19px] w-auto object-contain select-none"
+            />
+            <span className="rounded bg-cyan-400/20 px-1 py-0.5 font-mono text-[8px] font-extrabold uppercase tracking-wider text-[#00F5D4] ring-1 ring-cyan-400/35">
+              PY·IA
             </span>
           </button>
 
@@ -283,6 +291,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               <span className="opacity-40">·</span>
               <span>QC {auditReport.score}</span>
             </button>
+          )}
+
+          {/* Multi-Workers (Comlink) & Live Mode (Yjs) status HUD pill */}
+          {liveWorkersController && (
+            <LiveWorkersHudWidget
+              controller={liveWorkersController}
+              onOpenCommandDeck={() => {
+                if (onOpenLiveCommandDeck) onOpenLiveCommandDeck();
+                else navClick('spark');
+              }}
+            />
           )}
 
           {/* API Key quick trigger */}
@@ -404,14 +423,23 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                   onClick={() => navClick(item.id)}
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
                     item.premium
-                      ? 'spark-btn-premium text-amber-100'
+                      ? 'spark-logo-tab text-cyan-100'
                       : act
                         ? 'border-[#00F5D4]/60 bg-[#00F5D4]/15 text-[#00F5D4]'
                         : 'border-slate-800 bg-slate-900/70 text-slate-300'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {item.premium ? (
+                    <>
+                      <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-4 w-auto object-contain" />
+                      <span className="ml-auto rounded bg-cyan-400/20 px-1 font-mono text-[8px] text-[#00F5D4]">PY·IA</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </>
+                  )}
                 </button>
               );
             })}

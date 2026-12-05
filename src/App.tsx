@@ -45,6 +45,8 @@ import {
 } from './engine/adversarialReviewer';
 import { parseMechaJson } from './engine/exportEngine';
 import { getSupabaseClient } from './lib/supabaseClient';
+import { useLiveAndWorkers } from './hooks/useLiveAndWorkers';
+import type { SparkStudioMode } from './components/workshops/CinematicsSparkWorkshop';
 import {
   fetchUserProfile,
   listMyWorkspaces,
@@ -772,6 +774,29 @@ export const App: React.FC = () => {
     setCopilotOpen(true);
   };
 
+  const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('pyspark');
+  const [sparkModeToken, setSparkModeToken] = useState(0);
+
+  const liveWorkersController = useLiveAndWorkers({
+    project,
+    activeWorkshop,
+    selectedElementId: selectedJointId ?? selectedSolidId ?? null,
+    userDisplayName: userProfile?.display_name || userEmail?.split('@')[0] || null,
+    onApplyRemoteProject: useCallback(
+      (remoteProject: MechaProject, _actor: string) => {
+        setProject(() => remoteProject, false);
+      },
+      [setProject]
+    ),
+    onNotify: notify,
+  });
+
+  const handleOpenLiveCommandDeck = useCallback(() => {
+    setSparkInitialMode('live');
+    setSparkModeToken((n) => n + 1);
+    setActiveWorkshop('spark');
+  }, []);
+
   const showMultiWorkBar =
     activeWorkshop !== 'home' && activeWorkshop !== 'spark' && activeWorkshop !== 'workspace';
 
@@ -782,6 +807,8 @@ export const App: React.FC = () => {
         activeWorkshop={activeWorkshop}
         analysis={analysis}
         auditReport={auditReport}
+        liveWorkersController={liveWorkersController}
+        onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
         geminiConfig={geminiConfig}
         copilotOpen={copilotOpen}
         consoleOpen={consoleOpen}
@@ -954,6 +981,10 @@ export const App: React.FC = () => {
           {activeWorkshop === 'spark' && (
             <div className="h-full overflow-y-auto">
               <CinematicsSparkWorkshop
+                activeProject={project}
+                initialMode={sparkInitialMode}
+                requestedModeToken={sparkModeToken}
+                liveWorkersController={liveWorkersController}
                 geminiConfig={geminiConfig}
                 isAuthenticated={Boolean(userId)}
                 onOpenApiModal={() => setApiModalOpen(true)}
@@ -1046,6 +1077,13 @@ export const App: React.FC = () => {
               onToggleBuilder={setBuilderOpen}
               onUpdateProject={handleUpdateProject}
               onSelectDemo={(demo) => handleSelectDemo(demo.id)}
+              onLoadCustomProject={(customProj) =>
+                openProjectInTab(customProj, {
+                  targetWorkshop: 'kinematics',
+                  openBuilder: true,
+                })
+              }
+              onOpenPySpark={() => setActiveWorkshop('spark')}
               onNewBlank={() =>
                 openProjectInTab(createBlankKinematicProject(`Schéma ISO #${openTabs.length + 1}`), {
                   targetWorkshop: 'kinematics',
