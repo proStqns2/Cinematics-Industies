@@ -40,6 +40,7 @@ import {
   type WorkspaceMemberRow,
 } from '../../engine/supabaseWorkspace';
 import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
+import { LiveCollaborativeRoom } from '../live/LiveCollaborativeRoom';
 import { createBlankKinematicProject, cloneProject } from '../../data/demoSystems';
 
 interface WorkspaceHubWorkshopProps {
@@ -61,6 +62,8 @@ interface WorkspaceHubWorkshopProps {
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onRestoreVersionIntoTab: (projectId: string, project: MechaProject) => void;
+  onSyncRemoteProject?: (project: MechaProject, meta: { senderName: string; reason: string }) => void;
+  onQuickAddSharedJoint?: (label: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -83,6 +86,8 @@ export const WorkspaceHubWorkshop: React.FC<WorkspaceHubWorkshopProps> = ({
   onSwitchTab,
   onCloseTab,
   onRestoreVersionIntoTab,
+  onSyncRemoteProject,
+  onQuickAddSharedJoint,
   onNotify,
 }) => {
   const [newWsName, setNewWsName] = useState('');
@@ -226,9 +231,25 @@ export const WorkspaceHubWorkshop: React.FC<WorkspaceHubWorkshopProps> = ({
     }
   };
 
+  const activeTabProject =
+    openTabs.find((t) => t.tabId === activeTabId)?.project ?? openTabs[0]?.project;
+
   return (
     <div className="min-h-full bg-[#050810] px-4 py-6 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-[1520px] space-y-6 pb-10">
+        {/* True 2-User Simultaneous Yjs CRDT Live Room (works WITH or WITHOUT login!) */}
+        {activeTabProject && (
+          <LiveCollaborativeRoom
+            activeProject={activeTabProject}
+            userDisplayName={profile?.display_name || undefined}
+            onSyncRemoteProject={(proj, meta) => {
+              onSyncRemoteProject?.(proj, meta);
+            }}
+            onQuickAddSharedJoint={onQuickAddSharedJoint}
+            onNotify={onNotify}
+          />
+        )}
+
         {/* Top Local Multi-Work Open Tabs Section (ALWAYS available even offline!) */}
         <section className="rounded-3xl border border-slate-800 bg-slate-900/70 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

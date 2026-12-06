@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Sparkles,
@@ -45,6 +46,14 @@ const FEATURED_JOINTS: JointType[] = [
   'ponctuelle',
   'engrenage',
   'encastrement',
+  'courroie_poulie',
+  'chaine_pignon',
+  'came_galet',
+  'cremaillere',
+  'cardan',
+  'ressort',
+  'amortisseur',
+  'verin',
 ];
 
 interface HomePageProps {
@@ -117,24 +126,32 @@ export const HomePage: React.FC<HomePageProps> = ({
           }}
         />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
-          <div className="max-w-2xl space-y-7">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12 lg:py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="max-w-2xl space-y-6"
+          >
             {/* Brand Emblem & Eyebrow Pill */}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-black/65 p-2 shadow-[0_0_32px_-4px_rgba(245,158,11,0.55)] backdrop-blur-md">
+              <motion.div
+                whileHover={{ scale: 1.06, rotate: 6 }}
+                className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-black/65 p-2 shadow-[0_0_32px_-4px_rgba(245,158,11,0.55)] backdrop-blur-md"
+              >
                 <img
                   src="/brand-logo-gold.png"
                   alt="Logo Cinematics Industries"
                   className="gear-spin-hover h-full w-full object-contain"
                 />
-              </div>
+              </motion.div>
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300 backdrop-blur-md">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#00F5D4] shadow-[0_0_8px_#00F5D4]" />
-                  CINEMATICS INDUSTRIES · STUDIO V2
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00F5D4] shadow-[0_0_8px_#00F5D4]" />
+                  SI-STUDIO · CINEMATICS INDUSTRIES V6
                 </div>
-                <div className="font-mono text-[11px] text-slate-400">
-                  Norme ISO 3952 · Solveur Analytique 2D/3D · Spark IA · Supabase Multi-Work
+                <div className="font-mono text-[11px] text-slate-300">
+                  20 Liaisons ISO 3952 · 7 Diagrammes SysML · SI-SPARK IA · Multi-Work Duo Live
                 </div>
               </div>
             </div>
@@ -142,83 +159,102 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Massive Crisp Headline */}
             <div className="space-y-4">
               <h1 className="font-display text-4xl font-bold leading-[1.04] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                Créez des{' '}
+                Créez vos{' '}
                 <span className="bg-gradient-to-r from-[#00F5D4] via-sky-300 to-amber-300 bg-clip-text text-transparent">
-                  schémas cinématiques
+                  systèmes d’ingénierie
                 </span>{' '}
-                qui prennent vie.
+                de zéro.
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                <strong className="text-white">Créez et modelez vos propres systèmes de zéro :</strong> schémas cinématiques{' '}
-                <strong className="text-white">ISO 3952 paramétriques</strong>, pipelines{' '}
-                <strong className="text-[#00F5D4]">Apache PySpark &amp; Spark SQL</strong>, architectures{' '}
-                <strong className="text-sky-300">System Design 2D→3D WebGL</strong> et génération par IA{' '}
-                <strong className="text-amber-300">Spark</strong>.
+              <p className="max-w-xl text-base leading-relaxed text-slate-200/95 sm:text-lg">
+                <strong className="text-white">Concevez, reliez et calculez vos propres modèles :</strong> schémas cinématiques{' '}
+                <strong className="text-white">20 liaisons ISO 3952</strong> (aimantation &amp; solveur 2D/3D),{' '}
+                <strong className="text-emerald-300">7 diagrammes SysML</strong> (REQ, BDD, IBD, STM, SEQ, UC, ACT),{' '}
+                <strong className="text-sky-300">System Design 2D→3D</strong> et IA multimodale{' '}
+                <strong className="text-amber-300">SI-SPARK</strong>.
               </p>
             </div>
 
-            {/* Primary CTA Buttons */}
+            {/* Primary Creation-First CTA Buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onStartBlankBuilder('pivot')}
-                className="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#00F5D4] to-cyan-300 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_36px_-6px_rgba(0,245,212,0.65)] transition hover:scale-[1.02] hover:brightness-110"
+                className="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#00F5D4] to-cyan-300 px-6 py-3.5 text-sm font-black text-slate-950 shadow-[0_0_36px_-6px_rgba(0,245,212,0.65)] transition hover:brightness-110 cursor-pointer"
               >
                 <PenTool className="h-4 w-4" />
-                Créer un Schéma Vierge
+                Créer un Schéma ISO
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onNavigate('spark')}
-                className="spark-logo-tab group inline-flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold text-cyan-100 transition hover:scale-[1.02]"
+                className="group inline-flex items-center gap-2.5 rounded-2xl border border-emerald-400/60 bg-gradient-to-r from-[#051a12]/90 via-[#08261a]/90 to-[#14200e]/90 px-5 py-3.5 text-sm font-black text-emerald-100 shadow-[0_0_28px_-6px_rgba(16,185,129,0.65)] backdrop-blur-md transition hover:border-amber-300/75 cursor-pointer"
               >
-                <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-5 w-auto object-contain" />
-                <span className="rounded-md bg-cyan-400/20 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-[#00F5D4] ring-1 ring-cyan-400/40">
-                  PY·SQL·IA
+                <img src="/spark-logo.png" alt="SI-SPARK" className="h-5 w-auto object-contain" />
+                <span>SI-SPARK IA</span>
+                <span className="rounded-md bg-emerald-400/20 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-amber-200 ring-1 ring-emerald-400/45">
+                  VISION·3D
                 </span>
-              </button>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => onNavigate('sysml-stm')}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-black/50 px-4 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-emerald-400/60 hover:bg-black/70 cursor-pointer"
+              >
+                <Boxes className="h-4 w-4 text-emerald-300" />
+                Studio SysML (7)
+              </motion.button>
 
               {!isAuthenticated ? (
                 <button
                   type="button"
                   onClick={onOpenAuthModal}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-black/45 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-cyan-400/60 hover:bg-black/65"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/35 bg-black/45 px-4 py-3.5 text-sm font-semibold text-amber-100 backdrop-blur-md transition hover:border-amber-300/70 hover:bg-black/65 cursor-pointer"
                 >
-                  <Cloud className="h-4 w-4 text-[#00F5D4]" />
-                  Créer un compte
+                  <Cloud className="h-4 w-4 text-amber-300" />
+                  Connexion / Compte
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => onNavigate('workspace')}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/40 px-5 py-3.5 text-sm font-semibold text-emerald-200 backdrop-blur-md transition hover:bg-emerald-900/40"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/45 px-4 py-3.5 text-sm font-semibold text-emerald-200 backdrop-blur-md transition hover:bg-emerald-900/50 cursor-pointer"
                 >
                   <Users className="h-4 w-4 text-emerald-400" />
-                  Espace de {userDisplayName}
+                  Duo Live · {userDisplayName}
                 </button>
               )}
             </div>
 
             {/* Crisp Engineering Metric Strip */}
-            <div className="grid max-w-xl grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
+            <div className="grid max-w-xl grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
               {[
-                { val: '12', label: 'Symboles ISO 3952', accent: 'text-[#00F5D4]' },
-                { val: '27', label: 'Opérateurs PySpark', accent: 'text-sky-300' },
-                { val: '2D→3D', label: 'Projection live', accent: 'text-amber-300' },
-                { val: `${openTabCount}`, label: 'Onglet(s) ouverts', accent: 'text-emerald-300' },
-              ].map((st) => (
-                <div
+                { val: '20', label: 'Liaisons ISO 3952', accent: 'text-[#00F5D4]' },
+                { val: '7', label: 'Diagrammes SysML', accent: 'text-emerald-300' },
+                { val: '2D→3D', label: 'System Design live', accent: 'text-amber-300' },
+                { val: `${openTabCount}`, label: 'Session(s) Live', accent: 'text-sky-300' },
+              ].map((st, idx) => (
+                <motion.div
                   key={st.label}
-                  className="rounded-2xl border border-white/10 bg-black/50 px-3.5 py-3 backdrop-blur-md"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.12 + idx * 0.06, duration: 0.35 }}
+                  className="rounded-2xl border border-white/12 bg-black/55 px-3.5 py-3 backdrop-blur-md"
                 >
                   <div className={`font-display text-2xl font-bold ${st.accent}`}>{st.val}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{st.label}</div>
-                </div>
+                  <div className="mt-0.5 text-[11px] text-slate-300">{st.label}</div>
+                </motion.div>
               ))}
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Bottom subtle scroll indicator */}
@@ -256,40 +292,40 @@ export const HomePage: React.FC<HomePageProps> = ({
               onClick: () => onStartBlankBuilder('pivot'),
             },
             {
-              title: 'Pipeline PySpark & SQL',
-              badge: 'APACHE SPARK',
-              desc: 'Créez vos tables, assemblez un DAG 27 opérateurs, exécutez SQL/MLlib & exportez .py/.ipynb.',
-              accent: 'border-sky-400/40 hover:border-sky-300 bg-sky-500/5',
-              iconColor: 'text-sky-300',
+              title: 'SI-SPARK Forge IA',
+              badge: 'GEMINI · DOOM',
+              desc: 'Prompt ou image → schéma cinématique ISO 3952 + 7 SysML, ou System Design 2D/3D + PySpark.',
+              accent: 'border-emerald-400/45 hover:border-amber-300 bg-emerald-500/8',
+              iconColor: 'text-emerald-300',
               Icon: Workflow,
               onClick: () => onNavigate('spark'),
             },
             {
-              title: 'Architecture 2D → 3D',
-              badge: 'SYSTEM DESIGN',
-              desc: 'Dessinez vos services, caches, files & bases et visualisez VOTRE schéma animé en 3D WebGL.',
+              title: 'System Design 2D → 3D',
+              badge: 'REACT FLOW · 3D',
+              desc: 'Glissez-déposez 24 briques Cloud/IT depuis un canvas vierge et projetez en 3D WebGL.',
               accent: 'border-violet-400/40 hover:border-violet-300 bg-violet-500/5',
               iconColor: 'text-violet-300',
               Icon: Network,
               onClick: () => onNavigate('system-design'),
             },
             {
-              title: 'Graphe & Torseurs',
+              title: 'Liaisons & Torseurs (20)',
               badge: 'TOPOLOGIE',
-              desc: 'Reliez vos classes d’équivalence, analysez mobilité m, cycles γ & hyperstaticité h.',
+              desc: '20 liaisons normalisées, torseurs cinématiques/statiques, mobilité m, cycles γ & h.',
               accent: 'border-amber-400/40 hover:border-amber-300 bg-amber-500/5',
               iconColor: 'text-amber-300',
               Icon: GitFork,
               onClick: () => onNavigate('joints'),
             },
             {
-              title: 'Modèle SysML complet',
-              badge: 'REQ · BDD · IBD',
-              desc: 'Rédigez exigences, blocs de définition et flux matière/énergie/info audités.',
-              accent: 'border-emerald-400/40 hover:border-emerald-300 bg-emerald-500/5',
-              iconColor: 'text-emerald-300',
+              title: 'Studio SysML (7 diag.)',
+              badge: 'STM · SEQ · UC · ACT',
+              desc: 'Créez Exigences, BDD, IBD, États-Transitions simulés, Séquence, Cas d’utilisation & Activités.',
+              accent: 'border-sky-400/40 hover:border-sky-300 bg-sky-500/5',
+              iconColor: 'text-sky-300',
               Icon: Boxes,
-              onClick: () => onNavigate('sysml-req'),
+              onClick: () => onNavigate('sysml-home'),
             },
           ].map((c) => (
             <button
@@ -624,47 +660,53 @@ export const HomePage: React.FC<HomePageProps> = ({
        * ================================================================== */}
       <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Flagship Spark Card */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-[#061326] via-[#08192e] to-[#0a1222] p-6 sm:p-8 lg:col-span-7 shadow-[0_0_50px_-20px_rgba(0,245,212,0.45)]">
-            <div className="space-y-3">
+          {/* Flagship SI-SPARK Doctor Doom Card */}
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-emerald-400/40 bg-[#04100b] p-6 sm:p-8 lg:col-span-7 shadow-[0_0_55px_-18px_rgba(16,185,129,0.5)]">
+            <img
+              src="/doom-spark-bg.jpg"
+              alt="SI-SPARK Sanctum DOOM"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-38"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#04100b]/95 via-[#04100b]/80 to-[#04100b]/35" />
+            <div className="relative z-10 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-8 w-auto object-contain" />
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#00F5D4]">
-                  APACHE PYSPARK · SQL · SPARK IA {hasGeminiKey ? '· GEMINI ON' : ''}
+                <img src="/spark-logo.png" alt="SI-SPARK" className="h-8 w-auto object-contain" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                  SI-SPARK · GEMINI VISION · PYSPARK {hasGeminiKey ? '· CLÉ ACTIVE' : ''}
                 </span>
               </div>
               <h3 className="font-display text-2xl font-bold text-white sm:text-3xl">
-                PySpark Studio (DAG · SQL · MLlib · Cluster AQE) + Spark Méca-IA
+                SI-SPARK — Forge Multimodale (2 Missions IA) &amp; PySpark Studio
               </h3>
-              <p className="max-w-xl text-sm leading-relaxed text-slate-300">
-                Construisez vos propres pipelines analytiques <strong>Apache Spark™</strong> (27 opérateurs DataFrame,
-                notebook ANSI SQL, MLlib KMeans / OLS / Z-Score, simulateur Spark UI &amp; AQE, export <code className="text-[#00F5D4]">.py</code> / <code className="text-sky-300">.ipynb</code> / Docker <code className="text-emerald-300">spark:python3</code> + package Python <code className="text-cyan-300">pyspark_engine/</code>), ou générez un mécanisme ISO 3952 complet par prompt Gemini.
+              <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90">
+                <strong className="text-amber-200">Mission 01 :</strong> saisissez un prompt ou déposez une image de système pour générer un schéma cinématique ISO 3952, ses <strong>7 diagrammes SysML</strong> et un blueprint 2400×1360.{' '}
+                <strong className="text-emerald-300">Mission 02 :</strong> décrivez une architecture IT et obtenez votre <strong>System Design interactif 2D &amp; 3D WebGL</strong> (+ suite PySpark DAG/SQL/MLlib).
               </p>
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-slate-300">
-                {['Constructeur DAG 27 ops', 'Notebook PySpark & SQL', 'Simulateur Cluster AQE', 'Spark Méca-IA ISO 3952'].map((chip) => (
-                  <span key={chip} className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/20 bg-black/40 px-2.5 py-1">
-                    <CheckCircle2 className="h-3 w-3 text-[#00F5D4]" />
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-emerald-100">
+                {['Image/Prompt → ISO 3952', '7 Diagrammes SysML auto', 'Prompt → System Design 2D/3D', 'PySpark DAG 27 ops'].map((chip) => (
+                  <span key={chip} className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/25 bg-black/50 px-2.5 py-1 backdrop-blur-sm">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-300" />
                     {chip}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="relative z-10 mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate('spark')}
-                className="spark-logo-tab inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white"
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 px-5 py-3 text-sm font-black text-[#03100a] shadow-lg shadow-emerald-500/30 transition hover:brightness-110 cursor-pointer"
               >
-                <Zap className="h-4 w-4 text-[#00F5D4]" />
-                Ouvrir SPARK Studio
+                <Zap className="h-4 w-4" />
+                Ouvrir SI-SPARK Forge
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => onStartBlankBuilder()}
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-xs font-semibold text-slate-200 hover:border-cyan-400/50"
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/35 bg-black/55 px-4 py-3 text-xs font-semibold text-emerald-100 backdrop-blur-sm hover:border-amber-300/60 cursor-pointer"
               >
-                <FilePlus2 className="h-4 w-4 text-[#00F5D4]" />
+                <FilePlus2 className="h-4 w-4 text-emerald-300" />
                 Partir d’un canvas vierge
               </button>
             </div>

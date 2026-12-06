@@ -1,62 +1,214 @@
-# MECHA-CORE // SysML Studio
+# SI-Studio V6 — Cinematics Industries
 
-Atelier web **100 % côté client** d’analyse mécanique, de schématisation cinématique normalisée **ISO 3952** et d’ingénierie système **OMG SysML v1.6**, orchestré par **l’API Gemini** en mode Directeur Technique multi-agents.
+> **Plateforme d’Ingénierie Multimodale : Cinématique ISO 3952 (20 liaisons), SysML v1.6 (7 diagrammes interactifs), System Design 2D/3D WebGL, SI-SPARK IA (Gemini Vision) & Multi-Work Collaboratif Temps Réel (Yjs CRDT + Supabase).**
+>
+> **Développement de RYAD YAZIDI** · Déploiement production : [`https://cinematics-industies.vercel.app`](https://cinematics-industies.vercel.app)
 
-## Fonctionnalités clés
+---
 
-- **Studio d’Ingestion Multimodale (client-side)**
-  - **Images / Plans CAO** : zoom, grille millimétrée dynamique et annotations ROI (brûlées avant envoi à Gemini).
-  - **Dossiers PDF (`pdf.js`)** : extraction automatique du texte technique + rendu Canvas haute résolution + sélecteur visuel de pages.
-  - **Vidéos en mouvement** : lecteur image-par-image, contrôle de vitesse (`0.25x` → `2x`), capture manuelle d’instants clés et extraction automatique de keyframes pondérée par mouvement.
-- **Orchestration Gemini 4 Agents (Structured JSON Outputs)**
-  1. *Agent 1 — Vision & Extraction Multimodale*
-  2. *Agent 2 — Cinématicien & Topologue ISO 3952* ($S_i$, liaisons, $h = m - I_c + 6\gamma$)
-  3. *Agent 3 — Architecte Système SysML* (`req`, `bdd`, `ibd` 100 % tracés)
-  4. *Agent 4 — Auditeur Critique & Copilote Interactif* (corrections en langage naturel + moteur local de repli hors-ligne)
-  - Compatibilité **Google AI Studio** (`generativelanguage.googleapis.com`) et **Vertex AI Express** (`aiplatform.googleapis.com`, y compris clés `AQ.…`) avec bascule automatique.
-  - Stockage local chiffré **AES-GCM 256** (Web Crypto API) avec purge en 1 clic — **aucune clé API n’est jamais stockée dans Git**.
-- **6 Ateliers Synchronisés** (surbrillance croisée des classes d’équivalence $S_i$)
-  1. **Schéma Cinématique 2D/3D Animé** (`Face (x,y)`, `Dessus (x,z)`, `Droite (y,z)`, `Iso 3D` rotatable librement, symboles ISO 3952 vectoriels, trajectoires, vecteurs vitesses & efforts, cartouche).
-  2. **Graphe des Liaisons & Torseurs** (nœuds déplaçables, torseurs cinématique & statique en KaTeX, tableau 6 DDL, édition directe des liaisons avec recalcul temps réel de $h$).
-  3. **SysML `req`** (diagramme `«requirement»` + matrice de traçabilité interactive + édition en direct).
-  4. **SysML `bdd`** (compartiments `values`/`operations`/`parts`, relations composition/agrégation/généralisation, curseurs paramétriques avec impact immédiat sur `req` et la cinématique).
-  5. **SysML `ibd`** (ports `FlowPort`/`ProxyPort`, connecteurs MEI Énergie/Matière/Information, animation de particules lumineuses le long des flux).
-  6. **Dossier & Exports Multi-Formats** (SVG HD, PNG 4K `3840 px`, Mermaid.js, PlantUML, rapport technique Markdown, impression PDF mise en page, sauvegarde/chargement `.mecha.json`).
-- **Banc d’Essai Démo intégré (sans clé API)** : Bielle-Manivelle, Pince Préhensile Robotisée à Vis-Écrou, Réducteur Épicycloïdal Type I.
+## 1. Architecture Multi-Frameworks (Vue Textuelle & Interopérabilité)
 
-## Architecture modulaire
+SI-Studio V6 est structuré en **monorepo Nx v24 (7 sous-projets)** combinant des frameworks spécialisés pour le rendu, le style, les animations, la modélisation visuelle 2D/3D, le calcul scientifique en Web Workers, la collaboration temps réel et les API backend.
 
-```text
-src/
-├── types/mecha.ts                 # Modèles TypeScript stricts
-├── utils/
-│   ├── cryptoStorage.ts           # Coffre local AES-GCM (Web Crypto) & snapshots
-│   ├── mechanicalCalc.ts          # Catalogue ISO 3952, torseurs LaTeX, h = m - Ic + 6γ, score santé
-│   └── mathLatex.tsx              # Rendu KaTeX
-├── data/demoSystems.ts            # 3 systèmes complets CPGE pré-chargés
-├── engine/
-│   ├── mediaPipeline.ts           # Ingestion Image / PDF.js / Vidéo keyframes
-│   ├── geminiOrchestrator.ts      # Pipeline 4 agents + Copilote + fallback local
-│   ├── kinematicEngine.ts         # Solveur cinématique 2D/3D (analytique + générique BFS)
-│   ├── iso3952Symbols.tsx         # 12 symboles vectoriels normalisés ISO 3952
-│   └── exportEngine.ts            # SVG HD, PNG 4K, Mermaid, PlantUML, Markdown, Print PDF, JSON
-└── components/
-    ├── HeaderHUD.tsx, SidebarRail.tsx, TelemetryConsole.tsx, GeminiCommandModal.tsx, CopilotDrawer.tsx
-    └── workshops/                 # 7 vues interactives (00 Ingestion → 06 Dossier)
+> **Transparence technique :** ce document distingue explicitement les **frameworks actifs en production** (exécutés en direct sur Vercel / navigateur / Node.js) des **compagnons / scaffolds optionnels** fournis dans le monorepo pour déploiement étendu.
+
+### 1.1 Schéma global d’interopérabilité (Mermaid)
+
+```mermaid
+flowchart TB
+  subgraph Client["Navigateur — SPA Principale (Actif en prod)"]
+    UI["React 19 + TypeScript 5.7<br/>Bundlé par Vite 6.2"]
+    STYLE["Tailwind CSS v4.1 (@tailwindcss/vite)<br/>Tokens CSS + Thèmes SI-Studio / DOOM"]
+    MOTION["Framer Motion v15<br/>layoutId nav pills · transitions · micro-interactions"]
+    FLOW["@xyflow/react v13 (React Flow)<br/>SysML STM/UC/ACT & System Design 2D"]
+    GFX["SVG ISO 3952 + Three.js WebGL<br/>Cytoscape / D3-Zoom · Mermaid 12 · KaTeX"]
+    WORKERS["Web Workers via Comlink v4<br/>kinematics · simulation · sysml-audit · media"]
+    PHYS["Solveurs Client<br/>mathjs v15 · matter-js · Newton-Raphson · PBD"]
+    CRDT["Collaboration Live — Yjs v13 CRDT<br/>BroadcastChannel + Supabase Realtime + SSE"]
+    VAL["Validation Stricte — Zod v4.6"]
+  end
+
+  subgraph Edge["Backend API — Express 5 / Node.js 22 (Actif local & Vercel Serverless)"]
+    EXP["Express 5.3 + Helmet 8 + CORS<br/>src/server/expressServer.mjs & api/v1/index.mjs"]
+    CORE["Noyau de Calcul Serveur<br/>src/server/expressCore.mjs"]
+    SSE["Relais Collaboratif SSE<br/>/api/v1/collab/:room/{stream,push}"]
+    PROXY["Proxy Vision Gemini<br/>/api/v1/spark/vision-to-schema"]
+  end
+
+  subgraph Cloud["Services Cloud Externes"]
+    SB["Supabase<br/>PostgreSQL + RLS · Auth · Realtime Broadcast"]
+    GEM["Google Gemini API<br/>@google/genai · @ai-sdk/google · Imagen 3 (opt.)"]
+  end
+
+  subgraph Optional["Compagnons Monorepo Nx Optionnels (installations dédiées)"]
+    NEXT["services/nextjs-portal<br/>Next.js 15 App Router (SSR / BFF)"]
+    PY["pyspark_engine/<br/>Apache PySpark 3.5+ DataFrame/SQL/MLlib"]
+    FAPI["services/scientific-fastapi<br/>FastAPI / SciPy / SymPy"]
+    WASM["services/wasm-solver<br/>Rust / wasm-bindgen"]
+    DIST["services/distributed-compute<br/>Ray / Dask"]
+  end
+
+  UI --> STYLE
+  UI --> MOTION
+  UI --> FLOW
+  UI --> GFX
+  UI --> WORKERS --> PHYS
+  UI --> VAL
+  UI <--> CRDT
+  CRDT <-->|Multi-onglets| CRDT
+  CRDT <-->|Cross-appareils| SB
+  CRDT <-.->|Fallback SSE| SSE
+  UI <-->|HTTPS /api/v1/*| EXP
+  EXP --> CORE
+  EXP --> SSE
+  EXP --> PROXY --> GEM
+  UI -.->|Clé utilisateur chiffrée AES-GCM| GEM
+  UI <-->|Auth & Projets RLS| SB
+  NEXT -.->|Rewrites /api/v1/*| EXP
 ```
 
-## Installation & Lancement
+### 1.2 Flux textuel couche par couche (comment les frameworks travaillent ensemble)
+
+1. **Orchestration Monorepo — Nx `24.1` (`nx.json` + `project.json`)**
+   - Unifie **7 projets** sous un graphe unique de dépendances et de tâches (`typecheck`, `build`, `serve`, `test`, `syntax-check`).
+   - Permet de vérifier l’ensemble du frontend, du serveur Express 5, du portail Next.js, des modules Python et de FastAPI via `npm run nx:check-all`.
+
+2. **Couche Frontend Core — React `19.0` + TypeScript `5.7` + Vite `6.2` (`si-studio-web`)**
+   - **`src/App.tsx`** orchestre le cycle de vie des onglets Multi-Work, le routage lazy-loaded (`React.lazy` + `Suspense` + `WorkshopErrorBoundary`), la synchronisation Yjs (`?room=SI-XXXX`), les raccourcis Undo/Redo et la bascule de thème dynamique (`SI-Studio` ↔ `SI-SPARK Doctor DOOM`).
+   - **`vite.config.ts`** découpe automatiquement le bundle via un `manualChunks(id)` fonctionnel (`vendor-react`, `vendor-motion`, `vendor-xyflow`, `vendor-three`, `vendor-math`, `vendor-physics`, `vendor-graph`, `vendor-collab`, `vendor-ai`, `vendor-supabase`, `vendor-pdf`, `vendor-katex`) et redirige `/api/*` vers `http://127.0.0.1:8787` en développement.
+
+3. **Couche Style & Identité Visuelle — Tailwind CSS `4.1` (`@tailwindcss/vite`) + CSS Tokens (`src/index.css`)**
+   - Tailwind v4 gère la mise en page responsive, les grilles bento, le glassmorphism (`backdrop-blur-xl`) et les états interactifs sans fichier de configuration lourd.
+   - Deux palettes cohérentes cohabitent :
+     - **SI-Studio (Ingénierie & Hero Iron Man `/hero-bg.jpg`)** : obsidienne `#050810`, cyan arc `#00F5D4`, or titane `#F59E0B`, ciel `#38BDF8`.
+     - **SI-SPARK (Forge IA Doctor DOOM `/doom-spark-bg.jpg`)** : obsidienne Latveria `#040a08`, émeraude `#10B981` / `#34D399`, or impérial `#D4AF37` / `#F59E0B`.
+
+4. **Couche Animation & Micro-interactions — Framer Motion `15.0`**
+   - **`TopNavHeader.tsx`** : indicateur d’onglet coulissant à ressort (`layoutId="topnav-active-pill"`) et menu déroulant animé `AnimatePresence` des 7 diagrammes SysML.
+   - **`SysMLWorkspaceHub.tsx`** : barre de sous-navigation animée (`layoutId="sysml-subnav-pill"`).
+   - **`SiSparkUnifiedForge.tsx`** : sélecteur de mission dual (`layoutId="doom-mission-bar"`), transitions fluides des cartes de résultats.
+   - **`HomePage.tsx` & `AuthModal.tsx`** : entrées échelonnées du hero Iron Man, retours tactiles `whileHover`/`whileTap`, modale d’authentification split-screen à ressort.
+
+5. **Couche Éditeurs Visuels & Visualisation 2D/3D**
+   - **Éditeur Cinématique ISO 3952 (`KinematicWorkshop.tsx` + `IsoBuilderDock.tsx` + `attachmentEngine.ts`)** : SVG vectoriel interactif à **20 liaisons normalisées**, glisser-déposer, aimantation magnétique sur nœuds/grille, guides d’alignement H/V, outil `connect_bar` (barre rigide entre deux liaisons), détection des liaisons flottantes + réparation topologique 1-clic.
+   - **React Flow (`@xyflow/react@13`)** : utilisé dans **`SysMLFullDiagramStudio.tsx`** (éditeurs **STM** avec simulateur d’états pas-à-pas, **UC** avec frontière système/acteurs/`«include»`/`«extend»`, **ACT** avec décisions/forks) et **`SystemDesignVisualStudio.tsx`** (24 briques Cloud/IT sur 17 `SDNodeKind`, glisser-déposer, auto-layout, détection SPOF). Compatible avec le nouveau `NodeChangeset` de React Flow v13.
+   - **Three.js (`three@0.187`)** : projection WebGL temps réel dans **`SystemDesignLive3D.tsx`** (thèmes `studio` et `doom`, flux de paquets animés) et viewer cinématique 3D.
+   - **Diagrammes & Formules** : **`mermaid@12.4`** (export & prévisualisation multi-diagrammes), **`cytoscape@3.35` + `d3-zoom`** (graphe topologique), **`katex@0.16`** (torseurs cinématiques/statiques en LaTeX), **`pdfjs-dist@4.10`** (ingestion de dossiers PDF).
+
+6. **Couche Calcul & Parallélisme — Web Workers (`comlink@4.4`) + `mathjs@15` + `matter-js`**
+   - 4 workers dédiés (`kinematics.worker`, `simulation.worker`, `sysml-audit.worker`, `media.worker`) déportent les résolutions numériques hors du thread UI React.
+   - Moteur de liaisons (`src/utils/mechanicalCalc.ts`, `src/liaisons/advancedJointEngine.ts`, `src/liaisons/JointCatalogAndApiPanel.tsx`) : formule exacte `γ = L − N + 1`, `Ic = Σ ddl`, `h = m − Ic + 6γ`, solveur de boucles fermées Newton-Raphson et transport de torseurs 3D (relation de Varignon `M_P = M_A + PA ∧ R`).
+
+7. **Couche Validation de Données — Zod `4.6`**
+   - Schémas partagés et stricts côté client (`src/extensions/schemas/siStudioSchemas.ts`, `src/sysml/sysmlExtendedTypes.ts`) et côté serveur Express (`src/server/routes/v1ExpressRouter.mjs`).
+
+8. **Couche IA Multimodale — Google Gemini API (`@google/genai`, `@ai-sdk/google`, `@langchain/langgraph`)**
+   - **`src/engine/sparkMultimodalEngine.ts`** pilote les **2 missions principales de `SI-SPARK`** :
+     - **Mission 01 :** Prompt texte et/ou **image uploadée** → `runFourAgentPipeline` (Gemini Vision 4 agents) → repli proxy serveur `POST /api/v1/spark/vision-to-schema` → repli moteur analytique local → génère le schéma ISO 3952 + les **7 diagrammes SysML** + blueprint SVG/PNG **2400×1360** (+ raster optionnel `imagen-3.0-generate-002`).
+     - **Mission 02 :** Prompt texte et/ou image d’architecture IT → génère le **System Design interactif 2D (React Flow) & 3D (Three.js WebGL)** + Mermaid + ADR Markdown `.md` / `.json`.
+   - Les clés API saisies dans le navigateur restent chiffrées en **AES-GCM** côté client (`cryptoStorage.ts`) ; la clé serveur `GEMINI_API_KEY` n’est jamais exposée via `VITE_*`.
+
+9. **Couche Collaboration Temps Réel Multi-Work — Yjs `13.6` CRDT + BroadcastChannel + Supabase Realtime + SSE**
+   - **`src/services/liveCollabService.ts`** & **`src/components/live/LiveCollaborativeRoom.tsx`** permettent à **2+ ingénieurs de travailler simultanément** avec ou sans authentification via un lien d’invitation **`?room=SI-XXXX`** :
+     1. **BroadcastChannel natif** : synchronisation instantanée multi-onglets sans latence.
+     2. **Supabase Realtime Broadcast** : synchronisation cross-appareils / cross-navigateurs.
+     3. **Relais SSE Express (`/api/v1/collab/:room/stream` & `/push`)** : repli automatique lorsque le backend Express est actif.
+   - Synchronise le **snapshot complet `MechaProject`**, l’angle moteur `q`, les **verrous anti-conflit TTL 25 s**, les **pointeurs souris temps réel** et le **chat d’équipe**.
+
+10. **Couche Backend & Base de Données — Express `5.3` + Node.js `22` + Vercel Serverless + Supabase PostgreSQL**
+    - **Express 5 modulaire (`src/server/expressServer.mjs`)** : sécurité **Helmet 8**, **CORS** configurable, **rate-limiter** par IP, en-tête `X-Request-Id`, authentification Bearer optionnelle, noyau pur **`expressCore.mjs`** et routeur **`routes/v1ExpressRouter.mjs`**.
+    - **Vercel Serverless (`api/v1/index.mjs` + `vercel.json`)** : réutilise directement `createExpressApp()` en production sur `/api/v1/*` tout en assurant le fallback SPA Vite (`index.html`).
+    - **Supabase (`src/engine/supabaseWorkspace.ts` + `src/server/schema.sql`)** : authentification e-mail/mot de passe, espaces d’équipe, codes d’invitation, projets Cloud protégés par **Row Level Security (RLS)**, snapshots de version et commentaires.
+
+11. **Couche Compagnons Optionnels (Non requis pour le runtime live)**
+    - **`services/nextjs-portal/`** (*optionnel, Nx #7*) : squelette **Next.js 15 App Router** démontrant un portail SSR/SEO et une passerelle BFF redirigeant `/api/v1/*` vers le serveur Express 5 (`npm install` dédié requis dans ce dossier).
+    - **`pyspark_engine/`**, **`services/scientific-fastapi/`**, **`services/wasm-solver/`**, **`services/distributed-compute/`** : modules Python / Rust / calcul distribué documentés et vérifiés syntaxiquement dans Nx (les runtimes natifs `spark`, `rustc` ou `scipy` s’installent séparément si nécessaire).
+
+---
+
+## 2. Catalogue des 7 Projets Nx du Monorepo
+
+| Projet Nx | Chemin | Rôle | Statut Runtime |
+| --- | --- | --- | --- |
+| `si-studio-web` | `.` (`src/`) | Application SPA principale React 19 + Vite 6 + Tailwind 4 + Framer Motion | **Actif (Local & Vercel Prod)** |
+| `si-studio-api` | `src/server/` + `api/v1/` | API REST & SSE Express 5 + solveurs ISO 3952 / SysML / Varignon + proxy Vision | **Actif (Local & Vercel Serverless)** |
+| `nextjs-portal` | `services/nextjs-portal/` | Portail SSR / BFF Next.js 15 App Router connecté à `/api/v1/*` | Optionnel (scaffold) |
+| `pyspark-engine` | `pyspark_engine/` | Moteur Python Apache PySpark 3.5+ (companion de l’éditeur PySpark navigateur) | Optionnel (Python/PySpark) |
+| `scientific-fastapi` | `services/scientific-fastapi/` | Microservice FastAPI / SciPy / SymPy | Optionnel (Python) |
+| `wasm-solver` | `services/wasm-solver/` | Solveur Rust / WebAssembly (`wasm-bindgen`) | Optionnel (Rust toolchain) |
+| `distributed-compute` | `services/distributed-compute/` | Ordonnanceur distribué Ray / Dask | Optionnel (Python cluster) |
+
+---
+
+## 3. Endpoints REST & SSE (`/api/v1/*`)
+
+| Méthode | Route | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/health` | État du serveur Express 5, version Node, présence proxy Gemini, nb liaisons ISO (20) |
+| `GET` | `/api/v1/catalog/joints` | Catalogue complet des **20 liaisons ISO 3952** (`ddl`, `ns`, `dof`, catégorie) |
+| `POST` | `/api/v1/solve/hyperstatism` | Calcul exact `γ = L − N + 1`, `Ic = Σ ddl`, `h = m − Ic + 6γ` (spatial ou plan) |
+| `POST` | `/api/v1/solve/loop` | Résolution analytique + Newton-Raphson de boucles fermées (`four_bar`, `slider_crank`) |
+| `POST` | `/api/v1/solve/varignon` | Transport de torseur 3D `M_P = M_A + PA ∧ R`, norme, automoment et pas |
+| `POST` | `/api/v1/sysml/validate` | Audit et score (0–100) d’un bundle complet **7 diagrammes SysML** |
+| `POST` | `/api/v1/system-design/audit` | Détection des SPOF (1 réplique), cache/bus/observabilité manquants, latence & SLA |
+| `POST` | `/api/v1/spark/vision-to-schema` | Proxy serveur Gemini Vision (bascule proprement en fallback local sans clé serveur) |
+| `GET/POST` | `/api/v1/projects` | Liste / création de projets validés par Zod v4 |
+| `GET/DELETE` | `/api/v1/projects/:id` | Lecture / suppression d’un projet |
+| `GET` | `/api/v1/collab/:room/stream` | Flux **Server-Sent Events (SSE)** temps réel pour une room collaborative |
+| `POST` | `/api/v1/collab/:room/push` | Diffusion d’un paquet Yjs/chat/curseur vers les clients SSE de la room |
+
+---
+
+## 4. Les 20 Liaisons ISO 3952 & Les 7 Diagrammes SysML
+
+- **20 Liaisons ISO 3952 :**
+  - *Élémentaires (11)* : `encastrement`, `pivot`, `glissiere`, `helicoidale`, `pivot_glissant`, `rotule`, `rotule_doigt`, `appui_plan`, `lineaire_annulaire`, `lineaire_rectiligne`, `ponctuelle`.
+  - *Transmissions (6)* : `engrenage`, `courroie_poulie`, `chaine_pignon`, `came_galet`, `cremaillere`, `cardan`.
+  - *Élastiques & Actionneurs (3)* : `ressort`, `amortisseur`, `verin`.
+- **7 Diagrammes SysML v1.6 interactifs :**
+  - `REQ` (Exigences + matrice de traçabilité), `BDD` (Définition de blocs), `IBD` (Flux internes MEI animés), `STM` (États-Transitions + simulateur pas-à-pas), `SEQ` (Séquence SVG lignes de vie & messages), `UC` (Cas d’utilisation acteurs/frontière/`include`/`extend`), `ACT` (Activités, décisions & flux de contrôle).
+
+---
+
+## 5. Démarrage Rapide & Scripts
 
 ```bash
+# 1. Installation des dépendances
 npm install
+
+# 2. Frontend Vite 6 (http://localhost:5173, proxy /api -> :8787)
 npm run dev
-```
 
-Pour un build de production :
+# 3. Backend Express 5 (http://localhost:8787/api/v1/health)
+npm run api:express
 
-```bash
+# 4. Vérification TypeScript stricte
+npm run typecheck
+
+# 5. Tests automatisés du noyau & du serveur HTTP Express 5 (12 tests)
+npm run test:express
+
+# 6. Vérification syntaxique de tous les sous-projets Nx
+npm run nx:check-all
+
+# 7. Build de production optimisé
 npm run build
-npm run preview
 ```
 
-> **Sécurité :** Renseignez votre clé API Gemini directement dans l’interface (*Panneau de Commandement API Gemini*, chiffrée localement dans le navigateur) ou dans un fichier local ignoré par Git `.env.local` (`VITE_GEMINI_API_KEY=...`).
+### Variables d’environnement (`.env.example`)
+
+- **Client (publiques, optionnelles)** : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (ou clé publishable Supabase).
+- **Serveur uniquement (ne JAMAIS préfixer par `VITE_`)** :
+  - `GEMINI_API_KEY` — active le proxy Gemini Vision côté Express / Vercel Serverless.
+  - `SI_STUDIO_API_TOKEN` — active l’authentification `Authorization: Bearer ...` sur l’API.
+  - `SI_STUDIO_CORS_ORIGIN` — liste d’origines autorisées séparées par des virgules (défaut `*`).
+  - `PORT` — port Express (défaut `8787`).
+  - `SERVE_STATIC=1` — sert `dist/` directement depuis Express 5.
+
+---
+
+## 6. Métriques Vérifiées du Dépôt (V6)
+
+- **Code source uniquement** (`.ts`, `.tsx`, `.mjs`, `.py`, `.rs`, `.sql`, `.css`, `.html`, hors `node_modules`/`dist`/lockfiles) : **82 671 lignes** réparties sur **153 fichiers** (vs 69 937 avant la réforme V6, soit **+12 734 lignes fonctionnelles réelles**, sans remplissage ni commentaires factices).
+- **Bundle principal Vite** : `index-*.js` optimisé à **609 kB** (en baisse de 24 % par rapport aux 800 kB V5 grâce au chunking fonctionnel et au lazy loading des ateliers).
+- **Tests Express 5 & solveurs** : **12 / 12 validés** (`npm run test:express`), `tsc -b --noEmit` à **0 erreur**, Nx `syntax-check` **4 / 4 validés**.

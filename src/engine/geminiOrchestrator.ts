@@ -499,6 +499,14 @@ export function sanitizeJointType(raw: string): JointType {
   if (key.includes('annul')) return 'lineaire_annulaire';
   if (key.includes('rectil')) return 'lineaire_rectiligne';
   if (key.includes('ponct')) return 'ponctuelle';
+  if (key.includes('courroie') || key.includes('poulie') || key.includes('belt')) return 'courroie_poulie';
+  if (key.includes('chaine') || key.includes('chain') || key.includes('sprocket')) return 'chaine_pignon';
+  if (key.includes('came') || key.includes('cam')) return 'came_galet';
+  if (key.includes('cremaill') || key.includes('rack')) return 'cremaillere';
+  if (key.includes('cardan') || key.includes('hooke') || key.includes('universal')) return 'cardan';
+  if (key.includes('ressort') || key.includes('spring')) return 'ressort';
+  if (key.includes('amort') || key.includes('damper')) return 'amortisseur';
+  if (key.includes('verin') || key.includes('actuator') || key.includes('piston')) return 'verin';
   if (key.includes('engren') || key.includes('gear')) return 'engrenage';
   if (key.includes('encast') || key.includes('fixe') || key.includes('rigid')) return 'encastrement';
   return 'pivot';
@@ -711,7 +719,7 @@ Réponds STRICTEMENT en JSON valide en français. category doit être parmi: bat
     `Tu es l'Agent 2 (Cinématicien & Topologue ISO 3952, niveau CPGE PSI/PT).
 Regroupe les pièces en classes d'équivalence cinématique (S0 bâti isGround=true, S1, S2, ... max 8 classes).
 Détermine chaque liaison normalisée ISO 3952 avec type EXACT parmi:
-encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage.
+encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage, courroie_poulie, chaine_pignon, came_galet, cremaillere, cardan, ressort, amortisseur, verin.
 Donne des coordonnées 3D (x, y, z) cohérentes dans [-120, 180] pour que le schéma cinématique 2D/3D soit lisible et bien espacé, et fournis les segments (x1,y1,z1 -> x2,y2,z2) reliant les liaisons de chaque solide.
 Estime mu (mobilité utile ≥ 1) et mi (mobilité interne ≥ 0) et explique les boucles et l'hyperstatisme h = m - Ic + 6γ.
 axis doit être exactement parmi: x, y, z, -x, -y, -z. Réponds STRICTEMENT en JSON valide en français.`,
@@ -1229,7 +1237,7 @@ export async function applyCopilotCorrection(
         `Tu es l'Agent 4 Copilote Ingénieur de MECHA-CORE.
 L'utilisateur te demande de modifier une hypothèse cinématique ou SysML sur le projet actif.
 Retourne UNIQUEMENT un patch JSON structuré qui met à jour les liaisons, mobilités (mu/mi), paramètres BDD, exigences ou résout des ambiguïtés.
-Types de liaisons autorisés: encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage.
+Types de liaisons autorisés: encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage, courroie_poulie, chaine_pignon, came_galet, cremaillere, cardan, ressort, amortisseur, verin.
 Axes autorisés: x, y, z, -x, -y, -z.
 Format JSON:
 {

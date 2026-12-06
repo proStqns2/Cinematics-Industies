@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Home,
   Cog,
@@ -24,6 +25,10 @@ import {
   Cloud,
   LayoutDashboard,
   Palette,
+  GitCommitHorizontal,
+  ArrowRightLeft,
+  UserCheck,
+  Activity,
 } from 'lucide-react';
 import type {
   GeminiConfig,
@@ -70,10 +75,14 @@ const SYSML_ITEMS: Array<{
   desc: string;
   Icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'sysml-home', code: 'home', label: 'Home Page SysML', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
+  { id: 'sysml-home', code: 'home', label: 'Studio SysML (7 diag.)', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
   { id: 'sysml-req', code: 'req', label: 'Exigences', desc: 'Cahier des charges & matrice', Icon: ClipboardCheck },
   { id: 'sysml-bdd', code: 'bdd', label: 'Définition Blocs', desc: 'Hiérarchie & paramètres', Icon: Boxes },
   { id: 'sysml-ibd', code: 'ibd', label: 'Flux MEI (ibd)', desc: 'Chaînes énergie / info animées', Icon: Workflow },
+  { id: 'sysml-stm', code: 'stm', label: 'États-Transitions', desc: 'Éditeur visuel + simulateur', Icon: GitCommitHorizontal },
+  { id: 'sysml-seq', code: 'seq', label: 'Séquence', desc: 'Lignes de vie & messages SVG', Icon: ArrowRightLeft },
+  { id: 'sysml-uc', code: 'uc', label: 'Cas d’Utilisation', desc: 'Acteurs, Frontière & include/extend', Icon: UserCheck },
+  { id: 'sysml-act', code: 'act', label: 'Activités', desc: 'Actions, décisions & flux contrôle', Icon: Activity },
 ];
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
@@ -119,17 +128,12 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     activeWorkshop === 'sysml-home' ||
     activeWorkshop === 'sysml-req' ||
     activeWorkshop === 'sysml-bdd' ||
-    activeWorkshop === 'sysml-ibd';
-  const activeSysmlCode =
-    activeWorkshop === 'sysml-home'
-      ? 'home'
-      : activeWorkshop === 'sysml-req'
-        ? 'req'
-        : activeWorkshop === 'sysml-bdd'
-          ? 'bdd'
-          : activeWorkshop === 'sysml-ibd'
-            ? 'ibd'
-          : null;
+    activeWorkshop === 'sysml-ibd' ||
+    activeWorkshop === 'sysml-stm' ||
+    activeWorkshop === 'sysml-seq' ||
+    activeWorkshop === 'sysml-uc' ||
+    activeWorkshop === 'sysml-act';
+  const activeSysmlCode = isSysmlActive ? activeWorkshop.replace('sysml-', '') : null;
 
   const hasKey = geminiConfig.apiKey.trim().length > 0;
   const isHome = activeWorkshop === 'home';
@@ -183,7 +187,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </button>
 
         {/* CENTER: Grouped Horizontal Navigation (1. Ingénierie | 2. SI-SPARK Premium) */}
-        <nav className="no-scrollbar hidden items-center gap-1 overflow-x-auto rounded-2xl border border-slate-800/90 bg-slate-950/65 p-1 lg:flex">
+        <nav className="hidden items-center gap-0.5 rounded-2xl border border-slate-800/90 bg-[#070e1b]/85 p-1 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl lg:flex">
           {/* Famille 1 : Espace Ingénierie */}
           <TabBtn
             active={activeWorkshop === 'home'}
@@ -231,8 +235,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             >
               <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${sysmlOpen ? 'rotate-180' : ''}`} />
             </button>
+            <AnimatePresence>
             {sysmlOpen && (
-              <div className="absolute left-0 top-full z-50 mt-2 w-60 rounded-2xl border border-slate-700/80 bg-[#0b1222]/98 p-1.5 shadow-2xl backdrop-blur-xl">
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="absolute left-0 top-full z-50 mt-2 grid w-[440px] grid-cols-2 gap-1 rounded-2xl border border-slate-700/80 bg-[#07101f]/98 p-2 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+              >
                 {SYSML_ITEMS.map((item) => {
                   const Icon = item.Icon;
                   const act = activeWorkshop === item.id;
@@ -241,27 +252,28 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => navClick(item.id)}
-                      className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                      className={`flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition cursor-pointer ${
                         act
-                          ? 'bg-[#00F5D4]/15 text-white ring-1 ring-[#00F5D4]/35'
+                          ? 'bg-[#00F5D4]/15 text-white ring-1 ring-[#00F5D4]/40'
                           : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                       }`}
                     >
                       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${act ? 'text-[#00F5D4]' : 'text-slate-400'}`} />
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs font-semibold">
-                          <span>{item.label}</span>
-                          <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[9px] text-cyan-300">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                          <span className="truncate">{item.label}</span>
+                          <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[8.5px] uppercase text-cyan-300">
                             {item.code}
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-400">{item.desc}</div>
+                        <div className="truncate text-[9.5px] text-slate-400">{item.desc}</div>
                       </div>
                     </button>
                   );
                 })}
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
           <TabBtn
@@ -292,30 +304,32 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
           {/* Séparateur Famille 2 : Espace Premium SI-SPARK */}
           <span className="mx-0.5 h-5 w-px bg-slate-700/80" aria-hidden="true" />
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => {
               if (onActivateSpark) onActivateSpark();
               else navClick('spark');
               setSysmlOpen(false);
               setMobileMenuOpen(false);
             }}
-            title="SI-SPARK — Espace Premium : 10 Agents IA, PySpark, Fond DOOM, Live & Thème Dynamique"
-            className={`spark-logo-tab group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 transition ${
-              activeWorkshop === 'spark' || isSparkTheme
-                ? 'spark-logo-tab-active ring-1 ring-amber-400/85 shadow-[0_0_22px_-6px_rgba(255,107,43,0.75)]'
-                : 'hover:ring-1 hover:ring-amber-400/50'
+            title="SI-SPARK — Forge IA Doctor DOOM : Prompt/Image → Schéma ISO + 7 SysML & System Design 2D/3D"
+            className={`group relative inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 transition cursor-pointer ${
+              activeWorkshop === 'spark'
+                ? 'border-emerald-400/85 bg-gradient-to-r from-emerald-950/90 via-[#082217] to-amber-950/60 shadow-[0_0_24px_-4px_rgba(16,185,129,0.85)]'
+                : 'border-emerald-500/35 bg-[#05140e]/85 hover:border-amber-300/65 hover:shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)]'
             }`}
           >
             <img
               src="/spark-logo.png"
               alt="SI-SPARK"
-              className="spark-logo-img h-[18px] w-auto object-contain select-none"
+              className="h-[17px] w-auto object-contain select-none"
             />
-            <span className="rounded bg-gradient-to-r from-orange-500/30 to-amber-400/30 px-1.5 py-0.5 font-mono text-[8px] font-black uppercase tracking-wider text-amber-200 ring-1 ring-amber-400/50">
+            <span className="rounded bg-gradient-to-r from-emerald-400/25 to-amber-300/25 px-1.5 py-0.5 font-mono text-[8.5px] font-black uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/50">
               SI-SPARK
             </span>
-          </button>
+          </motion.button>
         </nav>
 
         {/* RIGHT — Famille 3 : Télémétrie, Workers, Live, Signature, API & Session */}
@@ -504,8 +518,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 >
                   {item.premium ? (
                     <>
-                      <img src="/spark-logo.png" alt="SPARK" className="spark-logo-img h-4 w-auto object-contain" />
-                      <span className="ml-auto rounded bg-cyan-400/20 px-1 font-mono text-[8px] text-[#00F5D4]">PY·IA</span>
+                      <img src="/spark-logo.png" alt="SI-SPARK" className="h-4 w-auto object-contain" />
+                      <span className="font-mono text-[10px] font-black text-emerald-200">SI-SPARK</span>
+                      <span className="ml-auto rounded bg-emerald-400/20 px-1 font-mono text-[8px] text-emerald-200">DOOM·IA</span>
                     </>
                   ) : (
                     <>
@@ -530,21 +545,29 @@ const TabBtn: React.FC<{
   label: string;
   badge?: string;
 }> = ({ active, onClick, icon, label, badge }) => (
-  <button
+  <motion.button
     type="button"
+    whileTap={{ scale: 0.96 }}
     onClick={onClick}
-    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
-      active
-        ? 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45 shadow-[0_0_14px_-4px_rgba(0,245,212,0.45)]'
-        : 'text-slate-300 hover:bg-slate-800/75 hover:text-white'
+    className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+      active ? 'text-[#00F5D4]' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
     }`}
   >
-    {icon}
-    <span>{label}</span>
-    {badge && (
-      <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.2 font-mono text-[9px] font-bold text-emerald-300">
-        {badge}
-      </span>
+    {active && (
+      <motion.span
+        layoutId="topnav-active-pill"
+        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+        className="absolute inset-0 -z-0 rounded-xl bg-[#00F5D4]/14 ring-1 ring-[#00F5D4]/45 shadow-[0_0_16px_-4px_rgba(0,245,212,0.5)]"
+      />
     )}
-  </button>
+    <span className="relative z-10 inline-flex items-center gap-1.5">
+      {icon}
+      <span>{label}</span>
+      {badge && (
+        <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.2 font-mono text-[9px] font-bold text-emerald-300">
+          {badge}
+        </span>
+      )}
+    </span>
+  </motion.button>
 );

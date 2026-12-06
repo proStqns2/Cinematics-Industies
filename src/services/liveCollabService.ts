@@ -42,14 +42,40 @@ function base64ToUint8(b64: string): Uint8Array {
   return new Uint8Array(Buffer.from(b64, 'base64'));
 }
 
+import type { MechaProject } from '../types/mecha';
+
+export interface LiveChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderColor: string;
+  text: string;
+  timestamp: string;
+  at: number;
+}
+
+export interface LivePointerCursor {
+  clientId: string;
+  name: string;
+  color: string;
+  workshop: string;
+  /** Normalized viewport/canvas ratio 0..100 */
+  xPct: number;
+  yPct: number;
+  updatedAt: number;
+}
+
 interface WireMessage {
-  kind: 'yjs-update' | 'yjs-sync-req' | 'presence' | 'leave' | 'log';
+  kind: 'yjs-update' | 'yjs-sync-req' | 'presence' | 'leave' | 'log' | 'cursor' | 'chat' | 'full-project';
   senderId: string;
   payload: unknown;
 }
 
 type StateListener = (state: LiveSessionState) => void;
 type RemotePatchListener = (patch: LiveSharedPatch) => void;
+type FullProjectListener = (project: MechaProject, meta: { senderName: string; reason: string; at: number }) => void;
+type ChatListener = (messages: LiveChatMessage[]) => void;
+type CursorListener = (cursors: LivePointerCursor[]) => void;
 
 /**
  * Optional, non-destructive Real-Time Collaboration Engine powered by Yjs CRDT.
@@ -69,8 +95,15 @@ class LiveCollabService {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   private remotePeers = new Map<string, LivePeerPresence>();
+  private remoteCursors = new Map<string, LivePointerCursor>();
+  private chatMessages: LiveChatMessage[] = [];
   private stateListeners = new Set<StateListener>();
   private patchListeners = new Set<RemotePatchListener>();
+  private fullProjectListeners = new Set<FullProjectListener>();
+  private chatListeners = new Set<ChatListener>();
+  private cursorListeners = new Set<CursorListener>();
+  private sseSource: EventSource | null = null;
+  private lastProjectDigest = '';
 
   private state: LiveSessionState = {
     enabled: false,
@@ -318,6 +351,11 @@ class LiveCollabService {
       }
     }
 
+    // 3. Optional backend Express SSE relay (auto-closes silently if no API server running)
+    if (nextTransport === 'hybrid' || nextTransport === 'supabase') {
+      this.attachHttpRelay(cleanRoom);
+    }
+
     // Request initial Yjs state & heartbeat presence
     this.sendPresence();
     this.broadcastWire({
@@ -362,6 +400,16 @@ class LiveCollabService {
       // ignore
     }
     this.bc = null;
+    if (this.sseSource) {
+      try {
+        this.sseSource.close();
+      } catch {
+        // ignore
+      }
+      this.sseSource = null;
+    }
+    this.remoteCursors.clear();
+    this.emitCursors();
     if (this.sbChannel) {
       try {
         const sb = getSupabaseClient();
@@ -444,7 +492,216 @@ class LiveCollabService {
         this.state.logs = [entry, ...this.state.logs].slice(0, MAX_LOGS);
         this.emit();
       }
+    } else if (msg.kind === 'cursor' && msg.payload && typeof msg.payload === 'object') {
+      const c = msg.payload as LivePointerCursor;
+      if (c.clientId !== this.state.selfClientId) {
+        this.remoteCursors.set(c.clientId, { ...c, updatedAt: Date.now() });
+        this.emitCursors();
+      }
+    } else if (msg.kind === 'chat' && msg.payload && typeof msg.payload === 'object') {
+      const m = msg.payload as LiveChatMessage;
+      if (!this.chatMessages.some((x) => x.id === m.id)) {
+        this.chatMessages = [...this.chatMessages, m].slice(-120);
+        this.emitChat();
+      }
+    } else if (msg.kind === 'full-project' && msg.payload && typeof msg.payload === 'object') {
+      const env = msg.payload as {
+        project: MechaProject;
+        senderName: string;
+        reason: string;
+        digest: string;
+        at: number;
+      };
+      if (env.project && env.digest && env.digest !== this.lastProjectDigest) {
+        this.lastProjectDigest = env.digest;
+        this.state.syncCount++;
+        this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
+        this.appendLog(
+          'sync',
+          `Projet synchronisé depuis ${env.senderName} (${env.reason})`,
+          { actor: env.senderName }
+        );
+        for (const fn of this.fullProjectListeners) {
+          try {
+            fn(env.project, { senderName: env.senderName, reason: env.reason, at: env.at });
+          } catch {
+            // ignore
+          }
+        }
+        this.emit();
+      }
     }
+  }
+
+  private emitChat() {
+    const snap = [...this.chatMessages];
+    for (const fn of this.chatListeners) {
+      try {
+        fn(snap);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private emitCursors() {
+    const now = Date.now();
+    for (const [k, v] of this.remoteCursors.entries()) {
+      if (now - v.updatedAt > 12_000) this.remoteCursors.delete(k);
+    }
+    const snap = Array.from(this.remoteCursors.values());
+    for (const fn of this.cursorListeners) {
+      try {
+        fn(snap);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public subscribeFullProject(listener: FullProjectListener): () => void {
+    this.fullProjectListeners.add(listener);
+    return () => this.fullProjectListeners.delete(listener);
+  }
+
+  public subscribeChat(listener: ChatListener): () => void {
+    this.chatListeners.add(listener);
+    listener([...this.chatMessages]);
+    return () => this.chatListeners.delete(listener);
+  }
+
+  public subscribeCursors(listener: CursorListener): () => void {
+    this.cursorListeners.add(listener);
+    listener(Array.from(this.remoteCursors.values()));
+    return () => this.cursorListeners.delete(listener);
+  }
+
+  public getChatMessages(): LiveChatMessage[] {
+    return [...this.chatMessages];
+  }
+
+  public getInviteUrl(roomId?: string): string {
+    const code = (roomId || this.state.roomId || 'SI-DUO-ALPHA').toUpperCase();
+    if (typeof window === 'undefined') return `?room=${code}`;
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', code);
+    return url.toString();
+  }
+
+  public sendChatMessage(text: string): LiveChatMessage | null {
+    const clean = text.trim();
+    if (!clean) return null;
+    const msg: LiveChatMessage = {
+      id: `chat-${Date.now()}-${randomCode(4)}`,
+      senderId: this.state.selfClientId,
+      senderName: this.state.selfName,
+      senderColor: this.state.selfColor,
+      text: clean.slice(0, 500),
+      timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      at: Date.now(),
+    };
+    this.chatMessages = [...this.chatMessages, msg].slice(-120);
+    this.emitChat();
+    if (this.state.enabled) {
+      this.broadcastWire({ kind: 'chat', senderId: this.state.selfClientId, payload: msg });
+      this.pushRelay({ kind: 'chat', senderId: this.state.selfClientId, payload: msg });
+    }
+    return msg;
+  }
+
+  public publishPointer(xPct: number, yPct: number, workshop: string) {
+    if (!this.state.enabled) return;
+    const cursor: LivePointerCursor = {
+      clientId: this.state.selfClientId,
+      name: this.state.selfName,
+      color: this.state.selfColor,
+      workshop,
+      xPct: Math.max(0, Math.min(100, Math.round(xPct * 10) / 10)),
+      yPct: Math.max(0, Math.min(100, Math.round(yPct * 10) / 10)),
+      updatedAt: Date.now(),
+    };
+    this.broadcastWire({ kind: 'cursor', senderId: this.state.selfClientId, payload: cursor });
+  }
+
+  /** Synchronise un snapshot complet MechaProject (solides, liaisons, segments, SysML) entre pairs Live */
+  public publishFullProject(project: MechaProject, reason = 'Modification atelier') {
+    if (!this.state.enabled) return;
+    const serialized = JSON.stringify({
+      id: project.id,
+      name: project.name,
+      solids: project.solids.length,
+      joints: project.joints,
+      segments: project.kinematics.segments,
+      reqs: project.requirements.length,
+      bdd: project.bddBlocks.length,
+      mu: project.mu,
+      mi: project.mi,
+    });
+    const digest = `${project.id}:${serialized.length}:${serialized.slice(-48)}`;
+    if (digest === this.lastProjectDigest) return;
+    this.lastProjectDigest = digest;
+    const payload = {
+      project,
+      senderName: this.state.selfName,
+      reason,
+      digest,
+      at: Date.now(),
+    };
+    this.doc.transact(() => {
+      this.metaMap.set('fullProjectJson', JSON.stringify(payload));
+    }, 'local');
+    this.state.syncCount++;
+    this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
+    const wire: WireMessage = {
+      kind: 'full-project',
+      senderId: this.state.selfClientId,
+      payload,
+    };
+    this.broadcastWire(wire);
+    this.pushRelay(wire);
+    this.appendLog('sync', `${reason} diffusée (${project.solids.length}S / ${project.joints.length}L)`, {
+      broadcast: true,
+    });
+    this.emit();
+  }
+
+  /** Optional Express/Vercel SSE fallback relay when running against backend server */
+  public attachHttpRelay(roomId: string) {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    if (this.sseSource) {
+      this.sseSource.close();
+      this.sseSource = null;
+    }
+    try {
+      const es = new EventSource(`/api/v1/collab/${encodeURIComponent(roomId)}/stream`);
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data) as WireMessage;
+          if (msg && msg.senderId !== this.state.selfClientId) {
+            this.handleWire(msg);
+          }
+        } catch {
+          // ignore malformed event
+        }
+      };
+      es.onerror = () => {
+        // Silently close if relay endpoint isn't running (BroadcastChannel + Supabase stay active!)
+        es.close();
+        if (this.sseSource === es) this.sseSource = null;
+      };
+      this.sseSource = es;
+    } catch {
+      this.sseSource = null;
+    }
+  }
+
+  private pushRelay(msg: WireMessage) {
+    if (!this.sseSource || typeof fetch !== 'function') return;
+    void fetch(`/api/v1/collab/${encodeURIComponent(this.state.roomId)}/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(msg),
+    }).catch(() => undefined);
   }
 
   private sendPresence() {

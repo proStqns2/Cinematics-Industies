@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { TopologyLabPanel } from '../lab/TopologyLabPanel';
 import { AdvancedLiaisonsPanel } from '../../liaisons/AdvancedLiaisonsPanel';
+import { JointCatalogAndApiPanel } from '../../liaisons/JointCatalogAndApiPanel';
 import { computeComputationalMechanics } from '../../engine/computationalMechanics';
 import type {
   AxisName,
@@ -58,7 +59,7 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
   onUpdateProject,
   onNotify,
 }) => {
-  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine'>('graph');
+  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine' | 'catalog'>('graph');
   const [torsorTab, setTorsorTab] = useState<'cinematique' | 'statique'>('cinematique');
   const [draggingSolidId, setDraggingSolidId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -234,6 +235,17 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
                 <Compass className="w-3 h-3" />
                 Torseurs P &amp; Newton
               </button>
+              <button
+                onClick={() => setViewMode('catalog')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-mono font-semibold cursor-pointer transition-colors ${
+                  viewMode === 'catalog'
+                    ? 'bg-amber-500/20 text-amber-200'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                Catalogue 20 ISO &amp; API
+              </button>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
               {analysis.chainType === 'chaine_ouverte'
@@ -279,7 +291,15 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
         </div>
 
         {/* Main Canvas: Nodal Graph OR Topology Lab OR Advanced ISO 3952 Torsors & Newton Solver */}
-        {viewMode === 'engine' ? (
+        {viewMode === 'catalog' ? (
+          <JointCatalogAndApiPanel
+            project={project}
+            analysis={analysis}
+            onUpdateProject={onUpdateProject}
+            onSelectJoint={(jid) => onSelectJoint(jid)}
+            onNotify={onNotify}
+          />
+        ) : viewMode === 'engine' ? (
           <div className="flex-1 overflow-y-auto p-4">
             <AdvancedLiaisonsPanel
               project={project}

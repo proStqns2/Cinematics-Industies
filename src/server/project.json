@@ -4,18 +4,30 @@
   "projectType": "application",
   "root": "src/server",
   "sourceRoot": "src/server",
-  "tags": ["tier:1", "scope:backend", "framework:node-rest-sse"],
+  "tags": ["tier:1", "scope:backend", "framework:express-5", "framework:node-rest-sse"],
   "targets": {
     "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node src/server/expressServer.mjs"
+      }
+    },
+    "serve:legacy": {
       "executor": "nx:run-commands",
       "options": {
         "command": "node src/server/standalone.mjs"
       }
     },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --test tests/v6-express-and-solvers.test.mjs"
+      }
+    },
     "syntax-check": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --check src/server/standalone.mjs"
+        "command": "node --check src/server/standalone.mjs && node --check src/server/expressCore.mjs && node --check src/server/middleware/security.mjs && node --check src/server/routes/v1ExpressRouter.mjs && node --check src/server/expressServer.mjs && node --check api/v1/index.mjs"
       }
     }
   }

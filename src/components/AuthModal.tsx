@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   X,
   Mail,
@@ -11,6 +12,9 @@ import {
   ShieldCheck,
   Sparkles,
   Cloud,
+  Users,
+  Cpu,
+  Boxes,
 } from 'lucide-react';
 import {
   signInAccount,
@@ -116,21 +120,85 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-lg"
       onClick={() => !busy && onClose()}
     >
-      <div
-        className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-700/80 bg-[#0a1020] shadow-2xl"
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+        className={`relative w-full overflow-hidden rounded-3xl border border-slate-700/80 bg-[#060c18] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.92)] ${
+          userId ? 'max-w-md' : 'max-w-3xl'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top metallic bar */}
-        <div className="h-1 w-full bg-gradient-to-r from-amber-400 via-rose-500 to-[#00F5D4]" />
+        {/* Top metallic beam */}
+        <div className="h-1 w-full bg-gradient-to-r from-[#00F5D4] via-amber-400 to-emerald-400" />
 
-        <div className="p-6">
+        <div className={userId ? '' : 'grid grid-cols-1 md:grid-cols-12'}>
+          {/* Left visual identity panel (Sign In / Sign Up) */}
+          {!userId && (
+            <div className="relative hidden overflow-hidden border-r border-slate-800/80 md:col-span-5 md:flex md:flex-col md:justify-between">
+              <img
+                src={mode === 'signup' ? '/hero-bg.jpg' : '/doom-spark-bg.jpg'}
+                alt="SI-Studio Engineering Visual"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-all duration-700"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    mode === 'signup'
+                      ? 'linear-gradient(180deg, rgba(4,9,18,0.52) 0%, rgba(5,12,24,0.34) 45%, rgba(4,9,18,0.94) 100%)'
+                      : 'linear-gradient(180deg, rgba(3,12,8,0.48) 0%, rgba(4,16,11,0.32) 45%, rgba(3,10,7,0.95) 100%)',
+                }}
+              />
+              <div className="relative z-10 p-6">
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-black/45 px-3 py-1.5 backdrop-blur-md">
+                  <img src="/brand-logo.png" alt="SI-Studio" className="h-5 w-5 object-contain" />
+                  <span className="font-display text-xs font-black tracking-wider text-white">
+                    SI-<span className={mode === 'signup' ? 'text-[#00F5D4]' : 'text-emerald-300'}>Studio</span>
+                  </span>
+                </div>
+              </div>
+              <div className="relative z-10 space-y-3 p-6">
+                <span className="inline-block rounded-full border border-amber-300/45 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-amber-200 backdrop-blur-sm">
+                  {mode === 'signup' ? 'Nouveau Profil Ingénieur' : 'Sanctum Cloud RLS'}
+                </span>
+                <h3 className="font-display text-xl font-black leading-tight text-white drop-shadow">
+                  {mode === 'signup'
+                    ? 'Concevez, simulez & collaborez en direct.'
+                    : 'Retrouvez vos schémas & rooms Multi-Work.'}
+                </h3>
+                <ul className="space-y-1.5 text-[11px] text-slate-200/95">
+                  <li className="flex items-center gap-2">
+                    <Cpu className="h-3.5 w-3.5 shrink-0 text-[#00F5D4]" />
+                    20 liaisons ISO 3952 &amp; solveur cinématique 2D/3D
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Boxes className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    7 diagrammes SysML + SI-SPARK Multimodal
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    Multi-Work Duo temps réel (Yjs + Supabase)
+                  </li>
+                </ul>
+                <p className="pt-1 font-mono text-[9px] text-slate-300/80">
+                  Développement de RYAD YAZIDI · Cinematics Industries
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className={userId ? 'p-6' : 'p-6 sm:p-7 md:col-span-7'}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/35 bg-slate-950 p-1.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/35 bg-slate-950 p-1.5 shadow-[0_0_20px_-6px_rgba(0,245,212,0.45)]">
                 <img src="/brand-logo.png" alt="Logo" className="h-full w-full object-contain" />
               </div>
               <div>
@@ -139,14 +207,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   Supabase Cloud · RLS Sécurisé
                 </div>
                 <h2 className="font-display text-lg font-bold text-white">
-                  {userId ? 'Mon Profil Ingénieur' : mode === 'signup' ? 'Créer un compte' : 'Connexion'}
+                  {userId ? 'Mon Profil Ingénieur' : mode === 'signup' ? 'Créer un compte ingénieur' : 'Connexion sécurisée'}
                 </h2>
               </div>
             </div>
             <button
               type="button"
               onClick={() => !busy && onClose()}
-              className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -350,8 +418,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
+import { liveCollabService } from './services/liveCollabService';
 import type {
   AdversarialChallenge,
   AdversarialReviewReport,
@@ -852,7 +853,7 @@ export const App: React.FC = () => {
 
   const handleActivateSpark = useCallback(() => {
     activateSparkTheme();
-    setSparkInitialMode('home');
+    setSparkInitialMode('forge');
     setSparkModeToken((n) => n + 1);
     setActiveWorkshop('spark');
   }, [activateSparkTheme]);
@@ -864,11 +865,35 @@ export const App: React.FC = () => {
     setActiveWorkshop('spark');
   }, [activateSparkTheme]);
 
+  // Auto-join ?room=SI-XXXX collaborative link & subscribe to full-project Yjs CRDT sync
+  useEffect(() => {
+    const unsub = liveCollabService.subscribeFullProject((remoteProj, meta) => {
+      setProject(() => remoteProj, false);
+      notify(`Sync Live ← ${meta.senderName} (${meta.reason})`);
+    });
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const room = params.get('room')?.trim().toUpperCase();
+      if (room && room.length >= 3) {
+        liveCollabService.connect(room, 'hybrid');
+        setActiveWorkshop('workspace');
+        notify(`Room collaborative ${room} rejointe automatiquement !`);
+      }
+    } catch {
+      // ignore URL parsing error
+    }
+    return () => unsub();
+  }, [setProject, notify]);
+
   const isSysmlWorkspace =
     activeWorkshop === 'sysml-home' ||
     activeWorkshop === 'sysml-req' ||
     activeWorkshop === 'sysml-bdd' ||
-    activeWorkshop === 'sysml-ibd';
+    activeWorkshop === 'sysml-ibd' ||
+    activeWorkshop === 'sysml-stm' ||
+    activeWorkshop === 'sysml-seq' ||
+    activeWorkshop === 'sysml-uc' ||
+    activeWorkshop === 'sysml-act';
 
   const showMultiWorkBar =
     activeWorkshop !== 'home' &&
@@ -1053,15 +1078,6 @@ export const App: React.FC = () => {
             >
           {activeWorkshop === 'home' && (
             <div className="h-full overflow-y-auto si-stage-reveal">
-              <EngineeringOverviewStrip
-                project={project}
-                analysis={analysis}
-                openTabsCount={openTabs.length}
-                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
-                liveWorkersController={liveWorkersController}
-                onNavigate={handleSelectWorkshop}
-                onOpenSpark={handleActivateSpark}
-              />
               <HomePage
                 isAuthenticated={Boolean(userId)}
                 userDisplayName={userProfile?.display_name || userEmail?.split('@')[0] || null}
@@ -1084,11 +1100,20 @@ export const App: React.FC = () => {
                 }
                 onOpenAuthModal={() => setAuthModalOpen(true)}
               />
+              <EngineeringOverviewStrip
+                project={project}
+                analysis={analysis}
+                openTabsCount={openTabs.length}
+                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
+                liveWorkersController={liveWorkersController}
+                onNavigate={handleSelectWorkshop}
+                onOpenSpark={handleActivateSpark}
+              />
             </div>
           )}
 
           {activeWorkshop === 'spark' && (
-            <div className="h-full overflow-y-auto">
+            <div className="h-full overflow-y-auto si-stage-reveal">
               <CinematicsSparkWorkshop
                 activeProject={project}
                 initialMode={sparkInitialMode}
@@ -1106,6 +1131,10 @@ export const App: React.FC = () => {
                     openBuilder: Boolean(openB),
                   })
                 }
+                onOpenSystemDesign={(_bp, _dim) => {
+                  restoreStudioTheme();
+                  setActiveWorkshop('system-design');
+                }}
                 onSaveToCloud={(proj, isSpark) => handleSaveProjectToCloud(proj, isSpark)}
                 onLog={pushLog}
                 onNotify={notify}
@@ -1156,6 +1185,39 @@ export const App: React.FC = () => {
                     cloudId,
                   });
                   notify('Version restaurée dans un onglet !');
+                }}
+                onSyncRemoteProject={(remoteProj, meta) => {
+                  setProject(() => remoteProj, false);
+                  notify(`Sync Live ← ${meta.senderName} (${meta.reason})`);
+                }}
+                onQuickAddSharedJoint={(label) => {
+                  const nextIdx = project.joints.length + 1;
+                  const solid1 = project.solids[0]?.id ?? 'S0';
+                  const solid2 = project.solids[Math.min(1, project.solids.length - 1)]?.id ?? 'S0';
+                  const centerLabel = String.fromCharCode(65 + ((nextIdx - 1) % 26));
+                  const updated: MechaProject = {
+                    ...project,
+                    joints: [
+                      ...project.joints,
+                      {
+                        id: `L${String(nextIdx).padStart(2, '0')}`,
+                        name: label,
+                        type: 'pivot',
+                        solid1,
+                        solid2,
+                        centerLabel,
+                        axis: 'z',
+                        position: { x: 40 + (nextIdx % 4) * 35, y: 20 + Math.floor(nextIdx / 4) * 30, z: 0 },
+                        dof: { tx: 0, ty: 0, tz: 0, rx: 0, ry: 0, rz: 1 },
+                        ddl: 1,
+                        confidence: 100,
+                        geometricCondition: `Axe (${centerLabel}, z)`,
+                        notes: 'Ajoutée en session Multi-Work Live',
+                      },
+                    ],
+                  };
+                  handleUpdateProject(() => updated);
+                  liveCollabService.publishFullProject(updated, `Ajout liaison ${label}`);
                 }}
                 onNotify={notify}
               />

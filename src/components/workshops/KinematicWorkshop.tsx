@@ -28,13 +28,22 @@ import {
 } from '../../engine/kinematicEngine';
 import { computeComputationalMechanics } from '../../engine/computationalMechanics';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
-import { buildKinematicTorsorLatex, createJoint, JOINT_CATALOG } from '../../utils/mechanicalCalc';
+import { buildKinematicTorsorLatex, JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
 import { DEMO_SYSTEMS } from '../../data/demoSystems';
 import { IsoBuilderDock, type BuilderToolState } from '../kinematics/IsoBuilderDock';
 import { ParametricModelerPanel } from '../kinematics/ParametricModelerPanel';
 import { evaluateMotionLaw, type MotionLawKind } from '../../engine/customMechanismSolver';
+import {
+  auditJointAttachments,
+  autoRepairJointAttachments,
+  connectTwoJointsWithBar,
+  moveJointWithAttachedSegments,
+  placeJointSmart,
+  resolveMagneticSnap,
+  type SnapResult,
+} from '../kinematics/attachmentEngine';
 
 interface KinematicWorkshopProps {
   project: MechaProject;
@@ -106,8 +115,56 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     solid1: project.solids[0]?.id ?? 'S0',
     solid2: project.solids[1]?.id ?? project.solids[0]?.id ?? 'S1',
     axis: 'z',
+    autoChain: true,
+    magneticSnap: true,
+    connectFromJointId: null,
   });
+  const [hoverSnap, setHoverSnap] = useState<SnapResult | null>(null);
+  const [cursorWorld, setCursorWorld] = useState<{ x: number; y: number; z: number } | null>(null);
   const dragJointRef = useRef<{ jointId: string } | null>(null);
+  const attachmentAudit = useMemo(() => auditJointAttachments(project), [project]);
+  const floatingJointSet = useMemo(
+    () => new Set(attachmentAudit.floatingJointIds),
+    [attachmentAudit.floatingJointIds]
+  );
+
+  // Keyboard shortcuts for fluid CAD editing (Esc, Delete, Ctrl+Z, Ctrl+Y)
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (ev.key === 'Escape') {
+        setBuilderTool((t) => ({ ...t, mode: 'select', connectFromJointId: null }));
+        setHoverSnap(null);
+      } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
+        if (ev.shiftKey) {
+          ev.preventDefault();
+          onRedo?.();
+        } else {
+          ev.preventDefault();
+          onUndo?.();
+        }
+      } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'y') {
+        ev.preventDefault();
+        onRedo?.();
+      } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedJointId && onUpdateProject) {
+        ev.preventDefault();
+        const victim = project.joints.find((j) => j.id === selectedJointId);
+        if (victim) {
+          onUpdateProject((p) => ({
+            ...p,
+            kinematics: { ...p.kinematics, preset: 'generic' },
+            joints: p.joints.filter((j) => j.id !== selectedJointId),
+            updatedAt: new Date().toISOString().slice(0, 10),
+          }));
+          onSelectJoint(null);
+          onNotify(`Liaison ${victim.id} (${victim.centerLabel}) supprimée.`);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onUndo, onRedo, selectedJointId, onUpdateProject, project.joints, onSelectJoint, onNotify]);
 
   useEffect(() => {
     if (initialBuilderJoint) {
@@ -299,51 +356,62 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
         }
       : pt;
 
-  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    // ISO 3952 Symbol Placement Mode: click anywhere on grid to drop joint!
-    if (isBuilderVisible && builderTool.mode === 'place_joint' && onUpdateProject) {
-      const worldPt = snapCoord(clientToWorld2D(e.clientX, e.clientY));
-      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-      let nextIdx = project.joints.length + 1;
-      let jId = `L${String(nextIdx).padStart(2, '0')}`;
-      while (project.joints.some((j) => j.id === jId)) {
-        nextIdx++;
-        jId = `L${String(nextIdx).padStart(2, '0')}`;
-      }
-      const centerLabel =
-        letters[(project.joints.length) % letters.length] +
-        (project.joints.length >= 26 ? String(Math.floor(project.joints.length / 26)) : '');
-      const s1 = builderTool.solid1 || project.solids[0]?.id || 'S0';
-      let s2 = builderTool.solid2 || project.solids[1]?.id || 'S1';
-      if (s2 === s1) {
-        s2 = project.solids.find((s) => s.id !== s1)?.id ?? s1;
-      }
-      const created = createJoint({
-        id: jId,
-        type: builderTool.jointType,
-        solid1: s1,
-        solid2: s2,
-        centerLabel,
-        center: worldPt,
-        axis: builderTool.axis,
-      });
-      onUpdateProject((p) => ({
-        ...p,
-        kinematics: {
-          ...p.kinematics,
-          preset: 'generic',
-          inputParam: {
-            ...p.kinematics.inputParam,
-            drivenJointId: p.joints.length === 0 ? created.id : p.kinematics.inputParam.drivenJointId,
-          },
+  const placeJointAtClientPoint = (clientX: number, clientY: number, overrideType?: JointType) => {
+    if (!onUpdateProject) return;
+    const raw = clientToWorld2D(clientX, clientY);
+    const snap =
+      (builderTool.magneticSnap ?? true)
+        ? resolveMagneticSnap(raw, project.joints, { gridMm: Math.max(2, snapGridMm), magnetRadiusMm: 18 })
+        : {
+            ...snapCoord(raw),
+            snappedToJointId: null,
+            snappedToJointLabel: null,
+            suggestedSolidId: null,
+            guideX: null,
+            guideY: null,
+            distanceMm: 999,
+          };
+
+    const res = placeJointSmart(project, {
+      type: overrideType ?? builderTool.jointType,
+      position: { x: snap.x, y: snap.y, z: snap.z },
+      axis: builderTool.axis,
+      solid1: snap.suggestedSolidId || builderTool.solid1 || project.solids[0]?.id || 'S0',
+      solid2: builderTool.solid2 || project.solids[1]?.id || 'S1',
+      autoChain: builderTool.autoChain ?? true,
+      snappedFromJointId: snap.snappedToJointId,
+    });
+
+    onUpdateProject(() => ({
+      ...res.nextProject,
+      kinematics: {
+        ...res.nextProject.kinematics,
+        inputParam: {
+          ...res.nextProject.kinematics.inputParam,
+          drivenJointId:
+            project.joints.length === 0
+              ? res.createdJoint.id
+              : res.nextProject.kinematics.inputParam.drivenJointId,
         },
-        joints: [...p.joints, created],
-        updatedAt: new Date().toISOString().slice(0, 10),
-      }));
-      onSelectJoint(created.id);
-      onNotify(
-        `${JOINT_CATALOG[created.type].label} ${created.id} (${created.centerLabel}) posée entre ${s1} et ${s2} !`
-      );
+      },
+    }));
+    setBuilderTool((t) => ({
+      ...t,
+      solid1: (t.autoChain ?? true) ? res.nextSolid1 : t.solid1,
+      solid2: res.nextSolid2,
+    }));
+    onSelectJoint(res.createdJoint.id);
+    onNotify(
+      `${JOINT_CATALOG[res.createdJoint.type].shortLabel} ${res.createdJoint.id} (${res.createdJoint.centerLabel}) attachée : ${res.createdJoint.solid1} ↔ ${res.createdJoint.solid2}${
+        snap.snappedToJointLabel ? ` (aimanté sur ${snap.snappedToJointLabel})` : ''
+      }`
+    );
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    // ISO 3952 Symbol Placement Mode: click anywhere on grid to drop & auto-attach joint!
+    if (isBuilderVisible && builderTool.mode === 'place_joint' && onUpdateProject) {
+      placeJointAtClientPoint(e.clientX, e.clientY);
       return;
     }
 
@@ -361,16 +429,48 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rawWorld = clientToWorld2D(e.clientX, e.clientY);
     if (dragJointRef.current && onUpdateProject) {
       const targetId = dragJointRef.current.jointId;
-      const worldPt = snapCoord(clientToWorld2D(e.clientX, e.clientY));
-      onUpdateProject((p) => ({
-        ...p,
-        kinematics: { ...p.kinematics, preset: 'generic' },
-        joints: p.joints.map((j) => (j.id === targetId ? { ...j, position: worldPt } : j)),
-      }));
+      const snap =
+        (builderTool.magneticSnap ?? true)
+          ? resolveMagneticSnap(rawWorld, project.joints, {
+              gridMm: Math.max(2, snapGridMm),
+              magnetRadiusMm: 16,
+              ignoreJointId: targetId,
+            })
+          : {
+              ...snapCoord(rawWorld),
+              snappedToJointId: null,
+              snappedToJointLabel: null,
+              suggestedSolidId: null,
+              guideX: null,
+              guideY: null,
+              distanceMm: 999,
+            };
+      setHoverSnap(snap);
+      onUpdateProject((p) =>
+        moveJointWithAttachedSegments(p, targetId, { x: snap.x, y: snap.y, z: snap.z })
+      );
       return;
     }
+
+    if (isBuilderVisible && (builderTool.mode === 'place_joint' || builderTool.mode === 'connect_bar')) {
+      setCursorWorld(rawWorld);
+      if (builderTool.magneticSnap ?? true) {
+        setHoverSnap(
+          resolveMagneticSnap(rawWorld, project.joints, {
+            gridMm: Math.max(2, snapGridMm),
+            magnetRadiusMm: 18,
+          })
+        );
+      } else {
+        setHoverSnap(null);
+      }
+    } else if (hoverSnap) {
+      setHoverSnap(null);
+    }
+
     const d = dragRef.current;
     if (!d?.active) return;
     const dx = e.clientX - d.x;
@@ -393,6 +493,28 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const handlePointerUp = () => {
     dragRef.current = null;
     dragJointRef.current = null;
+  };
+
+  const handleCanvasDragOver = (e: React.DragEvent<SVGSVGElement>) => {
+    if (e.dataTransfer.types.includes('application/x-si-joint')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      const rawWorld = clientToWorld2D(e.clientX, e.clientY);
+      setHoverSnap(
+        resolveMagneticSnap(rawWorld, project.joints, {
+          gridMm: Math.max(2, snapGridMm),
+          magnetRadiusMm: 18,
+        })
+      );
+    }
+  };
+
+  const handleCanvasDrop = (e: React.DragEvent<SVGSVGElement>) => {
+    const jType = e.dataTransfer.getData('application/x-si-joint') as JointType | '';
+    if (!jType || !(jType in JOINT_CATALOG)) return;
+    e.preventDefault();
+    placeJointAtClientPoint(e.clientX, e.clientY, jType as JointType);
+    setHoverSnap(null);
   };
 
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
@@ -747,7 +869,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           ref={svgRef}
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
           className={`w-full h-full select-none ${
-            isBuilderVisible && builderTool.mode === 'place_joint'
+            isBuilderVisible && (builderTool.mode === 'place_joint' || builderTool.mode === 'connect_bar')
               ? 'cursor-crosshair'
               : view === 'iso'
                 ? 'cursor-grab active:cursor-grabbing'
@@ -756,6 +878,12 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            setHoverSnap(null);
+            setCursorWorld(null);
+          }}
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
           onWheel={handleWheel}
         >
           <defs>
@@ -1089,6 +1217,29 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                   className={isBuilderVisible && builderTool.mode === 'select' ? 'cursor-grab' : 'cursor-pointer'}
                   data-interactive="true"
                   onPointerDown={(e) => {
+                    if (isBuilderVisible && builderTool.mode === 'connect_bar' && onUpdateProject) {
+                      e.stopPropagation();
+                      const fromId = builderTool.connectFromJointId;
+                      if (!fromId) {
+                        setBuilderTool((t) => ({ ...t, connectFromJointId: j.id }));
+                        onSelectJoint(j.id);
+                        onNotify(`Barre depuis ${j.id} → cliquez la liaison cible.`);
+                      } else if (fromId === j.id) {
+                        setBuilderTool((t) => ({ ...t, connectFromJointId: null }));
+                      } else {
+                        const res = connectTwoJointsWithBar(project, fromId, j.id);
+                        if (res) {
+                          onUpdateProject(() => res.nextProject);
+                          onNotify(
+                            `Barre rigide (${res.solidUsed}) attachée : ${fromId} ↔ ${j.id}${
+                              res.rebound ? ' (topologie ré-attachée)' : ''
+                            }`
+                          );
+                        }
+                        setBuilderTool((t) => ({ ...t, connectFromJointId: null }));
+                      }
+                      return;
+                    }
                     if (isBuilderVisible && builderTool.mode === 'select' && onUpdateProject) {
                       e.stopPropagation();
                       svgRef.current?.setPointerCapture(e.pointerId);
@@ -1098,11 +1249,29 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (builderTool.mode === 'connect_bar') return;
                     onSelectJoint(isJointSel ? null : j.id);
                   }}
                 >
                   {/* Invisible generous hit area */}
-                  <circle r={18} fill="transparent" data-interactive="true" />
+                  <circle r={20} fill="transparent" data-interactive="true" />
+                  {floatingJointSet.has(j.id) && (
+                    <circle
+                      r={22}
+                      fill="rgba(245, 158, 11, 0.14)"
+                      stroke="#F59E0B"
+                      strokeWidth={1.6}
+                      strokeDasharray="3 3"
+                    />
+                  )}
+                  {builderTool.connectFromJointId === j.id && (
+                    <circle
+                      r={23}
+                      fill="rgba(56, 189, 248, 0.18)"
+                      stroke="#38BDF8"
+                      strokeWidth={2}
+                    />
+                  )}
                   {isJointSel && (
                     <circle
                       r={18}
@@ -1183,6 +1352,130 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               </g>
             );
           })}
+
+          {/* 8b. Smart Magnetic Snap Guides, Ghost Ring & Elastic Connect-Bar Wire */}
+          {isBuilderVisible && hoverSnap && (
+            <g className="pointer-events-none">
+              {hoverSnap.guideX !== null && (() => {
+                const gx = proj({ x: hoverSnap.guideX, y: 0, z: 0 }).x;
+                return (
+                  <line
+                    x1={gx}
+                    y1={0}
+                    x2={gx}
+                    y2={VIEW_HEIGHT}
+                    stroke="#00F5D4"
+                    strokeWidth={0.9}
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.5}
+                  />
+                );
+              })()}
+              {hoverSnap.guideY !== null && (() => {
+                const gy = proj({ x: 0, y: hoverSnap.guideY, z: 0 }).y;
+                return (
+                  <line
+                    x1={0}
+                    y1={gy}
+                    x2={VIEW_WIDTH}
+                    y2={gy}
+                    stroke="#00F5D4"
+                    strokeWidth={0.9}
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.5}
+                  />
+                );
+              })()}
+              {(() => {
+                const sp = proj({ x: hoverSnap.x, y: hoverSnap.y, z: hoverSnap.z });
+                const isMagnet = Boolean(hoverSnap.snappedToJointId);
+                return (
+                  <g transform={`translate(${sp.x}, ${sp.y})`}>
+                    <circle
+                      r={isMagnet ? 18 : 11}
+                      fill={isMagnet ? 'rgba(0,245,212,0.18)' : 'rgba(56,189,248,0.1)'}
+                      stroke={isMagnet ? '#00F5D4' : '#38BDF8'}
+                      strokeWidth={isMagnet ? 2 : 1.2}
+                      strokeDasharray={isMagnet ? undefined : '3 2'}
+                    />
+                    <text
+                      x={14}
+                      y={-12}
+                      fill={isMagnet ? '#00F5D4' : '#94A3B8'}
+                      fontSize={9}
+                      fontFamily="monospace"
+                      className="svg-label-halo"
+                    >
+                      {isMagnet
+                        ? `⊕ Aimant ${hoverSnap.snappedToJointLabel} (${hoverSnap.x},${hoverSnap.y})`
+                        : `(${hoverSnap.x}, ${hoverSnap.y}) mm`}
+                    </text>
+                  </g>
+                );
+              })()}
+            </g>
+          )}
+          {isBuilderVisible &&
+            builderTool.mode === 'connect_bar' &&
+            builderTool.connectFromJointId &&
+            cursorWorld &&
+            (() => {
+              const fromJ = snapshot.joints.find((jj) => jj.id === builderTool.connectFromJointId);
+              if (!fromJ) return null;
+              const p0 = proj(fromJ.pos);
+              const p1 = proj(
+                hoverSnap
+                  ? { x: hoverSnap.x, y: hoverSnap.y, z: hoverSnap.z }
+                  : cursorWorld
+              );
+              return (
+                <line
+                  x1={p0.x}
+                  y1={p0.y}
+                  x2={p1.x}
+                  y2={p1.y}
+                  stroke="#38BDF8"
+                  strokeWidth={2.4}
+                  strokeDasharray="6 4"
+                  className="pointer-events-none"
+                />
+              );
+            })()}
+          {attachmentAudit.issueCount > 0 && onUpdateProject && (
+            <g
+              transform={`translate(${VIEW_WIDTH - 220}, 20)`}
+              className="cursor-pointer"
+              data-interactive="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                const res = autoRepairJointAttachments(project);
+                onUpdateProject(() => res.nextProject);
+                onNotify(`${res.repairedCount} liaison(s) ré-attachée(s) automatiquement !`);
+              }}
+            >
+              <rect
+                x={0}
+                y={0}
+                width={202}
+                height={28}
+                rx={10}
+                fill="rgba(120, 53, 15, 0.88)"
+                stroke="#F59E0B"
+                strokeWidth={1.2}
+              />
+              <text
+                x={101}
+                y={18}
+                textAnchor="middle"
+                fill="#FEF3C7"
+                fontSize={10}
+                fontWeight={700}
+                fontFamily="monospace"
+              >
+                ⚠ Réparer {attachmentAudit.issueCount} attachement(s)
+              </text>
+            </g>
+          )}
 
           {/* 9. Global Reference Triad (Bottom-Left) */}
           <g transform="translate(52, 528)" className="pointer-events-none">

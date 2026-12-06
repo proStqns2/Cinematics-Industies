@@ -253,6 +253,88 @@ export const Iso3952Symbol: React.FC<IsoSymbolProps> = ({
           <circle cx={0} cy={0} r={2.5} fill="#F59E0B" />
         </g>
       )}
+
+      {type === 'courroie_poulie' && (
+        <g>
+          <circle cx={-10} cy={0} r={6} fill="#070B14" stroke={color1} strokeWidth={sw} />
+          <circle cx={10} cy={0} r={4.5} fill="#070B14" stroke={color2} strokeWidth={sw} />
+          <line x1={-10} y1={-6} x2={10} y2={-4.5} stroke="#38BDF8" strokeWidth={1.5} />
+          <line x1={-10} y1={6} x2={10} y2={4.5} stroke="#38BDF8" strokeWidth={1.5} />
+          <circle cx={-10} cy={0} r={1.8} fill={color1} />
+          <circle cx={10} cy={0} r={1.6} fill={color2} />
+        </g>
+      )}
+
+      {type === 'chaine_pignon' && (
+        <g>
+          <circle cx={-10} cy={0} r={6} fill="#070B14" stroke={color1} strokeWidth={sw} strokeDasharray="2.5 1.4" />
+          <circle cx={10} cy={0} r={5} fill="#070B14" stroke={color2} strokeWidth={sw} strokeDasharray="2.5 1.4" />
+          <line x1={-10} y1={-6} x2={10} y2={-5} stroke="#F59E0B" strokeWidth={1.6} strokeDasharray="3 1.5" />
+          <line x1={-10} y1={6} x2={10} y2={5} stroke="#F59E0B" strokeWidth={1.6} strokeDasharray="3 1.5" />
+        </g>
+      )}
+
+      {type === 'came_galet' && (
+        <g>
+          <path d="M-11,4 C-11,-7 -2,-11 5,-7 C11,-3 9,8 0,9 C-6,10 -11,8 -11,4 Z" fill="#070B14" stroke={color1} strokeWidth={sw} />
+          <circle cx={-2} cy={2} r={2} fill={color1} />
+          <circle cx={8} cy={-8} r={4} fill="#070B14" stroke={color2} strokeWidth={sw} />
+          <line x1={11} y1={-11} x2={16} y2={-11} stroke={color2} strokeWidth={sw} />
+        </g>
+      )}
+
+      {type === 'cremaillere' && (
+        <g>
+          <circle cx={0} cy={-5} r={6.5} fill="#070B14" stroke={color1} strokeWidth={sw} />
+          <circle cx={0} cy={-5} r={2} fill={color1} />
+          <path d="M-15,6 L-11,2 L-7,6 L-3,2 L1,6 L5,2 L9,6 L13,2 L16,6" fill="none" stroke={color2} strokeWidth={1.6} />
+          <line x1={-16} y1={8.5} x2={16} y2={8.5} stroke={color2} strokeWidth={sw} />
+        </g>
+      )}
+
+      {type === 'cardan' && (
+        <g>
+          <line x1={-17} y1={0} x2={-7} y2={0} stroke={color1} strokeWidth={sw} />
+          <path d="M-7,-7 L0,-7 L0,7 L-7,7" fill="none" stroke={color1} strokeWidth={sw} />
+          <path d="M7,-7 L0,-7 M7,7 L0,7" fill="none" stroke={color2} strokeWidth={sw} />
+          <line x1={7} y1={-7} x2={7} y2={7} stroke={color2} strokeWidth={sw} />
+          <line x1={7} y1={0} x2={17} y2={0} stroke={color2} strokeWidth={sw} />
+          <circle cx={0} cy={0} r={3} fill="#F59E0B" />
+        </g>
+      )}
+
+      {type === 'ressort' && (
+        <g>
+          <line x1={-19} y1={0} x2={-12} y2={0} stroke={color1} strokeWidth={sw} />
+          <polyline
+            points="-12,0 -9,-7 -4,7 1,-7 6,7 10,-7 12,0"
+            fill="none"
+            stroke="#34D399"
+            strokeWidth={sw}
+          />
+          <line x1={12} y1={0} x2={19} y2={0} stroke={color2} strokeWidth={sw} />
+        </g>
+      )}
+
+      {type === 'amortisseur' && (
+        <g>
+          <line x1={-19} y1={0} x2={-9} y2={0} stroke={color1} strokeWidth={sw} />
+          <path d="M-9,-7 L6,-7 M-9,7 L6,7 M-9,-7 L-9,7" fill="none" stroke={color1} strokeWidth={sw} />
+          <line x1={-1} y1={-5} x2={-1} y2={5} stroke={color2} strokeWidth={sw + 0.6} />
+          <line x1={-1} y1={0} x2={19} y2={0} stroke={color2} strokeWidth={sw} />
+        </g>
+      )}
+
+      {type === 'verin' && (
+        <g>
+          <rect x={-14} y={-7} width={20} height={14} rx={1.5} fill="#070B14" stroke={color1} strokeWidth={sw} />
+          <line x1={-4} y1={-6} x2={-4} y2={6} stroke={color2} strokeWidth={sw + 0.8} />
+          <line x1={-4} y1={0} x2={19} y2={0} stroke={color2} strokeWidth={sw + 0.4} />
+          <polygon points="19,0 14,-3 14,3" fill={color2} />
+          <line x1={-10} y1={7} x2={-10} y2={11} stroke="#38BDF8" strokeWidth={1.4} />
+          <line x1={2} y1={7} x2={2} y2={11} stroke="#38BDF8" strokeWidth={1.4} />
+        </g>
+      )}
     </g>
   );
 };

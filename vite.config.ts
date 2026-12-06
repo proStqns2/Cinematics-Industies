@@ -32,20 +32,26 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
-    chunkSizeWarningLimit: 800,
+    reportCompressedSize: false,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
+      maxParallelFileOps: 3,
       output: {
-        manualChunks: {
-          'vendor-pdf': ['pdfjs-dist'],
-          'vendor-katex': ['katex'],
-          'vendor-react': ['react', 'react-dom', 'lucide-react'],
-          'vendor-three': ['three'],
-          'vendor-math': ['mathjs'],
-          'vendor-physics': ['matter-js'],
-          'vendor-graph': ['cytoscape', 'd3-zoom', 'd3-selection'],
-          'vendor-collab': ['yjs', 'comlink', 'zod'],
-          'vendor-ai': ['@google/genai'],
-          'vendor-supabase': ['@supabase/supabase-js'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('pdfjs-dist')) return 'vendor-pdf';
+          if (id.includes('katex')) return 'vendor-katex';
+          if (id.includes('/three/')) return 'vendor-three';
+          if (id.includes('/mathjs/')) return 'vendor-math';
+          if (id.includes('/matter-js/')) return 'vendor-physics';
+          if (id.includes('/cytoscape/') || id.includes('/d3-')) return 'vendor-graph';
+          if (id.includes('/@xyflow/')) return 'vendor-xyflow';
+          if (id.includes('/framer-motion/') || id.includes('/motion-')) return 'vendor-motion';
+          if (id.includes('/yjs/') || id.includes('/comlink/') || id.includes('/zod/')) return 'vendor-collab';
+          if (id.includes('/@google/genai/')) return 'vendor-ai';
+          if (id.includes('/@supabase/')) return 'vendor-supabase';
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/lucide-react/')) return 'vendor-react';
+          return undefined;
         },
       },
     },

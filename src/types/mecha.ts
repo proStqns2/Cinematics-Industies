@@ -8,6 +8,10 @@ export type WorkshopId =
   | 'sysml-req'
   | 'sysml-bdd'
   | 'sysml-ibd'
+  | 'sysml-stm'
+  | 'sysml-seq'
+  | 'sysml-uc'
+  | 'sysml-act'
   | 'system-design'
   | 'workspace'
   | 'export';
@@ -24,7 +28,15 @@ export type JointType =
   | 'lineaire_annulaire'
   | 'lineaire_rectiligne'
   | 'ponctuelle'
-  | 'engrenage';
+  | 'engrenage'
+  | 'courroie_poulie'
+  | 'chaine_pignon'
+  | 'came_galet'
+  | 'cremaillere'
+  | 'cardan'
+  | 'ressort'
+  | 'amortisseur'
+  | 'verin';
 
 export type AxisName = 'x' | 'y' | 'z' | '-x' | '-y' | '-z';
 

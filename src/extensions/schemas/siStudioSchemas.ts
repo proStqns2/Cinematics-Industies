@@ -27,6 +27,14 @@ export const IsoJointKindSchema = z.enum([
   'lineaire_rectiligne',
   'ponctuelle',
   'engrenage',
+  'courroie_poulie',
+  'chaine_pignon',
+  'came_galet',
+  'cremaillere',
+  'cardan',
+  'ressort',
+  'amortisseur',
+  'verin',
 ]);
 
 export const DofMask6Schema = z.object({

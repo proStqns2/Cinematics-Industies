@@ -22,13 +22,13 @@ export function readStoredDoomBgEnabled(): boolean {
 }
 
 export function readStoredDoomBgStyle(): DoomBackdropPreset {
-  if (typeof window === 'undefined') return 'cathedral';
+  if (typeof window === 'undefined') return 'sanctum';
   try {
     const v = window.localStorage.getItem(DOOM_BG_STYLE_KEY);
     if (v === 'sanctum' || v === 'inferno' || v === 'cathedral') return v;
-    return 'cathedral';
+    return 'sanctum';
   } catch {
-    return 'cathedral';
+    return 'sanctum';
   }
 }
 
@@ -57,8 +57,8 @@ interface DoomSparkBackdropProps {
  */
 export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   children,
-  defaultMode = 'balanced',
-  defaultStyle = 'cathedral',
+  defaultMode = 'epic',
+  defaultStyle = 'sanctum',
   workerLoad = 0,
   enabled,
   onEnabledChange,
@@ -73,15 +73,15 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   });
   const [intensity, setIntensity] = useState<number>(() => {
     if (typeof window === 'undefined') {
-      return defaultMode === 'epic' ? 85 : defaultMode === 'balanced' ? 56 : 25;
+      return defaultMode === 'epic' ? 88 : defaultMode === 'balanced' ? 76 : 45;
     }
     try {
       const saved = Number(window.localStorage.getItem(DOOM_BG_INTENSITY_KEY));
-      if (Number.isFinite(saved) && saved >= 10 && saved <= 100) return saved;
+      if (Number.isFinite(saved) && saved >= 20 && saved <= 100) return saved;
     } catch {
       // ignore
     }
-    return defaultMode === 'epic' ? 85 : defaultMode === 'balanced' ? 56 : 25;
+    return defaultMode === 'epic' ? 88 : defaultMode === 'balanced' ? 76 : 45;
   });
   const [animPlaying, setAnimPlaying] = useState(true);
   const [animQuality, setAnimQuality] = useState<DoomAnimQuality>(() => {
@@ -164,12 +164,12 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const norm = doomBgOn ? Math.max(0, Math.min(1, intensity / 100)) : 0;
-  // Opacité maîtrisée pour préserver un contraste texte HUD élevé
+  // Doctor Doom clairement visible (trône émeraude + rayons dorés + runes au sol)
   const imgOpacity = Number(
-    (activePreset === 'inferno' ? 0.12 + norm * 0.24 : 0.14 + norm * 0.44).toFixed(2)
+    (activePreset === 'inferno' ? 0.42 + norm * 0.42 : 0.48 + norm * 0.48).toFixed(2)
   );
-  const veilAlphaTop = Number((0.92 - norm * 0.28).toFixed(2));
-  const veilAlphaMid = Number((0.86 - norm * 0.32).toFixed(2));
+  const veilAlphaTop = Number((0.52 - norm * 0.24).toFixed(2));
+  const veilAlphaMid = Number((0.36 - norm * 0.22).toFixed(2));
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
     activePreset === 'cathedral' ? '/doom-spark-cathedral.jpg' : '/doom-spark-bg.jpg';
@@ -178,7 +178,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="relative min-h-full overflow-hidden bg-[#090b10]"
+      className="relative min-h-full overflow-hidden bg-[#040a08]"
     >
       {/* Calque arrière STRICTEMENT confiné à SI-SPARK (`absolute inset-0 z-0 pointer-events-none`) */}
       <div
@@ -186,67 +186,68 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
       >
         <div className="sticky top-0 h-[calc(100vh-56px)] w-full overflow-hidden">
-          {/* Dégradé socle homogène HUD SI-Studio */}
+          {/* Dégradé socle homogène Latveria Obsidian / Émeraude / Or */}
           <div
             className="absolute inset-0"
             style={{
               background:
                 activePreset === 'inferno'
-                  ? 'radial-gradient(ellipse 80% 55% at 50% 85%, #1d0b08 0%, #110808 42%, #090b10 100%)'
-                  : 'radial-gradient(ellipse 85% 60% at 50% 28%, #0c1714 0%, #090c12 52%, #06080e 100%)',
+                  ? 'radial-gradient(ellipse 80% 55% at 50% 85%, #1d0b08 0%, #110808 42%, #050908 100%)'
+                  : 'radial-gradient(ellipse 85% 65% at 50% 35%, #0a1f18 0%, #050d0a 56%, #030706 100%)',
             }}
           />
 
           {doomBgOn && (
             <>
-              {/* 1. Artwork Doctor Doom redressé 1920x1080 + parallaxe douce */}
+              {/* 1. Artwork Doctor Doom redressé plein cadre + parallaxe douce */}
               <div
-                className="absolute -inset-5 transition-opacity duration-500"
+                className="absolute -inset-4 transition-opacity duration-500"
                 style={{
                   opacity: imgOpacity,
                   filter:
                     activePreset === 'inferno'
-                      ? 'sepia(0.68) hue-rotate(-36deg) saturate(1.65) brightness(0.75) contrast(1.12)'
+                      ? 'sepia(0.55) hue-rotate(-32deg) saturate(1.55) brightness(0.92) contrast(1.12)'
                       : activePreset === 'cathedral'
-                        ? 'saturate(1.06) contrast(1.08) brightness(0.88)'
-                        : 'saturate(0.96) contrast(1.04) brightness(0.84)',
+                        ? 'saturate(1.18) contrast(1.08) brightness(1.05)'
+                        : 'saturate(1.16) contrast(1.07) brightness(1.0)',
                   transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.04)`,
                 }}
               >
-                <div
-                  className="h-full w-full bg-cover bg-center bg-no-repeat"
-                  style={{ backgroundImage: `url('${artworkUrl}')` }}
+                <img
+                  src={artworkUrl}
+                  alt=""
+                  className="h-full w-full object-cover object-[50%_38%]"
                 />
               </div>
 
-              {/* 2. Canvas 60 FPS : qualité pilotable (low/medium/high) + reduced-motion */}
+              {/* 2. Particules émeraude & dorées 60 FPS */}
               <DoomInfernoCanvas
                 enabled={doomBgOn && !reducedMotion && animQuality !== 'low'}
                 playing={animPlaying && !reducedMotion}
                 intensity={Math.round(
-                  intensity * (animQuality === 'high' ? 0.95 : animQuality === 'medium' ? 0.65 : 0.3)
+                  intensity * (animQuality === 'high' ? 0.85 : animQuality === 'medium' ? 0.55 : 0.25)
                 )}
                 style={canvasStyle}
                 workerLoad={workerLoad}
               />
 
-              {/* 3. Voile HUD sombre garantissant la lisibilité parfaite des cartes & textes */}
+              {/* 3. Voile léger laissant Doctor Doom & les runes émeraude parfaitement visibles */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
                     activePreset === 'inferno'
-                      ? `linear-gradient(180deg, rgba(9,11,16,${veilAlphaTop}) 0%, rgba(20,9,7,${veilAlphaMid}) 50%, rgba(9,11,16,0.92) 100%)`
-                      : `linear-gradient(180deg, rgba(7,11,16,${veilAlphaTop}) 0%, rgba(8,14,18,${veilAlphaMid}) 46%, rgba(6,9,14,0.92) 100%)`,
+                      ? `linear-gradient(180deg, rgba(8,10,9,${veilAlphaTop}) 0%, rgba(16,8,6,${veilAlphaMid}) 46%, rgba(4,9,7,0.72) 100%)`
+                      : `linear-gradient(180deg, rgba(4,10,8,${veilAlphaTop}) 0%, rgba(4,12,9,${veilAlphaMid}) 45%, rgba(3,8,6,0.68) 100%)`,
                 }}
               />
 
-              {/* 4. Vignette radiale bords sombres fondus dans le HUD */}
+              {/* 4. Vignette radiale bords uniquement (centre trône totalement ouvert !) */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 75% 70% at 50% 42%, rgba(0,0,0,0) 35%, rgba(6,8,13,0.78) 100%)',
+                    'radial-gradient(ellipse 68% 64% at 50% 42%, rgba(0,0,0,0) 42%, rgba(3,8,6,0.68) 100%)',
                 }}
               />
 

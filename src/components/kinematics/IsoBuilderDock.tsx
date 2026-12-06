@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -9,10 +9,19 @@ import {
   Sparkles,
   Check,
   X,
+  Link2,
+  Magnet,
+  Wrench,
+  Search,
+  AlertTriangle,
 } from 'lucide-react';
 import type { AxisName, JointType, KinematicJoint, MechaProject, SolidClass } from '../../types/mecha';
 import { JOINT_CATALOG, createJoint } from '../../utils/mechanicalCalc';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
+import {
+  auditJointAttachments,
+  autoRepairJointAttachments,
+} from './attachmentEngine';
 
 const PALETTE_COLORS = [
   '#00F5D4',
@@ -38,14 +47,25 @@ const JOINT_ORDER: JointType[] = [
   'ponctuelle',
   'engrenage',
   'encastrement',
+  'courroie_poulie',
+  'chaine_pignon',
+  'came_galet',
+  'cremaillere',
+  'cardan',
+  'ressort',
+  'amortisseur',
+  'verin',
 ];
 
 export interface BuilderToolState {
-  mode: 'select' | 'place_joint';
+  mode: 'select' | 'place_joint' | 'connect_bar';
   jointType: JointType;
   solid1: string;
   solid2: string;
   axis: AxisName;
+  autoChain?: boolean;
+  magneticSnap?: boolean;
+  connectFromJointId?: string | null;
 }
 
 interface IsoBuilderDockProps {
@@ -85,6 +105,34 @@ export const IsoBuilderDock: React.FC<IsoBuilderDockProps> = ({
 }) => {
   const [newSolidName, setNewSolidName] = useState('');
   const [tab, setTab] = useState<'symbols' | 'solids' | 'inspector'>('symbols');
+  const [symbolCat, setSymbolCat] = useState<'all' | 'iso_base' | 'transmission' | 'actionneur'>('all');
+  const [symbolQuery, setSymbolQuery] = useState('');
+
+  const attachmentAudit = useMemo(() => auditJointAttachments(project), [project]);
+  const filteredJoints = useMemo(() => {
+    const q = symbolQuery.trim().toLowerCase();
+    return JOINT_ORDER.filter((type) => {
+      const meta = JOINT_CATALOG[type];
+      const cat = meta.category ?? 'iso_base';
+      if (symbolCat !== 'all' && cat !== symbolCat) return false;
+      if (!q) return true;
+      return (
+        meta.label.toLowerCase().includes(q) ||
+        meta.isoCode.toLowerCase().includes(q) ||
+        type.toLowerCase().includes(q)
+      );
+    });
+  }, [symbolCat, symbolQuery]);
+
+  const handleAutoRepairAttachments = () => {
+    const { nextProject, repairedCount } = autoRepairJointAttachments(project);
+    onUpdateProject(() => nextProject);
+    onNotify(
+      repairedCount > 0
+        ? `${repairedCount} liaison(s) ré-attachée(s) et barres reconstruites !`
+        : 'Tous les attachements sont déjà cohérents et ancrés à S0.'
+    );
+  };
 
   const selectedJoint = selectedJointId
     ? project.joints.find((j) => j.id === selectedJointId) ?? null
@@ -239,7 +287,7 @@ export const IsoBuilderDock: React.FC<IsoBuilderDockProps> = ({
               : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
           }`}
         >
-          12 Liaisons
+          20 Symboles
         </button>
         <button
           type="button"
@@ -288,22 +336,128 @@ export const IsoBuilderDock: React.FC<IsoBuilderDockProps> = ({
       <div className="flex-1 overflow-y-auto p-2.5 space-y-3">
         {tab === 'symbols' && (
           <>
-            {/* Pointer vs Place Joint mode */}
-            <button
-              type="button"
-              onClick={() => onChangeTool({ mode: 'select' })}
-              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                tool.mode === 'select'
-                  ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                  : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
+            {/* Attachment health quick alert */}
+            {attachmentAudit.issueCount > 0 && (
+              <div className="rounded-xl border border-amber-400/45 bg-amber-950/35 p-2 text-[10px] text-amber-200">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{attachmentAudit.issueCount} liaison(s) non attachée(s) / isolée(s)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAutoRepairAttachments}
+                  className="mt-1.5 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-amber-400/20 px-2 py-1 font-mono text-[9.5px] font-bold text-amber-100 ring-1 ring-amber-400/50 hover:bg-amber-400/30"
+                >
+                  <Wrench className="h-3 w-3" />
+                  Ré-attacher automatiquement
+                </button>
+              </div>
+            )}
+
+            {/* Pointer vs Connect Bar modes */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onChangeTool({ mode: 'select', connectFromJointId: null })}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold transition ${
+                  tool.mode === 'select'
+                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
+                }`}
+                title="Sélectionner et déplacer une liaison (les barres suivent !)"
+              >
                 <MousePointer2 className="h-3.5 w-3.5" />
-                Sélectionner / Glisser un nœud
-              </span>
-              {tool.mode === 'select' && <Check className="h-3.5 w-3.5" />}
-            </button>
+                Déplacer
+                {tool.mode === 'select' && <Check className="h-3 w-3" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTool({ mode: 'connect_bar', connectFromJointId: null })}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold transition ${
+                  tool.mode === 'connect_bar'
+                    ? 'border-cyan-400/75 bg-cyan-500/20 text-cyan-100 shadow-[0_0_16px_-6px_rgba(0,245,212,0.7)]'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-cyan-400/40'
+                }`}
+                title="Cliquez 2 liaisons pour tracer une barre solide et les attacher ensemble"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                Relier Barre
+              </button>
+            </div>
+
+            {tool.mode === 'connect_bar' && (
+              <div className="rounded-xl border border-cyan-400/40 bg-cyan-950/30 px-2.5 py-1.5 text-[10px] text-cyan-200">
+                {tool.connectFromJointId
+                  ? `Origine : ${tool.connectFromJointId} → cliquez la 2e liaison à attacher (Échap pour annuler).`
+                  : 'Cliquez la 1re liaison sur le canvas, puis la 2e pour créer une barre rigide.'}
+              </div>
+            )}
+
+            {/* Smart Magnet + Auto-Chain toggles */}
+            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => onChangeTool({ magneticSnap: !(tool.magneticSnap ?? true) })}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-mono font-semibold transition ${
+                  (tool.magneticSnap ?? true)
+                    ? 'border-cyan-400/45 bg-cyan-500/12 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                }`}
+                title="Aimantation sur les nœuds voisins + guides H/V"
+              >
+                <Magnet className="h-3 w-3" />
+                Aimant {(tool.magneticSnap ?? true) ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTool({ autoChain: !(tool.autoChain ?? true) })}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-mono font-semibold transition ${
+                  (tool.autoChain ?? true)
+                    ? 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                }`}
+                title="Chaque liaison posée crée/chaîne automatiquement le solide suivant et sa barre"
+              >
+                <Sparkles className="h-3 w-3" />
+                Chaîner {(tool.autoChain ?? true) ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            {/* Category filter & quick search */}
+            <div className="space-y-1.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500" />
+                <input
+                  value={symbolQuery}
+                  onChange={(e) => setSymbolQuery(e.target.value)}
+                  placeholder="Filtrer : pivot, cardan, vérin…"
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950/90 py-1 pl-7 pr-2 text-[11px] text-white outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div className="grid grid-cols-4 gap-1 text-[9.5px] font-mono">
+                {(
+                  [
+                    ['all', 'Tous 20'],
+                    ['iso_base', 'ISO 12'],
+                    ['transmission', 'Trans. 5'],
+                    ['actionneur', 'Act. 3'],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSymbolCat(k)}
+                    className={`rounded-md border py-0.5 transition ${
+                      symbolCat === k
+                        ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100 font-bold'
+                        : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Connecting solids & axis selector for new joint placement */}
             <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 text-[11px]">
@@ -361,17 +515,26 @@ export const IsoBuilderDock: React.FC<IsoBuilderDockProps> = ({
               </div>
             </div>
 
-            {/* 12 Live ISO 3952 Symbol Cards */}
+            {/* 20 Live ISO 3952 & Mechanical Symbol Cards (Click OR Drag-and-Drop!) */}
+            <div className="text-[9.5px] font-mono text-slate-500 px-0.5">
+              Cliquez pour poser ou <span className="text-cyan-300">glissez-déposez</span> sur le canvas :
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {JOINT_ORDER.map((type) => {
+              {filteredJoints.map((type) => {
                 const meta = JOINT_CATALOG[type];
                 const active = tool.mode === 'place_joint' && tool.jointType === type;
                 return (
                   <button
                     key={type}
                     type="button"
+                    draggable
+                    onDragStart={(ev) => {
+                      ev.dataTransfer.setData('application/x-si-joint', type);
+                      ev.dataTransfer.effectAllowed = 'copy';
+                      onChangeTool({ mode: 'place_joint', jointType: type });
+                    }}
                     onClick={() => onChangeTool({ mode: 'place_joint', jointType: type })}
-                    className={`group flex flex-col items-center rounded-xl border p-2 text-center transition ${
+                    className={`group flex cursor-grab active:cursor-grabbing flex-col items-center rounded-xl border p-2 text-center transition ${
                       active
                         ? 'border-[#00F5D4] bg-[#00F5D4]/15 shadow-[0_0_16px_-4px_rgba(0,245,212,0.5)]'
                         : 'border-slate-800 bg-slate-950/70 hover:border-cyan-400/45 hover:bg-slate-900'
@@ -387,10 +550,10 @@ export const IsoBuilderDock: React.FC<IsoBuilderDockProps> = ({
                       />
                     </svg>
                     <span className={`mt-1 line-clamp-1 text-[10px] font-semibold ${active ? 'text-white' : 'text-slate-200'}`}>
-                      {meta.label}
+                      {meta.shortLabel}
                     </span>
-                    <span className="font-mono text-[9px] text-slate-500">
-                      {meta.ddl} ddl
+                    <span className="font-mono text-[8.5px] text-slate-500">
+                      {meta.isoCode} · {meta.ddl} ddl
                     </span>
                   </button>
                 );

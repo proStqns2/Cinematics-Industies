@@ -1,0 +1,19 @@
+/**
+ * Vercel Serverless entry point exposing the Express 5 `/api/v1/*` backend.
+ * Runs live alongside the Vite 6 static SPA via `vercel.json` rewrites.
+ */
+import { createExpressApp } from '../../src/server/expressServer.mjs';
+
+const app = createExpressApp({
+  persistFile: null, // Read-only filesystem in Vercel serverless lambdas
+  serveStatic: false,
+});
+
+export default function handler(req, res) {
+  // Ensure Express always receives the `/api/v1/...` path even after Vercel rewrite
+  if (typeof req.url === 'string' && !req.url.startsWith('/api/v1')) {
+    const clean = req.url.startsWith('/') ? req.url : `/${req.url}`;
+    req.url = `/api/v1${clean === '/' ? '/health' : clean}`;
+  }
+  return app(req, res);
+}

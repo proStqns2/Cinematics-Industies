@@ -8,11 +8,14 @@ import type {
   MechaProject,
 } from '../types/mecha';
 
+export type JointCategory = 'iso_base' | 'transmission' | 'actionneur';
+
 export interface JointCatalogEntry {
   type: JointType;
   label: string;
   shortLabel: string;
   isoCode: string;
+  category?: JointCategory;
   ddl: number;
   inconnuesStatiques: number;
   geometryDesc: string;
@@ -245,6 +248,7 @@ export const JOINT_CATALOG: Record<JointType, JointCatalogEntry> = {
     label: 'Engrenage (Contact denture droite)',
     shortLabel: 'Engren.',
     isoCode: 'ISO-G',
+    category: 'transmission',
     ddl: 4,
     inconnuesStatiques: 2,
     geometryDesc: 'Modélisée localement par une liaison linéaire rectiligne (4 DDL) au point primitif I.',
@@ -260,6 +264,126 @@ export const JOINT_CATALOG: Record<JointType, JointCatalogEntry> = {
         ry: n === 'y' || u === 'y' ? 1 : 0,
         rz: n === 'z' || u === 'z' ? 1 : 0,
       };
+    },
+  },
+  courroie_poulie: {
+    type: 'courroie_poulie',
+    label: 'Poulie-Courroie (Transmission flexible)',
+    shortLabel: 'Courroie',
+    isoCode: 'ISO-BP',
+    category: 'transmission',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Couplage synchrone/adhérence entre 2 arbres parallèles : ω₂/ω₁ = +D₁/D₂.',
+    coupledNote: 'Même sens de rotation (courroie droite), rapport r = R₁/R₂.',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: 0, ty: 0, tz: 0, rx: a === 'x' ? 1 : 0, ry: a === 'y' ? 1 : 0, rz: a === 'z' ? 1 : 0 };
+    },
+  },
+  chaine_pignon: {
+    type: 'chaine_pignon',
+    label: 'Pignons & Chaîne (Synchrone)',
+    shortLabel: 'Chaîne',
+    isoCode: 'ISO-CH',
+    category: 'transmission',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Transmission sans glissement par obstacle : ω₂/ω₁ = +Z₁/Z₂.',
+    coupledNote: 'Rapport exact Z₁/Z₂, effort de brin tendu élevé, pas de glissement.',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: 0, ty: 0, tz: 0, rx: a === 'x' ? 1 : 0, ry: a === 'y' ? 1 : 0, rz: a === 'z' ? 1 : 0 };
+    },
+  },
+  came_galet: {
+    type: 'came_galet',
+    label: 'Came & Galet Suiveur',
+    shortLabel: 'Came',
+    isoCode: 'ISO-CM',
+    category: 'transmission',
+    ddl: 4,
+    inconnuesStatiques: 2,
+    geometryDesc: 'Contact profilé convertissant une rotation ω en loi de levée programmée s(θ).',
+    coupledNote: 'Contact maintenu par ressort de rappel ou came desmodromique.',
+    getDof: (axis) => {
+      const n = normalizeAxis(axis);
+      return { tx: n === 'x' ? 0 : 1, ty: n === 'y' ? 0 : 1, tz: 0, rx: 1, ry: 1, rz: 1 };
+    },
+  },
+  cremaillere: {
+    type: 'cremaillere',
+    label: 'Pignon-Crémaillère',
+    shortLabel: 'Crémaill.',
+    isoCode: 'ISO-RP',
+    category: 'transmission',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Transformation réversible rotation ↔ translation : v = R·ω.',
+    coupledNote: 'Module m, rayon primitif R = m·Z/2, rendement η ≈ 0.95.',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: a === 'x' ? 1 : 0, ty: a === 'y' ? 1 : 0, tz: 0, rx: 0, ry: 0, rz: 1 };
+    },
+  },
+  cardan: {
+    type: 'cardan',
+    label: 'Joint de Cardan (Hooke)',
+    shortLabel: 'Cardan',
+    isoCode: 'ISO-UJ',
+    category: 'transmission',
+    ddl: 2,
+    inconnuesStatiques: 4,
+    geometryDesc: 'Accouplement homocinétique double ou simple entre 2 arbres concourants inclinés β.',
+    coupledNote: 'tan(θ₂) = tan(θ₁)·cos(β) ; 2 rotations perpendiculaires autorisées.',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: 0, ty: 0, tz: 0, rx: a === 'x' ? 0 : 1, ry: a === 'y' ? 0 : 1, rz: a === 'z' ? 0 : 1 };
+    },
+  },
+  ressort: {
+    type: 'ressort',
+    label: 'Ressort Hélicoïdal (Raideur k)',
+    shortLabel: 'Ressort',
+    isoCode: 'ISO-SPR',
+    category: 'actionneur',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Liaison élastique axiale linéaire : F = −k·(x − l₀).',
+    coupledNote: 'Stockage d’énergie potentielle élastique E_p = ½·k·Δx².',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: a === 'x' ? 1 : 0, ty: a === 'y' ? 1 : 0, tz: a === 'z' ? 1 : 0, rx: 0, ry: 0, rz: 0 };
+    },
+  },
+  amortisseur: {
+    type: 'amortisseur',
+    label: 'Amortisseur Visqueux (c)',
+    shortLabel: 'Amort.',
+    isoCode: 'ISO-DMP',
+    category: 'actionneur',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Dissipateur linéaire axial : F = −c·v (puissance dissipée c·v²).',
+    coupledNote: 'Combinable en parallèle avec un ressort (suspension Kelvin-Voigt).',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: a === 'x' ? 1 : 0, ty: a === 'y' ? 1 : 0, tz: a === 'z' ? 1 : 0, rx: 0, ry: 0, rz: 0 };
+    },
+  },
+  verin: {
+    type: 'verin',
+    label: 'Vérin Linéaire (Hydr./Pneum./Élec.)',
+    shortLabel: 'Vérin',
+    isoCode: 'ISO-ACT',
+    category: 'actionneur',
+    ddl: 1,
+    inconnuesStatiques: 5,
+    geometryDesc: 'Actionneur linéaire motorisé (glissière pilotée) de course λ(t) et effort F = p·S.',
+    coupledNote: 'Convertit l’énergie fluide/électrique en translation pilotée 1 DDL.',
+    getDof: (axis) => {
+      const a = normalizeAxis(axis);
+      return { tx: a === 'x' ? 1 : 0, ty: a === 'y' ? 1 : 0, tz: a === 'z' ? 1 : 0, rx: 0, ry: 0, rz: 0 };
     },
   },
 };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import {
   Boxes,
   CheckCircle2,
@@ -14,7 +14,13 @@ import {
   Workflow,
   AlertTriangle,
   X,
+  Activity,
+  Users,
+  ArrowLeftRight,
+  GitCommitHorizontal,
+  Loader2,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import type { MechaProject, WorkshopId } from '../types/mecha';
 import {
   buildUnifiedSysmlPackage,
@@ -34,7 +40,11 @@ import { SysMLReqWorkshop } from '../components/workshops/SysMLReqWorkshop';
 import { SysMLBddWorkshop } from '../components/workshops/SysMLBddWorkshop';
 import { SysMLIbdWorkshop } from '../components/workshops/SysMLIbdWorkshop';
 
-export type SysmlSubView = 'home' | 'req' | 'bdd' | 'ibd' | 'matrix';
+const SysMLFullDiagramStudio = lazy(() =>
+  import('./SysMLFullDiagramStudio').then((m) => ({ default: m.SysMLFullDiagramStudio }))
+);
+
+export type SysmlSubView = 'home' | 'req' | 'bdd' | 'ibd' | 'stm' | 'seq' | 'uc' | 'act' | 'matrix';
 
 interface SysMLWorkspaceHubProps {
   activeWorkshop: WorkshopId;
@@ -81,7 +91,15 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
         ? 'bdd'
         : activeWorkshop === 'sysml-ibd'
           ? 'ibd'
-          : 'home';
+          : activeWorkshop === 'sysml-stm'
+            ? 'stm'
+            : activeWorkshop === 'sysml-seq'
+              ? 'seq'
+              : activeWorkshop === 'sysml-uc'
+                ? 'uc'
+                : activeWorkshop === 'sysml-act'
+                  ? 'act'
+                  : 'home';
 
   const metrics = useMemo(() => computeSysmlDashboardMetrics(project), [project]);
   const validation = useMemo(() => buildUnifiedSysmlPackage(project), [project]);
@@ -97,6 +115,10 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
     else if (view === 'req') onOpenWorkshop('sysml-req');
     else if (view === 'bdd') onOpenWorkshop('sysml-bdd');
     else if (view === 'ibd') onOpenWorkshop('sysml-ibd');
+    else if (view === 'stm') onOpenWorkshop('sysml-stm');
+    else if (view === 'seq') onOpenWorkshop('sysml-seq');
+    else if (view === 'uc') onOpenWorkshop('sysml-uc');
+    else if (view === 'act') onOpenWorkshop('sysml-act');
   };
 
   const handleSyncIso = () => {
@@ -160,11 +182,15 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
 
           {(
             [
-              { id: 'home', label: 'Home Page', Icon: LayoutDashboard, badge: `${metrics.coherenceScore}%` },
-              { id: 'req', label: 'REQ · Exigences', Icon: ClipboardCheck, badge: `${metrics.reqCount}` },
-              { id: 'bdd', label: 'BDD · Blocs', Icon: Boxes, badge: `${metrics.blockCount}` },
-              { id: 'ibd', label: 'IBD · Flux MEI', Icon: Workflow, badge: `${metrics.connectorCount}` },
-              { id: 'matrix', label: 'Matrice & Arbre', Icon: GitBranch, badge: `${validation.pkg.reqLinks.length}` },
+              { id: 'home', label: 'Cockpit', Icon: LayoutDashboard, badge: `${metrics.coherenceScore}%` },
+              { id: 'req', label: 'REQ', Icon: ClipboardCheck, badge: `${metrics.reqCount}` },
+              { id: 'bdd', label: 'BDD', Icon: Boxes, badge: `${metrics.blockCount}` },
+              { id: 'ibd', label: 'IBD', Icon: Workflow, badge: `${metrics.connectorCount}` },
+              { id: 'stm', label: 'STM · États', Icon: GitCommitHorizontal, badge: 'éditeur' },
+              { id: 'seq', label: 'SEQ · Séquence', Icon: ArrowLeftRight, badge: 'éditeur' },
+              { id: 'uc', label: 'UC · Utilisateur', Icon: Users, badge: 'éditeur' },
+              { id: 'act', label: 'ACT · Activité', Icon: Activity, badge: 'éditeur' },
+              { id: 'matrix', label: 'Matrice', Icon: GitBranch, badge: `${validation.pkg.reqLinks.length}` },
             ] as const
           ).map(({ id, label, Icon, badge }) => {
             const active = currentView === id;
@@ -173,17 +199,22 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
                 key={id}
                 type="button"
                 onClick={() => selectSubView(id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
-                  active
-                    ? 'border border-cyan-400/60 bg-cyan-500/20 text-white shadow-[0_0_16px_-6px_rgba(0,245,212,0.75)]'
-                    : 'border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  active ? 'text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5 text-[#00F5D4]" />
-                <span>{label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="sysml-subnav-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-xl border border-cyan-400/60 bg-cyan-500/20 shadow-[0_0_16px_-6px_rgba(0,245,212,0.75)]"
+                  />
+                )}
+                <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-[#00F5D4]' : 'text-cyan-400/70'}`} />
+                <span className="relative z-10">{label}</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-[9.5px] ${
-                    active ? 'bg-cyan-400/25 text-cyan-100' : 'bg-slate-800 text-slate-400'
+                  className={`relative z-10 rounded-md px-1 py-0.5 font-mono text-[8.5px] ${
+                    active ? 'bg-cyan-400/25 text-cyan-100' : 'bg-slate-800/90 text-slate-400'
                   }`}
                 >
                   {badge}
@@ -319,6 +350,24 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             onUpdateProject={onUpdateProject}
             onNotify={onNotify}
           />
+        )}
+
+        {(currentView === 'stm' || currentView === 'seq' || currentView === 'uc' || currentView === 'act') && (
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center gap-2 text-xs text-cyan-300">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Chargement de l’éditeur SysML {currentView.toUpperCase()}…
+              </div>
+            }
+          >
+            <SysMLFullDiagramStudio
+              mode={currentView}
+              project={project}
+              onNotify={onNotify}
+              onOpenSpark={() => onOpenWorkshop('spark')}
+            />
+          </Suspense>
         )}
 
         {currentView === 'matrix' && (

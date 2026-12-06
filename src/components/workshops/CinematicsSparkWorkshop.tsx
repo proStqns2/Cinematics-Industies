@@ -52,6 +52,8 @@ import {
 import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
 import { TechPlaygroundArena } from '../spark/TechPlaygroundArena';
 import { SiSparkHomePanel } from '../../spark/SiSparkHomePanel';
+import { SiSparkUnifiedForge } from '../../spark/SiSparkUnifiedForge';
+import type { SystemDesignBlueprint } from '../../types/systemDesign';
 import { AgentCodeInspector } from '../../spark/AgentCodeInspector';
 import { SparkStructuredConsole } from '../../spark/SparkStructuredConsole';
 import {
@@ -67,7 +69,7 @@ import type { SiSparkAgentId } from '../../extensions/schemas/siStudioSchemas';
 import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
 import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
 
-export type SparkStudioMode = 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'live' | 'arcade';
+export type SparkStudioMode = 'forge' | 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'live' | 'arcade';
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
 
@@ -75,6 +77,7 @@ interface CinematicsSparkWorkshopProps {
   activeProject?: MechaProject;
   initialMode?: SparkStudioMode;
   requestedModeToken?: number;
+  initialPrompt?: string;
   liveWorkersController?: LiveAndWorkersController;
   isSparkTheme?: boolean;
   onToggleTheme?: () => void;
@@ -82,7 +85,12 @@ interface CinematicsSparkWorkshopProps {
   isAuthenticated: boolean;
   onOpenApiModal: () => void;
   onOpenAuthModal: () => void;
-  onOpenInEditor: (project: MechaProject, target: 'kinematics' | 'joints', openBuilder?: boolean) => void;
+  onOpenInEditor: (
+    project: MechaProject,
+    target: 'kinematics' | 'joints' | 'sysml-home' | 'sysml-stm',
+    openBuilder?: boolean
+  ) => void;
+  onOpenSystemDesign?: (blueprint: SystemDesignBlueprint, dim: 'flow2d' | 'live3d') => void;
   onSaveToCloud: (project: MechaProject, isSpark: boolean) => Promise<void>;
   onLog: TelemetryEmitter;
   onNotify: (msg: string) => void;
@@ -90,8 +98,9 @@ interface CinematicsSparkWorkshopProps {
 
 export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = ({
   activeProject,
-  initialMode = 'home',
+  initialMode = 'forge',
   requestedModeToken,
+  initialPrompt = '',
   liveWorkersController,
   isSparkTheme = false,
   onToggleTheme,
@@ -100,11 +109,14 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   onOpenApiModal,
   onOpenAuthModal,
   onOpenInEditor,
+  onOpenSystemDesign,
   onSaveToCloud,
   onLog,
   onNotify,
 }) => {
-  const [studioMode, setStudioMode] = useState<SparkStudioMode>(initialMode);
+  const [studioMode, setStudioMode] = useState<SparkStudioMode>(
+    initialMode === 'home' ? 'forge' : initialMode
+  );
   const [inspectedAgentId, setInspectedAgentId] = useState<SiSparkAgentId>('orchestre');
   const [doomBgEnabled, setDoomBgEnabled] = useState<boolean>(() => readStoredDoomBgEnabled());
   const [doomBgPreset, setDoomBgPreset] = useState<DoomBackdropPreset>(() => readStoredDoomBgStyle());
@@ -114,7 +126,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
   useEffect(() => {
     if (requestedModeToken !== undefined && requestedModeToken > 0) {
-      setStudioMode(initialMode);
+      setStudioMode(initialMode === 'home' ? 'forge' : initialMode);
     }
   }, [initialMode, requestedModeToken]);
   const [prompt, setPrompt] = useState('');
@@ -251,234 +263,241 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
   return (
     <DoomSparkBackdrop
-      defaultMode="balanced"
+      defaultMode="epic"
+      defaultStyle="sanctum"
       workerLoad={workerLoad}
       enabled={doomBgEnabled}
       onEnabledChange={setDoomBgEnabled}
       preset={doomBgPreset}
       onPresetChange={setDoomBgPreset}
     >
-    <div className="min-h-full px-4 py-6 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-[1520px] space-y-6 pb-14">
+    <div className="min-h-full px-3 py-3 sm:px-5 lg:px-8">
+      <div className="mx-auto max-w-[1520px] space-y-4 pb-12">
         {/* ==================================================================
-         * UNIFIED ARTISTIC SI-SPARK HEADER (DOOM ON/OFF + 10 AI Agents + PySpark)
+         * SLIM HOMOGENEOUS DOCTOR DOOM FLOATING RIBBON (Emerald / Gold / Obsidian)
          * ================================================================ */}
-        <div className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-gradient-to-r from-[#0e090a]/90 via-[#08151b]/88 to-[#060b14]/90 p-4 sm:p-5 shadow-[0_0_56px_-14px_rgba(255,107,43,0.38)] backdrop-blur-xl">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-orange-500 via-amber-400 to-[#00F5D4]" />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3.5">
-              <img
-                src="/spark-logo.png"
-                alt="SI-SPARK Studio"
-                className="spark-logo-img h-9 w-auto object-contain sm:h-11"
-              />
-              <div className="hidden h-8 w-px bg-amber-400/30 sm:block" />
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-300">
-                  <span className="font-black text-white">SI-SPARK</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="text-emerald-300">10 Agents IA &amp; PySpark 3.5+</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="text-[#00F5D4]">Développement de RYAD YAZIDI</span>
-                </div>
-                <p className="mt-0.5 text-xs text-slate-200/90">
-                  Home SI-SPARK, console structurée Zod, historique persistant, 10 agents IA, PySpark, 3 Workers Comlink &amp; Yjs Live.
-                </p>
-              </div>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-[#04100b]/62 px-3 py-2 shadow-[0_10px_36px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+          <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setStudioMode('forge')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-black transition cursor-pointer ${
+                studioMode === 'forge'
+                  ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 text-[#03100a] shadow-[0_0_22px_-4px_rgba(16,185,129,0.85)]'
+                  : 'text-emerald-200 hover:bg-emerald-500/15 hover:text-white'
+              }`}
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+              SI-SPARK Forge (2 Missions)
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('agents')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                studioMode === 'agents'
+                  ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                  : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+              }`}
+            >
+              <Code2 className="h-3.5 w-3.5 text-amber-300" />
+              12 Agents IA
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('pyspark')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                studioMode === 'pyspark'
+                  ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                  : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5 text-emerald-300" />
+              PySpark &amp; SQL
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('console')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                studioMode === 'console'
+                  ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                  : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+              }`}
+            >
+              <Terminal className="h-3.5 w-3.5 text-amber-200" />
+              Console ({taskHistory.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('home')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                studioMode === 'home'
+                  ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                  : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+              }`}
+            >
+              <LayoutDashboard className="h-3.5 w-3.5 text-emerald-300" />
+              Cockpit
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('ai')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                studioMode === 'ai'
+                  ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                  : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              Méca-IA Pro
+            </button>
+            {liveWorkersController && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode('live')}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                    studioMode === 'live'
+                      ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                      : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+                  }`}
+                >
+                  <Radio
+                    className={`h-3.5 w-3.5 text-emerald-300 ${
+                      liveWorkersController.liveState.enabled ? 'animate-pulse' : ''
+                    }`}
+                  />
+                  Live &amp; Workers
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode('arcade')}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                    studioMode === 'arcade'
+                      ? 'bg-emerald-500/30 text-white ring-1 ring-emerald-400/60'
+                      : 'text-emerald-100/75 hover:bg-emerald-500/10 hover:text-white'
+                  }`}
+                >
+                  <Cpu className="h-3.5 w-3.5 text-amber-300" />
+                  Labo Tech
+                </button>
+              </>
+            )}
+          </div>
 
-            {/* Bouton persistant Fond DOOM : ON / OFF directement dans l'en-tête SI-SPARK */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !doomBgEnabled;
-                  setDoomBgEnabled(next);
+          <div className="flex items-center gap-1.5">
+            {doomBgEnabled && (
+              <select
+                value={doomBgPreset}
+                onChange={(e) => {
+                  const next = e.target.value as DoomBackdropPreset;
+                  setDoomBgPreset(next);
                   try {
-                    window.localStorage.setItem('si_spark_doom_bg_enabled_v1', next ? '1' : '0');
+                    window.localStorage.setItem('si_spark_doom_bg_style_v1', next);
                   } catch {
                     // ignore
                   }
-                  onNotify(`Fond DOOM ${next ? 'activé' : 'désactivé'} (préférence mémorisée).`);
                 }}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 font-mono text-[10.5px] font-bold transition cursor-pointer ${
-                  doomBgEnabled
-                    ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                    : 'border-slate-700 bg-slate-900/85 text-slate-300 hover:border-amber-400/40 hover:text-white'
-                }`}
+                aria-label="Style du fond DOOM"
+                className="rounded-xl border border-amber-300/35 bg-[#04110b]/85 px-2 py-1 font-mono text-[10px] font-semibold text-amber-200 focus:border-emerald-400 focus:outline-none cursor-pointer"
               >
-                <Power className="h-3.5 w-3.5" />
-                Fond DOOM : {doomBgEnabled ? 'ON' : 'OFF'}
-              </button>
-              {doomBgEnabled && (
-                <select
-                  value={doomBgPreset}
-                  onChange={(e) => {
-                    const next = e.target.value as DoomBackdropPreset;
-                    setDoomBgPreset(next);
-                    try {
-                      window.localStorage.setItem('si_spark_doom_bg_style_v1', next);
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  aria-label="Style du fond DOOM"
-                  className="rounded-xl border border-amber-400/35 bg-slate-950/90 px-2 py-1.5 font-mono text-[10px] font-semibold text-amber-200 focus:border-amber-400 focus:outline-none cursor-pointer"
-                >
-                  <option value="cathedral">Cathédrale DOOM</option>
-                  <option value="sanctum">Sanctum Émeraude</option>
-                  <option value="inferno">Inferno Braise</option>
-                </select>
-              )}
-            </div>
+                <option value="sanctum">Trône DOOM (Émeraude)</option>
+                <option value="cathedral">Cathédrale DOOM (Or)</option>
+                <option value="inferno">Forge Inferno</option>
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !doomBgEnabled;
+                setDoomBgEnabled(next);
+                try {
+                  window.localStorage.setItem('si_spark_doom_bg_enabled_v1', next ? '1' : '0');
+                } catch {
+                  // ignore
+                }
+                onNotify(`Fond Doctor DOOM ${next ? 'activé' : 'désactivé'}.`);
+              }}
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-1 font-mono text-[10px] font-bold transition cursor-pointer ${
+                doomBgEnabled
+                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-900/80 text-slate-400'
+              }`}
+            >
+              <Power className="h-3 w-3" />
+              DOOM {doomBgEnabled ? 'ON' : 'OFF'}
+            </button>
           </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-amber-400/30 bg-slate-950/85 p-1">
-              <button
-                type="button"
-                onClick={() => setStudioMode('home')}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  studioMode === 'home'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(255,107,43,0.75)]'
-                    : 'text-amber-200 hover:text-white'
-                }`}
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                Accueil SPARK
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode('console')}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  studioMode === 'console'
-                    ? 'bg-gradient-to-r from-orange-400 via-amber-300 to-emerald-300 text-slate-950 shadow-[0_0_20px_-4px_rgba(245,158,11,0.65)]'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                Console &amp; Historique ({taskHistory.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode('agents')}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  studioMode === 'agents'
-                    ? 'bg-gradient-to-r from-amber-400 to-[#00F5D4] text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.65)]'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                Agents IA (10)
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode('pyspark')}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  studioMode === 'pyspark'
-                    ? 'bg-gradient-to-r from-[#00F5D4] to-sky-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(0,245,212,0.7)]'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Zap className="h-3.5 w-3.5" />
-                PySpark
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode('ai')}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  studioMode === 'ai'
-                    ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-slate-950 shadow-[0_0_20px_-4px_rgba(251,191,36,0.6)]'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Méca-IA
-              </button>
-              {liveWorkersController && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setStudioMode('live')}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                      studioMode === 'live'
-                        ? 'bg-gradient-to-r from-emerald-400 to-[#00F5D4] text-slate-950 shadow-[0_0_20px_-4px_rgba(52,245,132,0.7)]'
-                        : 'text-emerald-200/90 hover:text-white'
-                    }`}
-                  >
-                    <Radio
-                      className={`h-3.5 w-3.5 ${
-                        liveWorkersController.liveState.enabled ? 'animate-pulse' : ''
-                      }`}
-                    />
-                    Live &amp; Workers
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStudioMode('arcade')}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                      studioMode === 'arcade'
-                        ? 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-300 text-slate-950 shadow-[0_0_20px_-4px_rgba(167,139,250,0.65)]'
-                        : 'text-violet-200/90 hover:text-white'
-                    }`}
-                  >
-                    <Cpu className="h-3.5 w-3.5" />
-                    Labo Tech
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Cute 8 Pixel-Art AI Agent Mascots Live Mini-Strip */}
-          {liveWorkersController && (
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-400/20 pt-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {AGENT_MASCOT_SQUAD.map((agent) => {
-                  const busyW =
-                    Boolean(agent.workerId) &&
-                    liveWorkersController.workerStates[agent.workerId!].status === 'running';
-                  return (
-                    <button
-                      key={agent.id}
-                      type="button"
-                      onClick={() => setStudioMode('live')}
-                      title={`${agent.name} — ${agent.role} (${agent.techStack.join(', ')})`}
-                      className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#06121d]/85 px-1.5 py-1 text-[10px] text-slate-200 transition hover:-translate-y-0.5 hover:border-emerald-400/70 hover:text-white"
-                    >
-                      <img
-                        src={agent.image}
-                        alt={agent.name}
-                        className={`h-6 w-6 rounded-md object-cover ${
-                          busyW ? 'agent-working-bounce' : 'group-hover:scale-110 transition'
-                        }`}
-                      />
-                      <span className="hidden font-medium xl:inline">{agent.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setStudioMode('live');
-                  void liveWorkersController.runFullWorkerRaid();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
-              >
-                <Play className="h-3 w-3" />
-                Raid 3 Workers
-                {liveWorkersController.liveState.enabled && (
-                  <span className="ml-1 rounded-full bg-emerald-400 px-1.5 py-0.2 text-[8px] text-slate-950">
-                    LIVE · {liveWorkersController.liveState.peers.length}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
         </div>
 
-        {studioMode === 'home' ? (
+        {studioMode !== 'forge' && liveWorkersController && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-[#04100b]/68 px-3 py-2 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {AGENT_MASCOT_SQUAD.map((agent) => {
+                const busyW =
+                  Boolean(agent.workerId) &&
+                  liveWorkersController.workerStates[agent.workerId!].status === 'running';
+                return (
+                  <button
+                    key={agent.id}
+                    type="button"
+                    onClick={() => setStudioMode('live')}
+                    title={`${agent.name} — ${agent.role}`}
+                    className="group inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-[#030b08]/80 px-1.5 py-1 text-[10px] text-emerald-100 transition hover:border-amber-300/60"
+                  >
+                    <img
+                      src={agent.image}
+                      alt={agent.name}
+                      className={`h-5 w-5 rounded-md object-cover ${
+                        busyW ? 'agent-working-bounce' : ''
+                      }`}
+                    />
+                    <span className="hidden font-medium xl:inline">{agent.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setStudioMode('live');
+                void liveWorkersController.runFullWorkerRaid();
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-200"
+            >
+              <Play className="h-3 w-3" />
+              Raid Workers
+            </button>
+          </div>
+        )}
+
+        {studioMode === 'forge' ? (
+          <SiSparkUnifiedForge
+            geminiConfig={geminiConfig}
+            isAuthenticated={isAuthenticated}
+            initialPrompt={initialPrompt}
+            onOpenApiModal={onOpenApiModal}
+            onOpenAuthModal={onOpenAuthModal}
+            onOpenMechInEditor={onOpenInEditor}
+            onOpenSystemDesign={(bp, dim) => {
+              try {
+                window.localStorage.setItem('mecha_core_sd_blueprint_v1', JSON.stringify(bp));
+              } catch {
+                // ignore
+              }
+              if (onOpenSystemDesign) {
+                onOpenSystemDesign(bp, dim);
+              }
+              window.setTimeout(() => {
+                window.dispatchEvent(
+                  new CustomEvent('si:load-sd-blueprint', { detail: { blueprint: bp, dim } })
+                );
+              }, 120);
+            }}
+            onSaveToCloud={onSaveToCloud}
+            onLog={onLog}
+            onNotify={onNotify}
+          />
+        ) : studioMode === 'home' ? (
           <div className="space-y-6">
             <SiSparkHomePanel
               project={currentSparkProject}

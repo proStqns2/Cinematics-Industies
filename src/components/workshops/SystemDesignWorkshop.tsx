@@ -65,6 +65,11 @@ import {
 } from '../../engine/systemDesignEngine';
 import { SystemDesignCanvas } from '../system-design/SystemDesignCanvas';
 import { SystemDesign3DStudio, type Sim3DId } from '../system-design/SystemDesign3DStudio';
+import {
+  SystemDesignVisualStudio,
+  createBlankSystemDesignBlueprint,
+} from '../system-design/SystemDesignVisualStudio';
+import { SystemDesignLive3D } from '../system-design/SystemDesignLive3D';
 import { MathFormula } from '../../utils/mathLatex';
 
 const STORAGE_KEY = 'mecha_core_sd_blueprint_v1';
@@ -139,9 +144,24 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
   });
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5>(2);
-  const [canvasDim, setCanvasDim] = useState<'2d' | '3d'>('2d');
+  const [canvasDim, setCanvasDim] = useState<'flow2d' | 'live3d' | '2d' | '3d'>('flow2d');
   const [activeSim3D, setActiveSim3D] = useState<Sim3DId>('sim1');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  // Sync automatically if SI-SPARK sends a newly generated System Design blueprint
+  useEffect(() => {
+    const onExternalBlueprint = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ blueprint: SystemDesignBlueprint; dim?: 'flow2d' | 'live3d' }>).detail;
+      if (detail?.blueprint?.nodes) {
+        setBlueprint(detail.blueprint);
+        setActiveStep(2);
+        if (detail.dim) setCanvasDim(detail.dim);
+        setSelectedNodeId(null);
+      }
+    };
+    window.addEventListener('si:load-sd-blueprint', onExternalBlueprint);
+    return () => window.removeEventListener('si:load-sd-blueprint', onExternalBlueprint);
+  }, []);
 
   // Interview Timer (45 / 60 min from video framework)
   const [timerRunning, setTimerRunning] = useState(false);
@@ -1096,18 +1116,41 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-semibold">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setCanvasDim('flow2d')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                      canvasDim === 'flow2d'
+                        ? 'bg-gradient-to-r from-[#00F5D4]/25 to-cyan-500/20 text-white ring-1 ring-[#00F5D4]/60'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5 text-[#00F5D4]" />
+                    Studio Créatif 2D (24 blocs)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCanvasDim('live3d')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                      canvasDim === 'live3d'
+                        ? 'bg-gradient-to-r from-emerald-400 to-cyan-400 font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(16,185,129,0.65)]'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-emerald-300'
+                    }`}
+                  >
+                    <Box className="h-3.5 w-3.5" />
+                    VOTRE Modèle en 3D WebGL
+                  </button>
                   <button
                     type="button"
                     onClick={() => setCanvasDim('2d')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] transition ${
                       canvasDim === '2d'
                         ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    <Layers className="h-3.5 w-3.5" />
-                    Éditeur HLD 2D (SVG)
+                    Canvas SVG / Export 4K
                   </button>
                   <button
                     type="button"
@@ -1116,33 +1159,60 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
                       if (blueprint.id === 'sd-web-foundations') setActiveSim3D('sim4');
                       else if (blueprint.id === 'sd-data-warehouse') setActiveSim3D('sim5');
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] transition ${
                       canvasDim === '3d'
-                        ? 'bg-gradient-to-r from-[#00F5D4] to-sky-400 font-bold text-slate-950 shadow-[0_0_20px_-4px_rgba(0,245,212,0.6)]'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-[#00F5D4]'
+                        ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/50'
+                        : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    <Box className="h-3.5 w-3.5" />
-                    Simulation 3D Interactive (5 scènes)
+                    5 Scènes Réf. 3D
                   </button>
                 </div>
-                <span className="font-mono text-[10px] text-slate-500">
-                  {canvasDim === '3d'
-                    ? 'Kleppmann (Sim 1–3) + Web Scalable (Sim 4) + Data Warehouse (Sim 5)'
-                    : 'Glisser-déposer · Flux animés · Audit SPOF'}
-                </span>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBlueprint(createBlankSystemDesignBlueprint('Mon Architecture'));
+                      setCanvasDim('flow2d');
+                      setSelectedNodeId(null);
+                      onToast?.('Nouveau canvas System Design vierge prêt !', 'info');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/12 px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-amber-200 hover:bg-amber-500/25"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Canvas vierge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Générer par prompt IA
+                  </button>
+                </div>
               </div>
 
-              {canvasDim === '3d' ? (
+              {canvasDim === 'flow2d' ? (
+                <SystemDesignVisualStudio
+                  blueprint={blueprint}
+                  spofNodeIds={audit.spofNodeIds}
+                  onChangeBlueprint={setBlueprint}
+                  onNotify={(msg) => onToast?.(msg, 'info')}
+                />
+              ) : canvasDim === 'live3d' ? (
+                <SystemDesignLive3D blueprint={blueprint} theme="studio" heightClass="h-[600px]" />
+              ) : canvasDim === '3d' ? (
                 <SystemDesign3DStudio
                   activeSim={activeSim3D}
                   blueprint={blueprint}
                   onChangeSim={setActiveSim3D}
-                  onBackTo2D={() => setCanvasDim('2d')}
+                  onBackTo2D={() => setCanvasDim('flow2d')}
                   onOpenLinkedPreset={(pid) => {
                     const target = SYSTEM_DESIGN_PRESETS.find((x) => x.id === pid);
                     if (target) loadPreset(target);
-                    setCanvasDim('2d');
+                    setCanvasDim('flow2d');
                   }}
                 />
               ) : (

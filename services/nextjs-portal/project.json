@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "nextjs-portal",
+  "projectType": "application",
+  "root": "services/nextjs-portal",
+  "sourceRoot": "services/nextjs-portal/src",
+  "tags": ["tier:2", "scope:portal", "framework:nextjs-app-router", "status:optional-scaffold"],
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "services/nextjs-portal",
+        "command": "npx next dev -p 3001 -H 0.0.0.0"
+      }
+    },
+    "syntax-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --check services/nextjs-portal/next.config.mjs"
+      }
+    }
+  }
+}

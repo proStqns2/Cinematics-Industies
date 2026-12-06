@@ -718,6 +718,14 @@ export function getJointShortCode(type: JointType): string {
     ponctuelle: 'Pt',
     engrenage: 'G',
     encastrement: 'F',
+    courroie_poulie: 'BP',
+    chaine_pignon: 'CH',
+    came_galet: 'CM',
+    cremaillere: 'RP',
+    cardan: 'UJ',
+    ressort: 'k',
+    amortisseur: 'c',
+    verin: 'V',
   };
   return map[type] ?? '?';
 }

@@ -1,0 +1,304 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { Router } from 'express';
+import { z } from 'zod';
+import {
+  auditSystemDesign,
+  computeHyperstatism,
+  computeVarignonTransport,
+  ISO_20_JOINTS,
+  solveKinematicLoop,
+  validateSysmlBundle,
+} from '../expressCore.mjs';
+
+const HyperstatismSchema = z.object({
+  N: z.number().int().min(1).max(200).optional(),
+  L: z.number().int().min(0).max(400).optional(),
+  mu: z.number().int().min(0).max(50).optional(),
+  mi: z.number().int().min(0).max(50).optional(),
+  Ic: z.number().min(0).max(1200).optional(),
+  mode: z.enum(['spatial', 'planar']).optional(),
+  joints: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        type: z.string(),
+        ddl: z.number().min(0).max(6).optional(),
+        axis: z.string().optional(),
+      })
+    )
+    .optional(),
+});
+
+const LoopSolveSchema = z.object({
+  kind: z.enum(['four_bar', 'slider_crank']).default('four_bar'),
+  thetaDeg: z.number().min(-720).max(720).default(35),
+  a: z.number().positive().optional(),
+  b: z.number().positive().optional(),
+  c: z.number().positive().optional(),
+  d: z.number().positive().optional(),
+  r: z.number().positive().optional(),
+  l: z.number().positive().optional(),
+  e: z.number().optional(),
+  omega: z.number().optional(),
+  branch: z.union([z.literal(1), z.literal(-1)]).optional(),
+});
+
+const VarignonSchema = z.object({
+  A: z.tuple([z.number(), z.number(), z.number()]),
+  P: z.tuple([z.number(), z.number(), z.number()]),
+  R: z.tuple([z.number(), z.number(), z.number()]),
+  Ma: z.tuple([z.number(), z.number(), z.number()]),
+  units: z.enum(['mm', 'm']).default('mm'),
+});
+
+const ProjectCreateSchema = z.object({
+  id: z.string().min(2).max(80).optional(),
+  name: z.string().min(1).max(160),
+  description: z.string().max(1000).default(''),
+  owner: z.string().max(100).default('RYAD YAZIDI'),
+  payload: z.record(z.string(), z.unknown()).default({}),
+});
+
+const VisionSchema = z.object({
+  prompt: z.string().max(4000).default(''),
+  imageName: z.string().max(240).optional(),
+  mimeType: z.string().max(120).optional(),
+  imageBase64: z.string().max(12_000_000).optional(),
+});
+
+/** Build modular Express 5 `/api/v1` router (safe for both standalone Node & Serverless) */
+export function createV1ExpressRouter(options = {}) {
+  const router = Router();
+  const persistFile = options.persistFile || null;
+  const geminiApiKey = (options.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+
+  // Lightweight project store (in-memory + optional JSON persistence)
+  const projects = new Map();
+  if (persistFile && fs.existsSync(persistFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(persistFile, 'utf8'));
+      if (Array.isArray(parsed?.projects)) {
+        for (const p of parsed.projects) projects.set(p.id, p);
+      }
+    } catch {
+      // ignore corrupted file
+    }
+  }
+  const flushStore = () => {
+    if (!persistFile) return;
+    try {
+      fs.mkdirSync(path.dirname(persistFile), { recursive: true });
+      fs.writeFileSync(
+        persistFile,
+        JSON.stringify({ updatedAt: new Date().toISOString(), projects: Array.from(projects.values()) }, null, 2)
+      );
+    } catch {
+      // ignore read-only fs (e.g. serverless)
+    }
+  };
+
+  // Real-time SSE room subscribers for 2+ user collaborative editing relay
+  const roomStreams = new Map();
+
+  /* ── Health & Capabilities ─────────────────────────────────────────────── */
+  router.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'si-studio-api-v6',
+      framework: 'express@5',
+      node: process.version,
+      author: 'RYAD YAZIDI',
+      geminiProxyConfigured: geminiApiKey.length > 0,
+      isoJointCount: ISO_20_JOINTS.length,
+      sysmlDiagrams: ['req', 'bdd', 'ibd', 'stm', 'seq', 'uc', 'act'],
+      activeCollabRooms: roomStreams.size,
+      storedProjects: projects.size,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  router.get('/catalog/joints', (_req, res) => {
+    res.json({
+      ok: true,
+      standard: 'ISO 3952',
+      count: ISO_20_JOINTS.length,
+      joints: ISO_20_JOINTS,
+    });
+  });
+
+  /* ── Mechanical Solvers ────────────────────────────────────────────────── */
+  router.post('/solve/hyperstatism', (req, res) => {
+    const parsed = HyperstatismSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Payload invalide', details: parsed.error.issues });
+    }
+    return res.json({ ok: true, ...computeHyperstatism(parsed.data) });
+  });
+
+  router.post('/solve/loop', (req, res) => {
+    const parsed = LoopSolveSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Payload invalide', details: parsed.error.issues });
+    }
+    const result = solveKinematicLoop(parsed.data);
+    return res.status(result.ok ? 200 : 422).json(result);
+  });
+
+  router.post('/solve/varignon', (req, res) => {
+    const parsed = VarignonSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Payload invalide', details: parsed.error.issues });
+    }
+    return res.json({ ok: true, ...computeVarignonTransport(parsed.data) });
+  });
+
+  /* ── SysML v1.6 7-Diagram Validator & System Design Auditor ───────────── */
+  router.post('/sysml/validate', (req, res) => {
+    const report = validateSysmlBundle(req.body ?? {});
+    return res.json({ ok: true, ...report });
+  });
+
+  router.post('/system-design/audit', (req, res) => {
+    const report = auditSystemDesign(req.body ?? {});
+    return res.json({ ok: true, ...report });
+  });
+
+  /* ── SI-SPARK Multimodal Vision-to-Schema Proxy ───────────────────────── */
+  router.post('/spark/vision-to-schema', async (req, res) => {
+    const parsed = VisionSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Payload vision invalide', details: parsed.error.issues });
+    }
+    const { prompt, imageName, mimeType, imageBase64 } = parsed.data;
+
+    if (geminiApiKey && imageBase64 && mimeType) {
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+        const gRes = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `Analyse ce système mécanique ou schéma pour SI-SPARK (norme ISO 3952 : 20 liaisons). Décris en français concis : (1) le type de mécanisme, (2) les classes d'équivalence S0..Sn, (3) les liaisons ISO exactes. Contexte utilisateur : ${prompt || imageName || 'image fournie'}.`,
+                  },
+                  { inlineData: { mimeType, data: imageBase64 } },
+                ],
+              },
+            ],
+          }),
+        });
+        if (gRes.ok) {
+          const data = await gRes.json();
+          const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+          if (text) {
+            return res.json({
+              ok: true,
+              mode: 'gemini-server-vision',
+              hintPrompt: `${prompt ? prompt + ' — ' : ''}${text.slice(0, 700)}`,
+              summary: text,
+            });
+          }
+        }
+      } catch {
+        // Fall through to deterministic extraction hint below
+      }
+    }
+
+    const hintSource = `${prompt} ${imageName || ''}`.trim();
+    return res.json({
+      ok: true,
+      mode: 'deterministic-proxy-fallback',
+      hintPrompt: hintSource || 'Mécanisme bielle-manivelle avec pivot moteur, bielle et piston guidé en glissière',
+      note: geminiApiKey
+        ? 'Réponse heuristique locale (aucune image base64 ou appel amont indisponible).'
+        : 'Variable serveur GEMINI_API_KEY non définie : configurez-la dans .env ou Vercel, ou entrez votre clé dans la modale API.',
+    });
+  });
+
+  /* ── Projects CRUD ─────────────────────────────────────────────────────── */
+  router.get('/projects', (_req, res) => {
+    res.json({ ok: true, count: projects.size, projects: Array.from(projects.values()) });
+  });
+
+  router.post('/projects', (req, res) => {
+    const parsed = ProjectCreateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Projet invalide', details: parsed.error.issues });
+    }
+    const id = parsed.data.id || `proj-${Date.now().toString(36)}`;
+    const now = new Date().toISOString();
+    const record = { ...parsed.data, id, createdAt: now, updatedAt: now };
+    projects.set(id, record);
+    flushStore();
+    return res.status(201).json({ ok: true, project: record });
+  });
+
+  router.get('/projects/:id', (req, res) => {
+    const row = projects.get(req.params.id);
+    if (!row) return res.status(404).json({ ok: false, error: 'Projet introuvable' });
+    return res.json({ ok: true, project: row });
+  });
+
+  router.delete('/projects/:id', (req, res) => {
+    if (!projects.delete(req.params.id)) {
+      return res.status(404).json({ ok: false, error: 'Projet introuvable' });
+    }
+    flushStore();
+    return res.json({ ok: true, deleted: req.params.id });
+  });
+
+  /* ── Real-Time 2-User SSE Collaboration Relay ─────────────────────────── */
+  router.get('/collab/:room/stream', (req, res) => {
+    const room = String(req.params.room || 'DEFAULT').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    res.write(`event: connected\ndata: ${JSON.stringify({ room, connectedAt: Date.now() })}\n\n`);
+
+    let set = roomStreams.get(room);
+    if (!set) {
+      set = new Set();
+      roomStreams.set(room, set);
+    }
+    set.add(res);
+
+    const ping = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        clearInterval(ping);
+      }
+    }, 20_000);
+
+    req.on('close', () => {
+      clearInterval(ping);
+      set.delete(res);
+      if (set.size === 0) roomStreams.delete(room);
+    });
+  });
+
+  router.post('/collab/:room/push', (req, res) => {
+    const room = String(req.params.room || 'DEFAULT').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    const set = roomStreams.get(room);
+    const payload = JSON.stringify(req.body ?? {});
+    let delivered = 0;
+    if (set) {
+      for (const client of set) {
+        try {
+          client.write(`data: ${payload}\n\n`);
+          delivered += 1;
+        } catch {
+          set.delete(client);
+        }
+      }
+    }
+    return res.json({ ok: true, room, delivered });
+  });
+
+  return router;
+}
