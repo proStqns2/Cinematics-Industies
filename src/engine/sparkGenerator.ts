@@ -213,7 +213,7 @@ RÈGLE CRUCIALE DE SOLVEUR (champ "preset") :
 - Pour "generic" : place les coordonnées center {x, y, z} en mm entre -150 et +150 pour former un dessin cinématique SUPER LISIBLE, bien étalé, sans points confondus ! Chaque solide mobile doit être relié par des liaisons valides (graphe connexe depuis S0).
 
 Types de liaisons ISO autorisés (champ "type") :
-encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage.
+encastrement, pivot, glissiere, helicoidale, pivot_glissant, rotule, rotule_doigt, appui_plan, lineaire_annulaire, lineaire_rectiligne, ponctuelle, engrenage, courroie_poulie, chaine_pignon, came_galet, cremaillere, cardan, ressort, amortisseur, verin.
 Axes autorisés : x, y, z, -x, -y, -z.
 
 Renvoie UNIQUEMENT un objet JSON valide avec les champs :
@@ -231,21 +231,33 @@ Renvoie UNIQUEMENT un objet JSON valide avec les champs :
   "auditNotes": string[]
 }`;
 
-  const { data } = await callGeminiStructured<RawSparkResponse>(
-    geminiConfig,
-    systemInstruction,
-    [{ text: `Conçois le schéma cinématique ISO 3952 et le schéma des liaisons complets pour : ${clean}` }],
-    undefined,
-    onLog
-  );
+  try {
+    const { data } = await callGeminiStructured<RawSparkResponse>(
+      geminiConfig,
+      systemInstruction,
+      [{ text: `Conçois le schéma cinématique ISO 3952 et le schéma des liaisons complets pour : ${clean}` }],
+      undefined,
+      onLog
+    );
 
-  const built = normalizeSparkResponse(data, clean);
-  onLog?.(
-    'CINÉMATIQUE',
-    'success',
-    `Spark IA prêt : « ${built.name} » (${built.solids.length} solides, ${built.joints.length} liaisons, solveur ${built.kinematics.preset}).`
-  );
-  return { project: built, mode: 'gemini', modelUsed: geminiConfig.model };
+    const built = normalizeSparkResponse(data, clean);
+    onLog?.(
+      'CINÉMATIQUE',
+      'success',
+      `Doom Spark IA prêt : « ${built.name} » (${built.solids.length} solides, ${built.joints.length} liaisons, solveur ${built.kinematics.preset}).`
+    );
+    return { project: built, mode: 'gemini', modelUsed: geminiConfig.model };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Erreur réseau API Gemini';
+    onLog?.('CINÉMATIQUE', 'warn', `Gemini indisponible (${reason}) — repli analytique local activé.`);
+    const localProj = synthesizeLocalSparkProject(clean, options);
+    localProj.sourceSummary = `Repli analytique (${reason.slice(0, 140)}) · Prompt : ${clean}`;
+    return {
+      project: localProj,
+      mode: 'local',
+      modelUsed: `Repli local (${reason.slice(0, 90)})`,
+    };
+  }
 }
 
 function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: string): MechaProject {

@@ -173,38 +173,42 @@ export function createV1ExpressRouter(options = {}) {
     const { prompt, imageName, mimeType, imageBase64 } = parsed.data;
 
     if (geminiApiKey && imageBase64 && mimeType) {
-      try {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
-        const gRes = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `Analyse ce système mécanique ou schéma pour SI-SPARK (norme ISO 3952 : 20 liaisons). Décris en français concis : (1) le type de mécanisme, (2) les classes d'équivalence S0..Sn, (3) les liaisons ISO exactes. Contexte utilisateur : ${prompt || imageName || 'image fournie'}.`,
-                  },
-                  { inlineData: { mimeType, data: imageBase64 } },
-                ],
-              },
-            ],
-          }),
-        });
-        if (gRes.ok) {
-          const data = await gRes.json();
-          const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
-          if (text) {
-            return res.json({
-              ok: true,
-              mode: 'gemini-server-vision',
-              hintPrompt: `${prompt ? prompt + ' — ' : ''}${text.slice(0, 700)}`,
-              summary: text,
-            });
+      const serverModels = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+      for (const mId of serverModels) {
+        try {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+          const gRes = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    {
+                      text: `Analyse ce système mécanique ou schéma pour Doom Spark (norme ISO 3952 : 20 liaisons). Décris en français concis : (1) le type de mécanisme, (2) les classes d'équivalence S0..Sn, (3) les liaisons ISO exactes. Contexte utilisateur : ${prompt || imageName || 'image fournie'}.`,
+                    },
+                    { inlineData: { mimeType, data: imageBase64 } },
+                  ],
+                },
+              ],
+            }),
+          });
+          if (gRes.ok) {
+            const data = await gRes.json();
+            const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+            if (text) {
+              return res.json({
+                ok: true,
+                mode: 'gemini-server-vision',
+                modelUsed: mId,
+                hintPrompt: `${prompt ? prompt + ' — ' : ''}${text.slice(0, 700)}`,
+                summary: text,
+              });
+            }
           }
+        } catch {
+          // try next model
         }
-      } catch {
-        // Fall through to deterministic extraction hint below
       }
     }
 

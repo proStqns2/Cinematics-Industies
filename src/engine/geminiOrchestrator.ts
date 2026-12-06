@@ -44,41 +44,59 @@ export interface ApiTestResult {
 
 export const RECOMMENDED_MODELS = [
   {
-    id: 'gemini-3.8-flash',
+    id: 'gemini-2.5-flash',
     mode: 'flash' as const,
-    label: 'Gemini 3.8 Flash',
+    label: 'Gemini 2.5 Flash (Universel)',
     badge: 'RECOMMANDÉ',
-    desc: 'Rapide, multimodal & agentique — idéal pour pipeline 4 agents',
-  },
-  {
-    id: 'gemini-4-argon',
-    mode: 'pro' as const,
-    label: 'Gemini 4 Argon (Pro)',
-    badge: 'RAISONNEMENT',
-    desc: 'Raisonnement approfondi sur mécanismes complexes multi-boucles',
+    desc: 'Auto-routé sur Google AI Studio — compatibilité maximale texte + vision',
   },
   {
     id: 'gemini-3.5-flash-lite',
     mode: 'lite' as const,
     label: 'Gemini 3.5 Flash-Lite',
     badge: 'ÉCLAIR',
-    desc: 'Latence minimale pour itérations rapides et retouches copilote',
+    desc: 'Ultra-rapide & multimodal — remplaçant officiel 2.5 Flash',
+  },
+  {
+    id: 'gemini-2.5-flash-lite',
+    mode: 'lite' as const,
+    label: 'Gemini 2.5 Flash-Lite (Stable)',
+    badge: 'STABLE',
+    desc: 'Modèle stable haute vitesse & quota généreux',
+  },
+  {
+    id: 'gemini-4-argon',
+    mode: 'pro' as const,
+    label: 'Gemini 4 Argon (Pro)',
+    badge: 'RAISONNEMENT',
+    desc: 'Raisonnement approfondi sur mécanismes multi-boucles complexes',
   },
   {
     id: 'gemini-2.5-pro',
     mode: 'pro' as const,
-    label: 'Gemini 2.5 Pro (auto-routé)',
-    badge: 'COMPAT',
-    desc: 'Alias legacy routé automatiquement sur AI Studio',
-  },
-  {
-    id: 'gemini-2.5-flash',
-    mode: 'flash' as const,
-    label: 'Gemini 2.5 Flash (auto-routé)',
-    badge: 'COMPAT',
-    desc: 'Alias legacy rapide sur AI Studio',
+    label: 'Gemini 2.5 Pro',
+    badge: 'PRO',
+    desc: 'Haute précision JSON structuré & SysML',
   },
 ];
+
+export const MODEL_FALLBACK_CHAIN = [
+  'gemini-2.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+];
+
+/** Normalizes unavailable or legacy model IDs to a working candidate list */
+export function buildCandidateModels(requested: string): string[] {
+  const clean = (requested || '').replace(/^models\//, '').trim();
+  const list: string[] = [];
+  if (clean && clean !== 'gemini-3.8-flash') list.push(clean);
+  for (const m of MODEL_FALLBACK_CHAIN) {
+    if (!list.includes(m)) list.push(m);
+  }
+  return list;
+}
 
 type ContentPart =
   | { text: string }
@@ -188,81 +206,102 @@ export async function callGeminiStructured<T>(
         : ['ai-studio', 'vertex-express']
       : [config.surface];
 
-  const body: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: systemInstruction }] },
-    contents: [{ role: 'user', parts }],
-    generationConfig: {
-      temperature: config.temperature,
-      responseMimeType: 'application/json',
-      ...(responseSchema ? { responseSchema } : {}),
-    },
-  };
+  const candidateModels = buildCandidateModels(config.model);
 
   let lastError: Error = new Error('Échec d’appel Gemini inconnu.');
-  const maxRetries = Math.max(0, Math.min(4, config.maxRetries));
+  const maxRetries = Math.max(0, Math.min(3, config.maxRetries));
 
   for (const surface of candidateSurfaces) {
-    const { url, headers } = buildGenerateUrl(surface, config.model, apiKey, config.customBaseUrl);
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-        });
+    let surfaceDenied = false;
+    for (const modelId of candidateModels) {
+      if (surfaceDenied) break;
+      const body: Record<string, unknown> = {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          ...(modelId.startsWith('gemini-3.5') || modelId.startsWith('gemini-4')
+            ? {}
+            : { temperature: config.temperature }),
+          ...(responseSchema ? { responseSchema } : {}),
+        },
+      };
 
-        if (res.ok) {
-          const json = await res.json();
-          const text = extractTextFromGeminiResponse(json);
-          const parsed = parseJsonRobust<T>(text);
-          return { data: parsed, resolvedSurface: surface };
-        }
-
-        const errText = await res.text();
-        let errMsg = `HTTP ${res.status}`;
+      const { url, headers } = buildGenerateUrl(surface, modelId, apiKey, config.customBaseUrl);
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-          const parsedErr = JSON.parse(errText) as { error?: { message?: string } };
-          if (parsedErr.error?.message) errMsg += ` — ${parsedErr.error.message}`;
-        } catch {
-          if (errText) errMsg += ` — ${errText.slice(0, 180)}`;
-        }
-        lastError = new Error(`[${surface}] ${errMsg}`);
+          const res = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+          });
 
-        // If 401/403 in auto mode, immediately test the alternate Google surface (AI Studio <-> Vertex Express)
-        if ((res.status === 401 || res.status === 403) && candidateSurfaces.length > 1) {
-          onLog?.(
-            'SYSTEM',
-            'warn',
-            `Surface ${surface} refusée (${res.status}) — bascule automatique vers la surface alternative...`
-          );
+          if (res.ok) {
+            const json = await res.json();
+            const text = extractTextFromGeminiResponse(json);
+            const parsed = parseJsonRobust<T>(text);
+            if (modelId !== config.model) {
+              onLog?.('SYSTEM', 'info', `Modèle auto-basculé avec succès sur ${modelId} (${surface}).`);
+            }
+            return { data: parsed, resolvedSurface: surface };
+          }
+
+          const errText = await res.text();
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const parsedErr = JSON.parse(errText) as { error?: { message?: string } };
+            if (parsedErr.error?.message) errMsg += ` — ${parsedErr.error.message}`;
+          } catch {
+            if (errText) errMsg += ` — ${errText.slice(0, 180)}`;
+          }
+          lastError = new Error(`[${surface} · ${modelId}] ${errMsg}`);
+
+          // 401/403 in auto mode -> try alternate surface
+          if ((res.status === 401 || res.status === 403) && candidateSurfaces.length > 1) {
+            onLog?.(
+              'SYSTEM',
+              'warn',
+              `Surface ${surface} refusée (${res.status}) — bascule automatique vers la surface alternative…`
+            );
+            surfaceDenied = true;
+            break;
+          }
+
+          // 404 model not found / unsupported -> immediately try next fallback model!
+          if (res.status === 404) {
+            onLog?.('SYSTEM', 'warn', `Modèle ${modelId} indisponible (404) — essai du modèle suivant…`);
+            break;
+          }
+
+          // 400 Invalid Argument -> strip responseSchema & sampling params and retry once
+          if (res.status === 400 && attempt === 0) {
+            const gc = body.generationConfig as Record<string, unknown>;
+            const hadStrict = Boolean(gc.responseSchema || gc.temperature !== undefined);
+            delete gc.responseSchema;
+            delete gc.temperature;
+            if (hadStrict) {
+              onLog?.('SYSTEM', 'warn', `Adaptation des paramètres JSON pour ${modelId}…`);
+              continue;
+            }
+            break;
+          }
+
+          // 429 quota or 5xx transient -> brief backoff then try next model if exhausted
+          if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+            const delay = 600 * Math.pow(2, attempt);
+            onLog?.('SYSTEM', 'warn', `Temporisation (${res.status} sur ${modelId}), nouvelle tentative dans ${delay} ms…`);
+            await new Promise((r) => setTimeout(r, delay));
+            continue;
+          }
           break;
-        }
-
-        // If responseSchema caused 400 Invalid Argument on a model/surface, retry once without schema constraint
-        if (res.status === 400 && responseSchema && attempt === 0) {
-          delete (body.generationConfig as Record<string, unknown>).responseSchema;
-          onLog?.('SYSTEM', 'warn', 'Adaptation du schéma JSON strict en mode prompté...');
-          continue;
-        }
-
-        // Retry on transient 429 / 5xx
-        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
-          const delay = 800 * Math.pow(2, attempt);
-          onLog?.('SYSTEM', 'warn', `Temporisation réseau (${res.status}), nouvelle tentative dans ${delay} ms...`);
-          await new Promise((r) => setTimeout(r, delay));
-          continue;
-        }
-
-        throw lastError;
-      } catch (err) {
-        lastError = err instanceof Error ? err : new Error(String(err));
-        if (attempt < maxRetries && !lastError.message.includes('HTTP 40')) {
-          const delay = 700 * Math.pow(2, attempt);
-          await new Promise((r) => setTimeout(r, delay));
-          continue;
-        }
-        if (surface === candidateSurfaces[candidateSurfaces.length - 1]) {
-          throw lastError;
+        } catch (err) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+          if (attempt < maxRetries && !lastError.message.includes('HTTP 40')) {
+            const delay = 500 * Math.pow(2, attempt);
+            await new Promise((r) => setTimeout(r, delay));
+            continue;
+          }
+          break;
         }
       }
     }
@@ -358,7 +397,7 @@ export async function testGeminiConnection(config: GeminiConfig): Promise<ApiTes
         ? ' Conseil : les clés préfixées "AQ." existent pour AI Studio ET Vertex AI Express — vérifiez les droits du projet ou basculez le sélecteur de surface.'
         : ' Conseil : vérifiez que la clé API est active et autorisée pour l’API Gemini.';
   } else if (lastStatus === 404) {
-    hint = ` Conseil : le modèle "${config.model}" n’est peut-être pas activé sur votre compte — essayez gemini-3.8-flash ou un ID personnalisé.`;
+    hint = ` Conseil : le modèle "${config.model}" n’est peut-être pas activé sur votre compte — essayez gemini-2.5-flash, gemini-3.5-flash-lite ou un ID personnalisé.`;
   }
   return {
     ok: false,

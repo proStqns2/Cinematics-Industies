@@ -219,7 +219,7 @@ export const GeminiCommandModal: React.FC<GeminiCommandModalProps> = ({
                 value={draft.model}
                 onChange={(e) => setDraft({ ...draft, model: e.target.value, mode: 'custom' })}
                 className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#060A12] border border-slate-800 focus:border-[#00F5D4] focus:outline-none font-mono text-xs text-[#00F5D4]"
-                placeholder="ex: gemini-3.8-flash"
+                placeholder="ex: gemini-2.5-flash"
               />
             </div>
 

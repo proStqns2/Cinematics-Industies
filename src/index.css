@@ -477,6 +477,107 @@ input[type="range"].hud-slider::-moz-range-thumb {
   scrollbar-width: none;
 }
 
+/* ============================================================================
+ * DOOM SPARK — DOOM INTELLIGENCE LAB SURFACE MATERIALS
+ * Palette: Obsidian #080A0D · Charcoal #101419 · Graphite #191F25
+ * Gunmetal #303943 · Brushed Silver #AEB7C0 · Dark Steel #68737E
+ * Doom Emerald #087A50 · Deep Emerald #063C2C · Electric Green #20B879
+ * Antique Gold #A88A50 · Muted Bronze #715A36
+ * ========================================================================== */
+.doom-shell {
+  --doom-obsidian: #080A0D;
+  --doom-charcoal: #101419;
+  --doom-graphite: #191F25;
+  --doom-gunmetal: #303943;
+  --doom-silver: #AEB7C0;
+  --doom-steel: #68737E;
+  --doom-emerald: #087A50;
+  --doom-emerald-deep: #063C2C;
+  --doom-electric: #20B879;
+  --doom-gold: #A88A50;
+  --doom-bronze: #715A36;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.doom-mono {
+  font-family: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.doom-metal-panel {
+  background:
+    linear-gradient(160deg, rgba(25, 31, 37, 0.92) 0%, rgba(16, 20, 25, 0.94) 55%, rgba(8, 10, 13, 0.96) 100%);
+  border: 1px solid rgba(104, 115, 126, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(174, 183, 192, 0.1),
+    0 18px 42px -20px rgba(0, 0, 0, 0.88);
+}
+
+.doom-metal-panel-gold {
+  background:
+    linear-gradient(155deg, rgba(25, 31, 37, 0.94) 0%, rgba(14, 18, 22, 0.96) 100%);
+  border: 1px solid rgba(168, 138, 80, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(201, 173, 114, 0.16),
+    0 20px 48px -22px rgba(0, 0, 0, 0.92);
+}
+
+.doom-carbon-surface {
+  background-color: #0b0e12;
+  background-image:
+    radial-gradient(rgba(174, 183, 192, 0.045) 1px, transparent 0),
+    radial-gradient(rgba(8, 122, 80, 0.04) 1px, transparent 0);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.doom-brushed-bar {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(174, 183, 192, 0.022) 0px,
+      rgba(174, 183, 192, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, rgba(25, 31, 37, 0.95) 0%, rgba(13, 17, 21, 0.97) 100%);
+  border-color: rgba(104, 115, 126, 0.36);
+}
+
+/* ============================================================================
+ * BRICELAB-INSPIRED ARCHITECTURAL SYSML LAB UTILITIES (Wireframe ↔ Atrium)
+ * ========================================================================== */
+.sysml-bricelab-wireframe {
+  background-color: #07090d;
+  background-image:
+    linear-gradient(to right, rgba(174, 183, 192, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(174, 183, 192, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 18% 12%, rgba(32, 184, 121, 0.07), transparent 44%),
+    radial-gradient(circle at 82% 85%, rgba(0, 245, 212, 0.06), transparent 48%);
+  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+}
+
+.sysml-bricelab-atrium {
+  background-color: #121519;
+  background-image:
+    radial-gradient(circle at 50% -8%, rgba(226, 220, 206, 0.11), transparent 52%),
+    radial-gradient(circle at 85% 20%, rgba(32, 184, 121, 0.09), transparent 45%),
+    linear-gradient(180deg, #171b20 0%, #101317 58%, #0b0d10 100%);
+}
+
+/* Iron Man Hero subtle slow HUD sweep */
+@keyframes starkScanline {
+  0% { transform: translateY(-100%); opacity: 0; }
+  12% { opacity: 0.38; }
+  88% { opacity: 0.38; }
+  100% { transform: translateY(100vh); opacity: 0; }
+}
+.hero-hud-scanline {
+  animation: starkScanline 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-hud-scanline { animation: none; display: none; }
+}
+
 /* Clean print formatting for technical report PDF export */
 @media print {
   body {

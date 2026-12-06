@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Home,
   Cog,
-  Sparkles,
   GitFork,
   Boxes,
   ClipboardCheck,
@@ -29,6 +28,7 @@ import {
   ArrowRightLeft,
   UserCheck,
   Activity,
+  Layers,
 } from 'lucide-react';
 import type {
   GeminiConfig,
@@ -41,6 +41,7 @@ import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspac
 import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
 import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
+import { DoomEmblem } from './spark/DoomEmblem';
 
 interface TopNavHeaderProps {
   activeWorkshop: WorkshopId;
@@ -68,6 +69,18 @@ interface TopNavHeaderProps {
   onToggleConsole: () => void;
 }
 
+const KINEMATIC_ITEMS: Array<{
+  id: WorkshopId;
+  code: string;
+  label: string;
+  desc: string;
+  Icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'kinematics', code: 'ISO', label: 'Schéma Cinématique', desc: 'Mode libre interactif (Ctrl+K, 1-9)', Icon: Cog },
+  { id: 'joints', code: '20', label: '20 Liaisons & Torseurs', desc: 'Catalogue NF EN ISO 3952 & API', Icon: GitFork },
+  { id: 'ingestion', code: 'OCR', label: 'Ingestion Média', desc: 'PDF, image, vidéo → schéma', Icon: UploadCloud },
+];
+
 const SYSML_ITEMS: Array<{
   id: WorkshopId;
   code: string;
@@ -75,7 +88,7 @@ const SYSML_ITEMS: Array<{
   desc: string;
   Icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'sysml-home', code: 'home', label: 'Studio SysML (7 diag.)', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
+  { id: 'sysml-home', code: 'lab', label: 'SysML Lab (7 diag.)', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
   { id: 'sysml-req', code: 'req', label: 'Exigences', desc: 'Cahier des charges & matrice', Icon: ClipboardCheck },
   { id: 'sysml-bdd', code: 'bdd', label: 'Définition Blocs', desc: 'Hiérarchie & paramètres', Icon: Boxes },
   { id: 'sysml-ibd', code: 'ibd', label: 'Flux MEI (ibd)', desc: 'Chaînes énergie / info animées', Icon: Workflow },
@@ -84,6 +97,19 @@ const SYSML_ITEMS: Array<{
   { id: 'sysml-uc', code: 'uc', label: 'Cas d’Utilisation', desc: 'Acteurs, Frontière & include/extend', Icon: UserCheck },
   { id: 'sysml-act', code: 'act', label: 'Activités', desc: 'Actions, décisions & flux contrôle', Icon: Activity },
 ];
+
+const PROJECT_ITEMS: Array<{
+  id: WorkshopId;
+  code: string;
+  label: string;
+  desc: string;
+  Icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'workspace', code: 'LIVE', label: 'Multi-Work Cloud', desc: 'Workspaces Supabase & collab temps réel', Icon: FolderKanban },
+  { id: 'export', code: 'PDF', label: 'Dossier & Exports', desc: 'Rapport technique, SVG, JSON, STEP', Icon: FileDown },
+];
+
+type OpenMenu = 'kin' | 'sysml' | 'proj' | null;
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   activeWorkshop,
@@ -110,31 +136,45 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onOpenAuditTab,
   onToggleConsole,
 }) => {
-  const [sysmlOpen, setSysmlOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const sysmlRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
-      if (sysmlRef.current && !sysmlRef.current.contains(e.target as Node)) {
-        setSysmlOpen(false);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
-  const isSysmlActive =
-    activeWorkshop === 'sysml-home' ||
-    activeWorkshop === 'sysml-req' ||
-    activeWorkshop === 'sysml-bdd' ||
-    activeWorkshop === 'sysml-ibd' ||
-    activeWorkshop === 'sysml-stm' ||
-    activeWorkshop === 'sysml-seq' ||
-    activeWorkshop === 'sysml-uc' ||
-    activeWorkshop === 'sysml-act';
+  const isKinActive =
+    activeWorkshop === 'kinematics' ||
+    activeWorkshop === 'joints' ||
+    activeWorkshop === 'ingestion';
+  const activeKinLabel =
+    activeWorkshop === 'joints'
+      ? 'Liaisons'
+      : activeWorkshop === 'ingestion'
+        ? 'Ingestion'
+        : 'Cinématique';
+
+  const isSysmlActive = activeWorkshop.startsWith('sysml-');
   const activeSysmlCode = isSysmlActive ? activeWorkshop.replace('sysml-', '') : null;
 
+  const isProjActive = activeWorkshop === 'workspace' || activeWorkshop === 'export';
+  const activeProjLabel = activeWorkshop === 'export' ? 'Exports' : activeWorkshop === 'workspace' ? 'Multi-Work' : 'Projet';
+
+  const isDoomActive = activeWorkshop === 'spark';
   const hasKey = geminiConfig.apiKey.trim().length > 0;
   const isHome = activeWorkshop === 'home';
 
@@ -148,208 +188,305 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
   const navClick = (id: WorkshopId) => {
     onSelectWorkshop(id);
-    setSysmlOpen(false);
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+  };
+
+  const triggerDoomSpark = () => {
+    if (onActivateSpark) onActivateSpark();
+    else navClick('spark');
+    setOpenMenu(null);
     setMobileMenuOpen(false);
   };
 
   const displayName = userProfile?.display_name || userEmail?.split('@')[0] || null;
   const avatarColor = userProfile?.avatar_color || '#00F5D4';
 
+  const activePillCls = isDoomActive
+    ? 'bg-[#087A50]/22 text-[#20B879] ring-1 ring-[#20B879]/45'
+    : 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45';
+
   return (
-    <header className="top-nav-glass sticky top-0 z-40 shrink-0 no-print">
-      <div className="flex h-15 items-center justify-between gap-3 px-3 lg:px-5">
-        {/* LEFT: Brand Logo + SI-Studio + Signature obligatoire */}
+    <header
+      className={`sticky top-0 z-40 shrink-0 border-b backdrop-blur-xl transition-colors duration-300 no-print ${
+        isDoomActive
+          ? 'border-[#303943]/80 bg-[#080A0D]/92 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.9)]'
+          : 'top-nav-glass border-slate-800/80'
+      }`}
+    >
+      <div className="mx-auto flex h-14 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
+        {/* ═══ ZONE 1: BRAND — SI-Spark + Signature RYAD YAZIDI ═══ */}
         <button
           type="button"
           onClick={() => navClick('home')}
-          className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus:outline-none"
+          className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus:outline-none cursor-pointer"
         >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/35 bg-[#070d1b] p-1 shadow-[0_0_20px_-4px_rgba(0,245,212,0.45)] transition group-hover:border-amber-400/60 group-hover:shadow-[0_0_22px_-4px_rgba(245,158,11,0.5)]">
-            <img
-              src="/brand-logo.png"
-              alt="SI-Studio Logo"
-              className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
-            />
+          <div
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border p-1 transition ${
+              isDoomActive
+                ? 'border-[#A88A50]/60 bg-[#101419] shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
+                : 'border-cyan-400/35 bg-[#070d1b] shadow-[0_0_20px_-4px_rgba(0,245,212,0.4)] group-hover:border-amber-400/60'
+            }`}
+          >
+            {isDoomActive ? (
+              <DoomEmblem size={26} />
+            ) : (
+              <img
+                src="/brand-logo.png"
+                alt="SI-Spark Logo"
+                className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
+              />
+            )}
           </div>
           <div className="leading-tight whitespace-nowrap">
-            <div className="flex items-center gap-1.5 font-display text-[13px] font-bold tracking-wider text-white">
+            <div className="flex items-center gap-1.5 font-display text-[14px] font-bold tracking-wider text-white">
               <span>
-                SI-<span className={isSparkTheme ? 'text-amber-400' : 'text-[#00F5D4]'}>Studio</span>
+                SI-
+                <span className={isDoomActive ? 'text-[#20B879]' : 'text-[#00F5D4]'}>Spark</span>
               </span>
-              <span className="hidden whitespace-nowrap rounded-md border border-amber-400/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold tracking-normal text-amber-200 sm:inline">
-                Développement de RYAD YAZIDI
+              <span
+                className={`hidden rounded px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-widest xl:inline ${
+                  isDoomActive
+                    ? 'border border-[#A88A50]/50 bg-[#A88A50]/12 text-[#C9AD72]'
+                    : 'border border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
+                }`}
+              >
+                V7
               </span>
             </div>
-            <div className="hidden font-mono text-[8px] uppercase tracking-[0.14em] text-[#A3AFBF] sm:block">
-              ENGINEERING INTELLIGENCE PLATFORM
+            <div className="hidden font-mono text-[8.5px] font-medium tracking-wide text-amber-300/90 sm:block">
+              Développement de RYAD YAZIDI
             </div>
           </div>
         </button>
 
-        {/* CENTER: Grouped Horizontal Navigation (1. Ingénierie | 2. SI-SPARK Premium) */}
-        <nav className="hidden items-center gap-0.5 rounded-2xl border border-slate-800/90 bg-[#070e1b]/85 p-1 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl lg:flex">
-          {/* Famille 1 : Espace Ingénierie */}
-          <TabBtn
+        {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION (No Crowding!) ═══ */}
+        <nav
+          ref={navRef}
+          aria-label="Navigation principale SI-Spark"
+          className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] lg:flex ${
+            isDoomActive
+              ? 'border-[#303943] bg-[#101419]/95'
+              : 'border-slate-800/90 bg-[#070e1b]/88'
+          }`}
+        >
+          {/* 1. Accueil */}
+          <NavTab
             active={activeWorkshop === 'home'}
+            doom={isDoomActive}
             onClick={() => navClick('home')}
             icon={<Home className="h-3.5 w-3.5" />}
             label="Accueil"
           />
-          <TabBtn
-            active={activeWorkshop === 'kinematics'}
-            onClick={() => navClick('kinematics')}
-            icon={<Cog className="h-3.5 w-3.5" />}
-            label="Schéma ISO"
-          />
-          <TabBtn
-            active={activeWorkshop === 'joints'}
-            onClick={() => navClick('joints')}
-            icon={<GitFork className="h-3.5 w-3.5" />}
-            label="Liaisons"
-          />
 
-          {/* SysML Split Button : clic direct ouvre SysMLWorkspaceHub (sysml-home), chevron ouvre accès rapide */}
-          <div className="relative inline-flex shrink-0 items-center" ref={sysmlRef}>
+          {/* 2. Cinématique Split (Schéma ISO / 20 Liaisons / Ingestion) */}
+          <div className="relative inline-flex items-center">
             <button
               type="button"
-              onClick={() => navClick('sysml-home')}
-              title="Ouvrir l’espace complet SysML (Home Page + REQ + BDD + IBD)"
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-l-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                isSysmlActive
-                  ? 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              onClick={() => navClick('kinematics')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                isKinActive
+                  ? activePillCls
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
               }`}
+              title="Ouvrir l'éditeur Schéma Cinématique ISO 3952 (Mode Libre)"
             >
-              <Boxes className="h-3.5 w-3.5" />
-              <span>{activeSysmlCode ? `SysML · ${activeSysmlCode}` : 'SysML'}</span>
+              <Cog className="h-3.5 w-3.5" />
+              <span>{activeKinLabel}</span>
             </button>
             <button
               type="button"
-              onClick={() => setSysmlOpen((v) => !v)}
-              aria-label="Menu rapide des diagrammes SysML"
-              className={`inline-flex shrink-0 items-center rounded-r-xl px-1.5 py-1.5 text-xs transition cursor-pointer ${
-                isSysmlActive
-                  ? 'bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/45'
-                  : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
+              onClick={() => setOpenMenu((m) => (m === 'kin' ? null : 'kin'))}
+              aria-label="Sous-menu Cinématique & Liaisons"
+              className={`inline-flex items-center rounded-r-lg px-1.5 py-1.5 text-xs transition cursor-pointer ${
+                isKinActive
+                  ? activePillCls
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
-              <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${sysmlOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`h-3 w-3 transition-transform ${openMenu === 'kin' ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
-            {sysmlOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="absolute left-0 top-full z-50 mt-2 grid w-[440px] grid-cols-2 gap-1 rounded-2xl border border-slate-700/80 bg-[#07101f]/98 p-2 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl"
-              >
-                {SYSML_ITEMS.map((item) => {
-                  const Icon = item.Icon;
-                  const act = activeWorkshop === item.id;
-                  return (
-                    <button
+              {openMenu === 'kin' && (
+                <DropdownPanel widthClass="w-72" doom={isDoomActive} title="MÉCANIQUE & ISO 3952">
+                  {KINEMATIC_ITEMS.map((item) => (
+                    <DropdownItem
                       key={item.id}
-                      type="button"
+                      active={activeWorkshop === item.id}
+                      doom={isDoomActive}
+                      item={item}
                       onClick={() => navClick(item.id)}
-                      className={`flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition cursor-pointer ${
-                        act
-                          ? 'bg-[#00F5D4]/15 text-white ring-1 ring-[#00F5D4]/40'
-                          : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                      }`}
-                    >
-                      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${act ? 'text-[#00F5D4]' : 'text-slate-400'}`} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                          <span className="truncate">{item.label}</span>
-                          <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[8.5px] uppercase text-cyan-300">
-                            {item.code}
-                          </span>
-                        </div>
-                        <div className="truncate text-[9.5px] text-slate-400">{item.desc}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
+                    />
+                  ))}
+                </DropdownPanel>
+              )}
             </AnimatePresence>
           </div>
 
-          <TabBtn
-            active={activeWorkshop === 'ingestion'}
-            onClick={() => navClick('ingestion')}
-            icon={<UploadCloud className="h-3.5 w-3.5" />}
-            label="Ingestion"
-          />
-          <TabBtn
+          {/* 3. SysML Split (Lab + 7 Diagrammes) */}
+          <div className="relative inline-flex items-center">
+            <button
+              type="button"
+              onClick={() => navClick('sysml-home')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                isSysmlActive
+                  ? activePillCls
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Ouvrir SysML Lab (7 diagrammes + traçabilité)"
+            >
+              <Boxes className="h-3.5 w-3.5" />
+              <span>
+                {activeSysmlCode && activeSysmlCode !== 'home'
+                  ? `SysML · ${activeSysmlCode}`
+                  : 'SysML'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'sysml' ? null : 'sysml'))}
+              aria-label="Sous-menu Diagrammes SysML"
+              className={`inline-flex items-center rounded-r-lg px-1.5 py-1.5 text-xs transition cursor-pointer ${
+                isSysmlActive
+                  ? activePillCls
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <ChevronDown className={`h-3 w-3 transition-transform ${openMenu === 'sysml' ? 'rotate-180' : ''}`} />
+            </button>
+            <AnimatePresence>
+              {openMenu === 'sysml' && (
+                <DropdownPanel widthClass="w-[450px]" gridCols="grid-cols-2" doom={isDoomActive} title="SUITE SYSML — 7 DIAGRAMMES">
+                  {SYSML_ITEMS.map((item) => (
+                    <DropdownItem
+                      key={item.id}
+                      active={activeWorkshop === item.id}
+                      doom={isDoomActive}
+                      item={item}
+                      onClick={() => navClick(item.id)}
+                    />
+                  ))}
+                </DropdownPanel>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* 4. System Design */}
+          <NavTab
             active={activeWorkshop === 'system-design'}
+            doom={isDoomActive}
             onClick={() => navClick('system-design')}
             icon={<Network className="h-3.5 w-3.5" />}
             label="System Design"
           />
-          <TabBtn
-            active={activeWorkshop === 'workspace'}
-            onClick={() => navClick('workspace')}
-            icon={<FolderKanban className="h-3.5 w-3.5" />}
-            label="Multi-Work"
-            badge={onlineUsers.length > 1 ? String(onlineUsers.length) : undefined}
-          />
-          <TabBtn
-            active={activeWorkshop === 'export'}
-            onClick={() => navClick('export')}
-            icon={<FileDown className="h-3.5 w-3.5" />}
-            label="Exports"
+
+          {/* 5. Projet Dropdown (Multi-Work Cloud + Exports + Muse CLI) */}
+          <div className="relative inline-flex items-center">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'proj' ? null : 'proj'))}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                isProjActive
+                  ? activePillCls
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Multi-Work Cloud, Exports & Terminal Muse CLI"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>{activeProjLabel}</span>
+              {onlineUsers.length > 1 && (
+                <span className="rounded-full bg-emerald-500/25 px-1.5 font-mono text-[9px] font-bold text-emerald-300">
+                  {onlineUsers.length}
+                </span>
+              )}
+              <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${openMenu === 'proj' ? 'rotate-180' : ''}`} />
+            </button>
+            <AnimatePresence>
+              {openMenu === 'proj' && (
+                <DropdownPanel widthClass="w-72" doom={isDoomActive} title="COLLABORATION & LIVRABLES">
+                  {PROJECT_ITEMS.map((item) => (
+                    <DropdownItem
+                      key={item.id}
+                      active={activeWorkshop === item.id}
+                      doom={isDoomActive}
+                      item={item}
+                      onClick={() => navClick(item.id)}
+                    />
+                  ))}
+                  <div className="my-1 border-t border-slate-800/80" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onToggleConsole();
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-300 transition hover:bg-white/5 hover:text-white cursor-pointer"
+                  >
+                    <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-[#20B879]" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                        <span>Terminal · Muse CLI</span>
+                        <span className="rounded bg-[#063C2C] px-1 py-0.5 font-mono text-[8px] uppercase text-[#20B879]">
+                          CLI
+                        </span>
+                      </div>
+                      <div className="truncate text-[9.5px] text-slate-400">
+                        Console télémétrie & commandes Muse
+                      </div>
+                    </div>
+                  </button>
+                </DropdownPanel>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Separator */}
+          <span
+            className={`mx-1 h-5 w-px ${isDoomActive ? 'bg-[#A88A50]/45' : 'bg-slate-700/80'}`}
+            aria-hidden="true"
           />
 
-          {/* Séparateur Famille 2 : Espace Premium SI-SPARK */}
-          <span className="mx-0.5 h-5 w-px bg-slate-700/80" aria-hidden="true" />
+          {/* 6. PREMIUM CTA: Doom Spark */}
           <motion.button
             type="button"
-            whileHover={{ scale: 1.03 }}
+            whileHover={{ scale: 1.025 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => {
-              if (onActivateSpark) onActivateSpark();
-              else navClick('spark');
-              setSysmlOpen(false);
-              setMobileMenuOpen(false);
-            }}
-            title="SI-SPARK — Forge IA Doctor DOOM : Prompt/Image → Schéma ISO + 7 SysML & System Design 2D/3D"
-            className={`group relative inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 transition cursor-pointer ${
-              activeWorkshop === 'spark'
-                ? 'border-emerald-400/85 bg-gradient-to-r from-emerald-950/90 via-[#082217] to-amber-950/60 shadow-[0_0_24px_-4px_rgba(16,185,129,0.85)]'
-                : 'border-emerald-500/35 bg-[#05140e]/85 hover:border-amber-300/65 hover:shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)]'
+            onClick={triggerDoomSpark}
+            title="Entrer dans Doom Spark — DOOM INTELLIGENCE LAB (Animation & Mode Premium)"
+            className={`group relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
+              isDoomActive
+                ? 'border-[#A88A50] bg-gradient-to-r from-[#063C2C] via-[#101419] to-[#1f1a10] text-[#E6EDF3] shadow-[0_0_24px_-6px_rgba(32,184,121,0.75)]'
+                : 'border-[#087A50]/75 bg-gradient-to-r from-[#081913] via-[#101419] to-[#17140d] text-[#E6EDF3] hover:border-[#A88A50] hover:shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
             }`}
           >
-            <img
-              src="/spark-logo.png"
-              alt="SI-SPARK"
-              className="h-[17px] w-auto object-contain select-none"
-            />
-            <span className="rounded bg-gradient-to-r from-emerald-400/25 to-amber-300/25 px-1.5 py-0.5 font-mono text-[8.5px] font-black uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/50">
-              SI-SPARK
+            <DoomEmblem size={18} pulse={isDoomActive} />
+            <span className="font-display text-[11.5px] font-bold tracking-wider">
+              Doom <span className="text-[#20B879]">Spark</span>
+            </span>
+            <span className="hidden rounded border border-[#A88A50]/55 bg-[#A88A50]/14 px-1 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-widest text-[#C9AD72] xl:inline">
+              LAB
             </span>
           </motion.button>
         </nav>
 
-        {/* RIGHT — Famille 3 : Télémétrie, Workers, Live, Signature, API & Session */}
+        {/* ═══ ZONE 3: COMPACT UTILITY CLUSTER ═══ */}
         <div className="flex shrink-0 items-center gap-1.5">
-          {onToggleTheme && isSparkTheme && (
+          {onToggleTheme && isSparkTheme && !isDoomActive && (
             <button
               type="button"
               onClick={onToggleTheme}
-              title="Revenir au thème standard SI-Studio"
-              className="hidden items-center gap-1 rounded-xl border border-amber-400/45 bg-amber-500/15 px-2 py-1 font-mono text-[9.5px] font-bold text-amber-200 transition hover:bg-amber-500/25 sm:inline-flex"
+              title="Revenir au thème standard SI-Spark"
+              className="hidden items-center gap-1 rounded-lg border border-[#A88A50]/50 bg-[#A88A50]/12 px-2 py-1 font-mono text-[9.5px] font-semibold text-[#C9AD72] transition hover:bg-[#A88A50]/20 sm:inline-flex cursor-pointer"
             >
               <Palette className="h-3 w-3" />
-              <span className="hidden 2xl:inline">Thème Std</span>
             </button>
           )}
+
           {!isHome && (
             <button
               type="button"
               onClick={onOpenAuditTab}
-              className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition xl:inline-flex ${statusPill.cls}`}
+              className={`hidden items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${statusPill.cls}`}
               title={`Hyperstaticité ${statusPill.text} · Audit SysML ${auditReport.score}/100`}
             >
               <StatusIcon className="h-3 w-3" />
@@ -359,69 +496,75 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             </button>
           )}
 
-          {/* Multi-Workers (Comlink) & Live Mode (Yjs) status HUD pill */}
           {liveWorkersController && (
-            <LiveWorkersHudWidget
-              controller={liveWorkersController}
-              onOpenCommandDeck={() => {
-                if (onOpenLiveCommandDeck) onOpenLiveCommandDeck();
-                else navClick('spark');
-              }}
-            />
+            <div className="hidden xl:block">
+              <LiveWorkersHudWidget
+                controller={liveWorkersController}
+                onOpenCommandDeck={() => {
+                  if (onOpenLiveCommandDeck) onOpenLiveCommandDeck();
+                  else navClick('spark');
+                }}
+              />
+            </div>
           )}
+
+          {/* Terminal / Muse CLI toggle — accessible from EVERY page */}
+          <button
+            type="button"
+            onClick={onToggleConsole}
+            className={`relative hidden items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition sm:inline-flex cursor-pointer ${
+              consoleOpen
+                ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
+                : 'border-slate-800 bg-[#101419]/80 text-slate-300 hover:border-[#20B879]/45 hover:text-white'
+            }`}
+            title={`Ouvrir Terminal & Muse CLI (${logCount} logs)`}
+          >
+            <Terminal className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">CLI</span>
+          </button>
 
           {/* API Key quick trigger */}
           <button
             type="button"
             onClick={onOpenApiModal}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-[11px] font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
               hasKey
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400/50 hover:text-white'
+                ? 'border-[#087A50]/65 bg-[#063C2C]/45 text-[#20B879] hover:bg-[#063C2C]/75'
+                : 'border-slate-700/90 bg-[#101419]/80 text-slate-300 hover:border-cyan-400/50 hover:text-white'
             }`}
             title={hasKey ? `Gemini actif (${geminiConfig.model})` : 'Configurer la clé API Gemini'}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span className="hidden 2xl:inline">{hasKey ? 'API OK' : 'Clé API'}</span>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${hasKey ? 'bg-[#20B879]' : 'bg-amber-400/75'}`}
+              aria-hidden="true"
+            />
           </button>
 
-          {/* Copilot & Console toggles (compact inside engineering views) */}
+          {/* Copilot IA */}
           {!isHome && (
-            <>
-              <button
-                type="button"
-                onClick={onToggleConsole}
-                className={`relative hidden rounded-xl border p-1.5 transition sm:inline-flex ${
-                  consoleOpen
-                    ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
-                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-white'
-                }`}
-                title={`Console télémétrie (${logCount})`}
-              >
-                <Terminal className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onToggleCopilot}
-                className={`relative inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                  copilotOpen
-                    ? 'border-[#00F5D4]/60 bg-[#00F5D4]/15 text-[#00F5D4]'
-                    : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50'
-                }`}
-                title="Copilote & Auditeur IA"
-              >
-                <MessageSquareCode className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">IA</span>
-                {openAmbiguitiesCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-slate-950">
-                    {openAmbiguitiesCount}
-                  </span>
-                )}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onToggleCopilot}
+              className={`relative inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition cursor-pointer ${
+                copilotOpen
+                  ? isDoomActive
+                    ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
+                    : 'border-[#00F5D4]/60 bg-[#00F5D4]/15 text-[#00F5D4]'
+                  : 'border-slate-700/90 bg-[#101419]/80 text-slate-200 hover:border-slate-500'
+              }`}
+              title="Copilote & Auditeur IA"
+            >
+              <MessageSquareCode className="h-3.5 w-3.5" />
+              {openAmbiguitiesCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-slate-950">
+                  {openAmbiguitiesCount}
+                </span>
+              )}
+            </button>
           )}
 
-          {/* Centre de notifications temps réel (V5 §3.4) */}
+          {/* Notifications */}
           <NotificationCenter
             logs={logs}
             openAmbiguitiesCount={openAmbiguitiesCount}
@@ -429,14 +572,14 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             onOpenAudit={onOpenAuditTab}
           />
 
-          {/* Supabase Account / Sign In Button */}
+          {/* Account */}
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
               displayName
                 ? 'border-cyan-500/40 bg-cyan-950/40 text-white hover:border-cyan-400'
-                : 'border-slate-700 bg-white/5 text-white hover:border-amber-400/60 hover:bg-white/10'
+                : 'border-slate-700/90 bg-white/5 text-white hover:border-[#A88A50]/65 hover:bg-white/10'
             }`}
             title={displayName ? `Connecté : ${userEmail}` : 'Créer un compte / Connexion Supabase'}
           >
@@ -448,22 +591,22 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 >
                   {displayName.slice(0, 1).toUpperCase()}
                 </span>
-                <span className="hidden max-w-[92px] truncate sm:inline">{displayName}</span>
-                <Cloud className="hidden h-3 w-3 text-emerald-400 sm:inline" />
+                <span className="hidden max-w-[84px] truncate md:inline">{displayName}</span>
+                <Cloud className="hidden h-3 w-3 text-[#20B879] md:inline" />
               </>
             ) : (
               <>
                 <UserCircle2 className="h-4 w-4 text-[#00F5D4]" />
-                <span className="hidden sm:inline">Compte</span>
+                <span className="hidden md:inline">Compte</span>
               </>
             )}
           </button>
 
-          {/* Mobile Hamburger */}
+          {/* Mobile Menu Toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="inline-flex rounded-xl border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 lg:hidden"
+            className="inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 lg:hidden cursor-pointer"
             aria-label="Menu navigation"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -471,103 +614,199 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </div>
       </div>
 
-      {/* Responsive Mobile Top-Tab Grid */}
-      {mobileMenuOpen && (
-        <div className="border-t border-slate-800 bg-[#070b14]/98 p-3 lg:hidden">
-          <div className="mb-2 flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 font-mono text-[10px] text-amber-200">
-            <span>SI-Studio · ISO 3952 · SysML</span>
-            <strong className="font-bold">Développement de RYAD YAZIDI</strong>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {[
-              { id: 'home' as WorkshopId, label: 'Accueil', Icon: Home },
-              { id: 'kinematics' as WorkshopId, label: 'Schéma ISO', Icon: Cog },
-              { id: 'spark' as WorkshopId, label: '★ SI-SPARK Premium', Icon: Sparkles, premium: true },
-              { id: 'joints' as WorkshopId, label: 'Liaisons & Torseurs', Icon: GitFork },
-              { id: 'sysml-home' as WorkshopId, label: 'Home Page SysML', Icon: LayoutDashboard },
-              { id: 'sysml-req' as WorkshopId, label: 'SysML · req', Icon: ClipboardCheck },
-              { id: 'sysml-bdd' as WorkshopId, label: 'SysML · bdd', Icon: Boxes },
-              { id: 'sysml-ibd' as WorkshopId, label: 'SysML · ibd', Icon: Workflow },
-              { id: 'ingestion' as WorkshopId, label: 'Ingestion Média', Icon: UploadCloud },
-              { id: 'system-design' as WorkshopId, label: 'System Design', Icon: Network },
-              { id: 'workspace' as WorkshopId, label: 'Multi-Work Cloud', Icon: FolderKanban },
-              { id: 'export' as WorkshopId, label: 'Dossier & Exports', Icon: FileDown },
-            ].map((item) => {
-              const Icon = item.Icon;
-              const act = activeWorkshop === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (item.id === 'spark' && onActivateSpark) {
-                      onActivateSpark();
-                      setSysmlOpen(false);
-                      setMobileMenuOpen(false);
-                    } else {
-                      navClick(item.id);
-                    }
-                  }}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
-                    item.premium
-                      ? 'spark-logo-tab text-cyan-100'
-                      : act
+      {/* ═══ RESPONSIVE MOBILE DRAWER ═══ */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 lg:hidden"
+          >
+            <div className="mb-2.5 flex items-center justify-between rounded-lg border border-[#A88A50]/35 bg-[#101419] px-3 py-1.5 font-mono text-[10px] text-[#C9AD72]">
+              <span>SI-Spark · ISO 3952 · SysML</span>
+              <strong className="font-semibold">Développement de RYAD YAZIDI</strong>
+            </div>
+
+            {/* Doom Spark featured mobile banner */}
+            <button
+              type="button"
+              onClick={triggerDoomSpark}
+              className="mb-2.5 flex w-full items-center justify-between rounded-xl border border-[#A88A50]/60 bg-gradient-to-r from-[#063C2C]/80 via-[#101419] to-[#191F25] px-3.5 py-2.5 text-left"
+            >
+              <div className="flex items-center gap-2.5">
+                <DoomEmblem size={24} pulse />
+                <div>
+                  <div className="font-display text-xs font-bold tracking-wider text-white">
+                    DOOM <span className="text-[#20B879]">SPARK</span>
+                  </div>
+                  <div className="font-mono text-[9px] uppercase tracking-widest text-[#AEB7C0]">
+                    Doom Intelligence Lab · Mode Premium
+                  </div>
+                </div>
+              </div>
+              <span className="rounded border border-[#20B879]/50 bg-[#087A50]/25 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#20B879]">
+                ENTER
+              </span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {[
+                { id: 'home' as WorkshopId, label: 'Accueil', Icon: Home },
+                ...KINEMATIC_ITEMS,
+                { id: 'sysml-home' as WorkshopId, label: 'SysML Lab (7)', Icon: LayoutDashboard },
+                { id: 'sysml-req' as WorkshopId, label: 'SysML · req', Icon: ClipboardCheck },
+                { id: 'sysml-bdd' as WorkshopId, label: 'SysML · bdd', Icon: Boxes },
+                { id: 'sysml-ibd' as WorkshopId, label: 'SysML · ibd', Icon: Workflow },
+                { id: 'system-design' as WorkshopId, label: 'System Design', Icon: Network },
+                ...PROJECT_ITEMS,
+              ].map((item) => {
+                const Icon = item.Icon;
+                const act = activeWorkshop === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navClick(item.id)}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
+                      act
                         ? 'border-[#00F5D4]/60 bg-[#00F5D4]/15 text-[#00F5D4]'
-                        : 'border-slate-800 bg-slate-900/70 text-slate-300'
-                  }`}
-                >
-                  {item.premium ? (
-                    <>
-                      <img src="/spark-logo.png" alt="SI-SPARK" className="h-4 w-auto object-contain" />
-                      <span className="font-mono text-[10px] font-black text-emerald-200">SI-SPARK</span>
-                      <span className="ml-auto rounded bg-emerald-400/20 px-1 font-mono text-[8px] text-emerald-200">DOOM·IA</span>
-                    </>
-                  ) : (
-                    <>
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                        : 'border-slate-800 bg-[#101419]/90 text-slate-300'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleConsole();
+                }}
+                className="flex items-center gap-2 rounded-lg border border-[#087A50]/45 bg-[#063C2C]/35 px-2.5 py-2 text-left text-xs font-medium text-[#20B879]"
+              >
+                <Terminal className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Muse CLI</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };
 
-const TabBtn: React.FC<{
+const NavTab: React.FC<{
   active: boolean;
+  doom: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
-  badge?: string;
-}> = ({ active, onClick, icon, label, badge }) => (
+}> = ({ active, doom, onClick, icon, label }) => (
   <motion.button
     type="button"
-    whileTap={{ scale: 0.96 }}
+    whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-      active ? 'text-[#00F5D4]' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+    className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+      active
+        ? doom
+          ? 'text-[#20B879]'
+          : 'text-[#00F5D4]'
+        : 'text-slate-300 hover:bg-white/5 hover:text-white'
     }`}
   >
     {active && (
       <motion.span
         layoutId="topnav-active-pill"
         transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-        className="absolute inset-0 -z-0 rounded-xl bg-[#00F5D4]/14 ring-1 ring-[#00F5D4]/45 shadow-[0_0_16px_-4px_rgba(0,245,212,0.5)]"
+        className={`absolute inset-0 rounded-lg ${
+          doom
+            ? 'bg-[#087A50]/22 ring-1 ring-[#20B879]/45'
+            : 'bg-[#00F5D4]/14 ring-1 ring-[#00F5D4]/45 shadow-[0_0_16px_-4px_rgba(0,245,212,0.45)]'
+        }`}
       />
     )}
     <span className="relative z-10 inline-flex items-center gap-1.5">
       {icon}
       <span>{label}</span>
-      {badge && (
-        <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.2 font-mono text-[9px] font-bold text-emerald-300">
-          {badge}
-        </span>
-      )}
     </span>
   </motion.button>
 );
+
+const DropdownPanel: React.FC<{
+  title: string;
+  widthClass: string;
+  gridCols?: string;
+  doom: boolean;
+  children: React.ReactNode;
+}> = ({ title, widthClass, gridCols = 'grid-cols-1', doom, children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+    transition={{ duration: 0.15, ease: 'easeOut' }}
+    className={`absolute left-0 top-full z-50 mt-2 ${widthClass} rounded-xl border p-2 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.92)] backdrop-blur-xl ${
+      doom
+        ? 'border-[#303943] bg-[#0B0F13]/98'
+        : 'border-slate-700/80 bg-[#07101f]/98'
+    }`}
+  >
+    <div className="mb-1.5 flex items-center justify-between border-b border-white/5 px-2 pb-1 font-mono text-[8.5px] font-semibold uppercase tracking-[0.2em] text-[#68737E]">
+      <span>{title}</span>
+      <span className="text-[#A88A50]">SI-SPARK</span>
+    </div>
+    <div className={`grid gap-1 ${gridCols}`}>{children}</div>
+  </motion.div>
+);
+
+const DropdownItem: React.FC<{
+  item: {
+    id: WorkshopId;
+    code: string;
+    label: string;
+    desc: string;
+    Icon: React.FC<{ className?: string }>;
+  };
+  active: boolean;
+  doom: boolean;
+  onClick: () => void;
+}> = ({ item, active, doom, onClick }) => {
+  const Icon = item.Icon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition cursor-pointer ${
+        active
+          ? doom
+            ? 'bg-[#087A50]/22 text-white ring-1 ring-[#20B879]/45'
+            : 'bg-[#00F5D4]/15 text-white ring-1 ring-[#00F5D4]/40'
+          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+      }`}
+    >
+      <Icon
+        className={`mt-0.5 h-4 w-4 shrink-0 ${
+          active ? (doom ? 'text-[#20B879]' : 'text-[#00F5D4]') : 'text-slate-400'
+        }`}
+      />
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+          <span className="truncate">{item.label}</span>
+          <span
+            className={`rounded px-1 py-0.5 font-mono text-[8px] uppercase ${
+              doom
+                ? 'bg-[#191F25] text-[#20B879]'
+                : 'bg-slate-800 text-cyan-300'
+            }`}
+          >
+            {item.code}
+          </span>
+        </div>
+        <div className="truncate text-[9.5px] text-slate-400">{item.desc}</div>
+      </div>
+    </button>
+  );
+};

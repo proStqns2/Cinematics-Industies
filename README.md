@@ -1,14 +1,25 @@
-# SI-Studio V6 — Cinematics Industries
+# SI-Spark V7 — Cinematics Industries (ex-SI-Studio)
 
-> **Plateforme d’Ingénierie Multimodale : Cinématique ISO 3952 (20 liaisons), SysML v1.6 (7 diagrammes interactifs), System Design 2D/3D WebGL, SI-SPARK IA (Gemini Vision) & Multi-Work Collaboratif Temps Réel (Yjs CRDT + Supabase).**
+> **Plateforme d’Ingénierie Multimodale : Cinématique ISO 3952 (20 liaisons, mode libre `Ctrl+K`), SysML v1.6 Architectural Lab (7 diagrammes interactifs, Wireframe ↔ Atrium), System Design 2D/3D WebGL, `Doom Spark` (`DOOM INTELLIGENCE LAB` — Gemini AI auto-cascade), Terminal intégré `Muse CLI` & Multi-Work Collaboratif Temps Réel (Yjs CRDT + Supabase).**
 >
 > **Développement de RYAD YAZIDI** · Déploiement production : [`https://cinematics-industies.vercel.app`](https://cinematics-industies.vercel.app)
+
+### Nouveautés majeures V7
+- **Renommage officiel :** site renommé **`SI-Spark`**, page IA renommée **`Doom Spark` — `DOOM INTELLIGENCE LAB`** (signature `Développement de RYAD YAZIDI` conservée).
+- **Navigation supérieure réorganisée :** 3 clusters clairs sans surcharge (`Accueil` · `Cinématique ▾` · `SysML ▾` · `System Design` · `Projet ▾` · CTA premium **`Doom Spark`**) + bouton Terminal/CLI accessible sur chaque page.
+- **Refonte complète `Doom Spark` (5 zones, 100 % des 8 outils conservés) :** palette souveraine métallique/obsidienne (`#080A0D` · `#101419` · `#191F25` · `#303943` · `#AEB7C0` · `#68737E`), accents contrôlés émeraude (`#087A50` · `#063C2C` · `#20B879`) et or antique (`#A88A50` · `#715A36`), emblème vectoriel original `<DoomEmblem />`, bannière Sanctum cadrée homogène (`public/doom-spark-bg.jpg`) avec fond ambiant étalonné (~32 % par défaut, curseur `0–100 %`), inspecteur contextuel (ping API live, télémétrie, ambiance) et états IA explicites (`READY` / `PROCESSING` / `COMPLETED` / `ERROR`).
+- **Animation cinématique d'entrée `Doom Spark` :** transition double volet métallique + anneaux de télémétrie + balayage laser émeraude (`1 150 ms`, compatible `prefers-reduced-motion`, `pointer-events-none`).
+- **Fiabilisation IA Gemini dans Spark :** migration automatique `gemini-3.8-flash` → **`gemini-2.5-flash`**, cascade automatique de repli (`gemini-2.5-flash → gemini-3.5-flash-lite → gemini-2.5-flash-lite → gemini-4-argon`), suppression automatique de `temperature` pour les modèles `3.5*`/`4*` et sur erreur `400`, nettoyage des blocs Markdown ```` ```json ```` dans les 12 agents, 20/20 liaisons ISO dans le prompt, et fallback analytique local transparent conservant le diagnostic réel.
+- **Terminal intégré `Muse CLI` :** onglet dédié dans la console inférieure (`help`, `status`, `analyze`, `joints`, `sysml audit`, `api health`, `api key`, `open <atelier>`, `spark <prompt>`, `install` copiant `irm https://dev.meta.ai/install.ps1 | iex` pour exécution dans Windows PowerShell local).
+- **SysML Architectural Lab (inspiration partielle `bricelab.dev`) :** bandeau `SESSION 0x…`, bascule `WIREFRAME` ↔ `ATRIUM` béton/ardoise, repères `+` et onglets numérotés `00..08` sans perte d'aucun des 7 diagrammes.
+- **Mode libre Cinématique (inspiration `schema-cinematique.com`) :** palette rapide `Ctrl+K` (20 liaisons), raccourcis directs (`1–9, 0, E, G, K, A, M, V, B, P, ?`), carte d'accueil 3 étapes sur toile vierge, bascule feuille `Papier ISO` / `Blueprint`, et fiche raccourcis `?`.
+- **Hero Accueil (Iron Man) :** retouches HUD Arc-Reactor (équerres d'angle, ligne de balayage subtile compatible `prefers-reduced-motion`, encart télémétrie discret, correction des compteurs `20 liaisons` / `7 diagrammes`).
 
 ---
 
 ## 1. Architecture Multi-Frameworks (Vue Textuelle & Interopérabilité)
 
-SI-Studio V6 est structuré en **monorepo Nx v24 (7 sous-projets)** combinant des frameworks spécialisés pour le rendu, le style, les animations, la modélisation visuelle 2D/3D, le calcul scientifique en Web Workers, la collaboration temps réel et les API backend.
+SI-Spark V7 est structuré en **monorepo Nx v24 (7 sous-projets)** combinant des frameworks spécialisés pour le rendu, le style, les animations, la modélisation visuelle 2D/3D, le calcul scientifique en Web Workers, la collaboration temps réel et les API backend.
 
 > **Transparence technique :** ce document distingue explicitement les **frameworks actifs en production** (exécutés en direct sur Vercel / navigateur / Node.js) des **compagnons / scaffolds optionnels** fournis dans le monorepo pour déploiement étendu.
 

@@ -193,7 +193,7 @@ export const App: React.FC = () => {
     apiKey: '',
     surface: 'auto',
     customBaseUrl: '',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-2.5-flash',
     mode: 'flash',
     temperature: 0.25,
     maxRetries: 2,
@@ -817,6 +817,7 @@ export const App: React.FC = () => {
 
   const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('home');
   const [sparkModeToken, setSparkModeToken] = useState(0);
+  const [sparkCliPrompt, setSparkCliPrompt] = useState('');
   const {
     isSparkTheme,
     transition: sparkTransition,
@@ -1118,6 +1119,7 @@ export const App: React.FC = () => {
                 activeProject={project}
                 initialMode={sparkInitialMode}
                 requestedModeToken={sparkModeToken}
+                initialPrompt={sparkCliPrompt}
                 liveWorkersController={liveWorkersController}
                 isSparkTheme={isSparkTheme}
                 onToggleTheme={toggleTheme}
@@ -1370,7 +1372,7 @@ export const App: React.FC = () => {
         />
       </div>
 
-      {/* Bottom Live Telemetry Console (hidden on clean Home Page unless toggled) */}
+      {/* Bottom Live Telemetry Console & Integrated Muse CLI */}
       {(consoleOpen || activeWorkshop !== 'home') && (
         <TelemetryConsole
           logs={logs}
@@ -1378,6 +1380,19 @@ export const App: React.FC = () => {
           progress={progress}
           onToggle={() => setConsoleOpen((v) => !v)}
           onClear={() => setLogs([])}
+          project={project}
+          analysis={analysis}
+          auditReport={auditReport}
+          geminiConfig={geminiConfig}
+          onSelectWorkshop={handleSelectWorkshop}
+          onOpenApiModal={() => setApiModalOpen(true)}
+          onRunSparkPrompt={(promptText) => {
+            setSparkCliPrompt(promptText);
+            activateSparkTheme();
+            setSparkInitialMode('forge');
+            setSparkModeToken((n) => n + 1);
+            setActiveWorkshop('spark');
+          }}
         />
       )}
 

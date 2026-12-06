@@ -927,7 +927,6 @@ export async function executeSiSparkAgent(params: {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const modelName = geminiConfig.model || 'gemini-2.5-flash';
     const compactContext = {
       name: project.name,
       solids: project.solids.map((s) => ({ id: s.id, name: s.name, isGround: s.isGround, massKg: s.massKg })),
@@ -949,15 +948,49 @@ ${userPrompt}
 Retourne STRICTEMENT un objet JSON avec les clés :
 { "confidence": 0.9, "summary": "...", "findings": [{"severity":"ok|info|warning|critical","title":"...","detail":"..."}], "recommendations": ["..."], "formulasLatex": ["..."], "markdownReport": "..." }`;
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: fullPrompt,
-      config: {
-        temperature: geminiConfig.temperature ?? 0.2,
-        responseMimeType: 'application/json',
-      },
-    });
-    const text = response.text ?? '{}';
+    const candidateModels = Array.from(
+      new Set([
+        ...(geminiConfig.model && geminiConfig.model !== 'gemini-3.8-flash'
+          ? [geminiConfig.model]
+          : []),
+        'gemini-2.5-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash-lite',
+      ])
+    );
+    let modelName = candidateModels[0];
+    let rawText = '';
+    let lastErr: unknown = null;
+    for (const candidateModel of candidateModels) {
+      modelName = candidateModel;
+      try {
+        const omitTemp = candidateModel.startsWith('gemini-3.5') || candidateModel.startsWith('gemini-4');
+        const response = await ai.models.generateContent({
+          model: candidateModel,
+          contents: fullPrompt,
+          config: {
+            ...(omitTemp ? {} : { temperature: geminiConfig.temperature ?? 0.2 }),
+            responseMimeType: 'application/json',
+          },
+        });
+        rawText = (response.text ?? '').trim();
+        if (rawText) break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!rawText) {
+      throw lastErr instanceof Error ? lastErr : new Error('Réponse Gemini vide sur tous les modèles.');
+    }
+    const cleanText = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const firstBrace = cleanText.indexOf('{');
+    const lastBrace = cleanText.lastIndexOf('}');
+    const jsonSlice = firstBrace >= 0 && lastBrace > firstBrace ? cleanText.slice(firstBrace, lastBrace + 1) : cleanText;
+    const text = jsonSlice || '{}';
     const parsedJson = JSON.parse(text) as Record<string, unknown>;
     const durationMs = Math.max(
       1,

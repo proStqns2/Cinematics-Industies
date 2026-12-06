@@ -293,7 +293,9 @@ export async function runSparkMission1Mechanical(params: {
     summary =
       res.mode === 'gemini'
         ? `Mécanisme « ${project.name} » synthétisé par Gemini (${res.modelUsed}) avec ${project.solids.length} solides et ${project.joints.length} liaisons ISO 3952.`
-        : `Mécanisme « ${project.name} » assemblé en mode analytique local (${project.solids.length} solides, ${project.joints.length} liaisons). Entrez une clé Gemini pour la génération IA libre.`;
+        : hasKey
+        ? `Appel Gemini indisponible (${res.modelUsed}) — schéma « ${project.name} » assemblé via le moteur analytique local (${project.solids.length} solides, ${project.joints.length} liaisons).`
+        : `Mode analytique local actif : « ${project.name} » (${project.solids.length} solides, ${project.joints.length} liaisons). Ajoutez votre clé API Gemini dans l'inspecteur pour activer le mode IA temps réel.`;
   }
 
   // Derive & persist full 7-diagram SysML extended bundle (STM, SEQ, UC, ACT)!

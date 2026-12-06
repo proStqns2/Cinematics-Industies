@@ -8,7 +8,7 @@ const SALT_STORAGE = 'mecha_core_vault_salt_v1';
 const DEFAULT_CONFIG: Omit<GeminiConfig, 'apiKey'> = {
   surface: 'auto',
   customBaseUrl: '',
-  model: 'gemini-3.8-flash',
+  model: 'gemini-2.5-flash',
   mode: 'flash',
   temperature: 0.25,
   maxRetries: 2,
@@ -158,9 +158,12 @@ export function loadGeminiConfigMeta(): Omit<GeminiConfig, 'apiKey'> {
   if (!raw) return { ...DEFAULT_CONFIG };
   try {
     const parsed = JSON.parse(raw) as Partial<Omit<GeminiConfig, 'apiKey'>>;
+    const migratedModel =
+      !parsed.model || parsed.model === 'gemini-3.8-flash' ? DEFAULT_CONFIG.model : parsed.model;
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      model: migratedModel,
     };
   } catch {
     return { ...DEFAULT_CONFIG };

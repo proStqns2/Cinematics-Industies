@@ -82,6 +82,13 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const [seedModalOpen, setSeedModalOpen] = useState(false);
   const [seedApplyMode, setSeedApplyMode] = useState<'replace' | 'merge'>('merge');
   const [relationFilter, setRelationFilter] = useState<'all' | 'satisfy' | 'deriveReqt' | 'verify'>('all');
+  // Partial bricelab.dev inspiration: architectural Wireframe blueprint ↔ illuminated Concrete-Slate Atrium
+  const [labSurface, setLabSurface] = useState<'wireframe' | 'atrium'>('wireframe');
+
+  const sessionHex = useMemo(() => {
+    const raw = (project.id || '7F3ABD').replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+    return `0x${(raw + '7F3ABD').slice(0, 4)}-${(raw + 'BD16').slice(-2)}`;
+  }, [project.id]);
 
   const currentView: SysmlSubView = matrixMode
     ? 'matrix'
@@ -171,50 +178,117 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   }, [project.bddBlocks, project.bddRelations]);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[#050912]">
-      {/* Barre de sous-navigation SysML persistante & compacte */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/20 bg-[#070d1b]/95 px-3 py-2 backdrop-blur-md lg:px-5">
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-1.5 hidden items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200 xl:inline-flex">
-            <Boxes className="h-3.5 w-3.5 text-[#00F5D4]" />
-            SysML v1.6
-          </span>
+    <div
+      className={`relative flex h-full flex-col overflow-hidden transition-colors duration-500 ${
+        labSurface === 'atrium' ? 'sysml-bricelab-atrium' : 'sysml-bricelab-wireframe'
+      }`}
+    >
+      {/* Subtle bricelab.dev-inspired corner telemetry crosshairs (non-interactive) */}
+      <span aria-hidden="true" className="pointer-events-none absolute left-2 top-12 z-10 select-none font-mono text-[10px] text-[#AEB7C0]/25">+</span>
+      <span aria-hidden="true" className="pointer-events-none absolute right-2 top-12 z-10 select-none font-mono text-[10px] text-[#AEB7C0]/25">+</span>
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 z-10 select-none font-mono text-[10px] text-[#AEB7C0]/25">+</span>
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-10 select-none font-mono text-[10px] text-[#AEB7C0]/25">+</span>
 
+      {/* Top micro architectural lab strip (bricelab.dev-inspired editorial telemetry) */}
+      <div className="doom-mono z-20 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#06080c]/92 px-3 py-1 text-[9px] uppercase tracking-[0.22em] text-[#68737E] lg:px-5">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-[#AEB7C0]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#20B879]" />
+            SESSION {sessionHex}
+          </span>
+          <span className="hidden opacity-40 sm:inline">//</span>
+          <span className="hidden text-[#A88A50] sm:inline">SYSML v1.6 ARCHITECTURAL LAB</span>
+          <span className="hidden opacity-40 md:inline">·</span>
+          <span className="hidden truncate max-w-[240px] text-slate-400 md:inline">
+            {project.name}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[#68737E] sm:inline">
+            COHÉRENCE <strong className="text-[#E6EDF3]">{metrics.coherenceScore}%</strong>
+          </span>
+          <div className="inline-flex items-center rounded border border-white/10 bg-[#0d1117] p-0.5 text-[8.5px]">
+            <button
+              type="button"
+              onClick={() => setLabSurface('wireframe')}
+              className={`rounded px-1.5 py-0.5 transition cursor-pointer ${
+                labSurface === 'wireframe'
+                  ? 'bg-white/12 text-[#E6EDF3]'
+                  : 'text-[#68737E] hover:text-white'
+              }`}
+            >
+              WIREFRAME
+            </button>
+            <button
+              type="button"
+              onClick={() => setLabSurface('atrium')}
+              className={`rounded px-1.5 py-0.5 transition cursor-pointer ${
+                labSurface === 'atrium'
+                  ? 'bg-[#A88A50]/25 text-[#E5D5B0]'
+                  : 'text-[#68737E] hover:text-white'
+              }`}
+            >
+              ATRIUM
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Barre de sous-navigation SysML persistante & éditoriale (00..08) */}
+      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#090d14]/88 px-3 py-2 backdrop-blur-md lg:px-5">
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
           {(
             [
-              { id: 'home', label: 'Cockpit', Icon: LayoutDashboard, badge: `${metrics.coherenceScore}%` },
-              { id: 'req', label: 'REQ', Icon: ClipboardCheck, badge: `${metrics.reqCount}` },
-              { id: 'bdd', label: 'BDD', Icon: Boxes, badge: `${metrics.blockCount}` },
-              { id: 'ibd', label: 'IBD', Icon: Workflow, badge: `${metrics.connectorCount}` },
-              { id: 'stm', label: 'STM · États', Icon: GitCommitHorizontal, badge: 'éditeur' },
-              { id: 'seq', label: 'SEQ · Séquence', Icon: ArrowLeftRight, badge: 'éditeur' },
-              { id: 'uc', label: 'UC · Utilisateur', Icon: Users, badge: 'éditeur' },
-              { id: 'act', label: 'ACT · Activité', Icon: Activity, badge: 'éditeur' },
-              { id: 'matrix', label: 'Matrice', Icon: GitBranch, badge: `${validation.pkg.reqLinks.length}` },
+              { id: 'home', idx: '00', label: 'Lab', Icon: LayoutDashboard, badge: `${metrics.coherenceScore}%` },
+              { id: 'req', idx: '01', label: 'REQ', Icon: ClipboardCheck, badge: `${metrics.reqCount}` },
+              { id: 'bdd', idx: '02', label: 'BDD', Icon: Boxes, badge: `${metrics.blockCount}` },
+              { id: 'ibd', idx: '03', label: 'IBD', Icon: Workflow, badge: `${metrics.connectorCount}` },
+              { id: 'stm', idx: '04', label: 'STM', Icon: GitCommitHorizontal, badge: 'états' },
+              { id: 'seq', idx: '05', label: 'SEQ', Icon: ArrowLeftRight, badge: 'flux' },
+              { id: 'uc', idx: '06', label: 'UC', Icon: Users, badge: 'acteurs' },
+              { id: 'act', idx: '07', label: 'ACT', Icon: Activity, badge: 'proc.' },
+              { id: 'matrix', idx: '08', label: 'Matrice', Icon: GitBranch, badge: `${validation.pkg.reqLinks.length}` },
             ] as const
-          ).map(({ id, label, Icon, badge }) => {
+          ).map(({ id, idx, label, Icon, badge }) => {
             const active = currentView === id;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => selectSubView(id)}
-                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                  active ? 'text-white' : 'text-slate-300 hover:text-white'
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                  active ? 'text-[#E6EDF3]' : 'text-[#AEB7C0]/80 hover:text-white'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="sysml-subnav-pill"
                     transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 rounded-xl border border-cyan-400/60 bg-cyan-500/20 shadow-[0_0_16px_-6px_rgba(0,245,212,0.75)]"
+                    className={`absolute inset-0 rounded-md border ${
+                      labSurface === 'atrium'
+                        ? 'border-[#A88A50]/65 bg-[#A88A50]/14'
+                        : 'border-[#00F5D4]/55 bg-[#00F5D4]/12 shadow-[0_0_16px_-6px_rgba(0,245,212,0.6)]'
+                    }`}
                   />
                 )}
-                <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-[#00F5D4]' : 'text-cyan-400/70'}`} />
-                <span className="relative z-10">{label}</span>
+                <span className="doom-mono relative z-10 text-[8.5px] text-[#68737E]">{idx}</span>
+                <Icon
+                  className={`relative z-10 h-3.5 w-3.5 ${
+                    active
+                      ? labSurface === 'atrium'
+                        ? 'text-[#E5D5B0]'
+                        : 'text-[#00F5D4]'
+                      : 'text-[#68737E]'
+                  }`}
+                />
+                <span className="relative z-10 font-semibold tracking-wide">{label}</span>
                 <span
-                  className={`relative z-10 rounded-md px-1 py-0.5 font-mono text-[8.5px] ${
-                    active ? 'bg-cyan-400/25 text-cyan-100' : 'bg-slate-800/90 text-slate-400'
+                  className={`doom-mono relative z-10 rounded px-1 py-0.5 text-[8px] ${
+                    active
+                      ? labSurface === 'atrium'
+                        ? 'bg-[#A88A50]/25 text-[#F0E3C2]'
+                        : 'bg-[#00F5D4]/20 text-cyan-100'
+                      : 'bg-white/[0.05] text-[#68737E]'
                   }`}
                 >
                   {badge}

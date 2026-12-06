@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type SiStudioThemeMode = 'si-studio' | 'si-spark';
 
@@ -10,14 +10,13 @@ export interface SparkTransitionState {
 
 const STORAGE_KEY = 'si_studio_theme_mode_v1';
 const PIN_STORAGE_KEY = 'si_studio_theme_pin_spark_v1';
-const TRANSITION_MS = 420;
+const TRANSITION_TO_DOOM_MS = 1150;
+const TRANSITION_TO_STUDIO_MS = 620;
 
 /**
- * Gère le thème dynamique global `SI-Studio` (standard blueprint cyan/obsidian)
- * ↔ `SI-SPARK` (braise/ambre/émeraude énergétique + bordures réactives)
- * avec impulsion d'animation fluide (~420 ms) au clic sur `SI-SPARK`
- * et retour automatique propre vers `SI-Studio` en quittant `SI-SPARK`
- * (sauf si l'utilisateur épingle manuellement le thème).
+ * Gère la bascule de thème & la transition cinématique premium entre
+ * `SI-Spark` (mode ingénierie standard cyan/obsidienne) et
+ * `Doom Spark — DOOM INTELLIGENCE LAB` (métal brossé / obsidienne / émeraude / or antique).
  */
 export function useSiStudioTheme() {
   const [theme, setThemeState] = useState<SiStudioThemeMode>(() => {
@@ -45,13 +44,15 @@ export function useSiStudioTheme() {
     nonce: 0,
   });
 
+  const timerRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-si-theme', theme);
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
-      // Ignore storage quota errors
+      // ignore storage quota errors
     }
   }, [theme]);
 
@@ -60,18 +61,42 @@ export function useSiStudioTheme() {
     try {
       window.localStorage.setItem(PIN_STORAGE_KEY, pinSparkTheme ? '1' : '0');
     } catch {
-      // Ignore
+      // ignore
     }
   }, [pinSparkTheme]);
 
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
   const triggerTransition = useCallback((nextTheme: SiStudioThemeMode) => {
     const direction = nextTheme === 'si-spark' ? 'to-spark' : 'to-studio';
-    setTransition((prev) => ({ active: true, direction, nonce: prev.nonce + 1 }));
+    if (timerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     setThemeState(nextTheme);
+    if (reducedMotion) {
+      setTransition((prev) => ({ active: false, direction, nonce: prev.nonce + 1 }));
+      return;
+    }
+
+    const duration = direction === 'to-spark' ? TRANSITION_TO_DOOM_MS : TRANSITION_TO_STUDIO_MS;
+    setTransition((prev) => ({ active: true, direction, nonce: prev.nonce + 1 }));
     if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
+      timerRef.current = window.setTimeout(() => {
         setTransition((prev) => ({ ...prev, active: false }));
-      }, TRANSITION_MS);
+        timerRef.current = null;
+      }, duration);
     }
   }, []);
 

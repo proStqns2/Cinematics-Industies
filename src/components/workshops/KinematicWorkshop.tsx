@@ -16,7 +16,16 @@ import {
   Activity,
   Sliders,
   Sparkles,
+  Search,
+  Keyboard,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import {
+  KinematicQuickPaletteModal,
+  KinematicShortcutsModal,
+  SHORTCUT_KEY_TO_JOINT,
+} from '../kinematics/KinematicQuickPaletteModal';
 import type { JointType, MechanicalAnalysis, MechaProject } from '../../types/mecha';
 import {
   buildGearToothPoints,
@@ -100,6 +109,10 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const [view, setView] = useState<ProjectionView>('xy');
   const [localBuilderOpen, setLocalBuilderOpen] = useState(builderOpen);
   const [showParametricModeler, setShowParametricModeler] = useState(false);
+  const [quickPaletteOpen, setQuickPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [paperSheetMode, setPaperSheetMode] = useState(false);
+  const [hideOnboarding, setHideOnboarding] = useState(false);
   const [snapGridMm, setSnapGridMm] = useState(10);
   const [motionLaw, setMotionLaw] = useState<MotionLawKind>('linear');
   const phaseRef = useRef(0);
@@ -127,6 +140,62 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     () => new Set(attachmentAudit.floatingJointIds),
     [attachmentAudit.floatingJointIds]
   );
+
+  // schema-cinematique.com inspired global keyboard shortcuts (Ctrl+K, 1-9/0, E, G, K, A, M, V, B, P, ?)
+  const activateJointPlacement = (jointType: JointType) => {
+    setBuilderVisible(true);
+    setBuilderTool((prev) => ({
+      ...prev,
+      mode: 'place_joint',
+      jointType,
+      connectFromJointId: null,
+    }));
+    const meta = JOINT_CATALOG[jointType];
+    onNotify(`Outil actif : ${meta?.label ?? jointType} — cliquez sur le plan pour poser la liaison.`);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickPaletteOpen((v) => !v);
+        return;
+      }
+
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower in SHORTCUT_KEY_TO_JOINT) {
+        e.preventDefault();
+        activateJointPlacement(SHORTCUT_KEY_TO_JOINT[lower]);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (lower === 'm' || e.key === ' ') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (lower === 'v') {
+        e.preventDefault();
+        setView((cur) => (cur === 'xy' ? 'iso' : 'xy'));
+      } else if (lower === 'b') {
+        e.preventDefault();
+        setBuilderVisible(!isBuilderVisible);
+      } else if (lower === 'p') {
+        e.preventDefault();
+        setPaperSheetMode((cur) => !cur);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   // Keyboard shortcuts for fluid CAD editing (Esc, Delete, Ctrl+Z, Ctrl+Y)
   useEffect(() => {
@@ -722,6 +791,38 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               PySpark
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setQuickPaletteOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-amber-400/45 bg-amber-500/10 hover:bg-amber-500/20 text-[10px] font-mono text-amber-200 cursor-pointer transition-colors"
+            title="Palette rapide d'insertion des 20 liaisons ISO 3952 (Ctrl+K)"
+          >
+            <Search className="w-3 h-3 text-amber-300" />
+            <span>Liaisons</span>
+            <kbd className="hidden rounded bg-black/40 px-1 text-[8.5px] text-amber-300 sm:inline">Ctrl+K</kbd>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaperSheetMode((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono cursor-pointer transition-colors ${
+              paperSheetMode
+                ? 'bg-slate-100 border-slate-300 text-slate-900 font-bold'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+            title="Basculer feuille Papier ISO (clair) / Blueprint (sombre) — touche P"
+          >
+            {paperSheetMode ? <Sun className="w-3 h-3 text-amber-600" /> : <Moon className="w-3 h-3 text-cyan-300" />}
+            <span className="hidden xl:inline">{paperSheetMode ? 'Papier' : 'Blueprint'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            className="inline-flex items-center justify-center p-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer"
+            title="Raccourcis clavier mode libre (?)"
+            aria-label="Raccourcis clavier"
+          >
+            <Keyboard className="w-3.5 h-3.5 text-[#00F5D4]" />
+          </button>
           <div className="w-px h-4 bg-slate-800 mx-0.5" />
           <button
             onClick={handleExportSvg}
@@ -865,10 +966,62 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           </div>
         )}
 
+        {/* schema-cinematique.com inspired 3-step onboarding card when starting from a blank canvas */}
+        {project.joints.length === 0 && !hideOnboarding && (
+          <div className="pointer-events-auto absolute left-1/2 top-5 z-20 w-[min(92%,640px)] -translate-x-1/2 rounded-xl border border-cyan-400/40 bg-[#070e1c]/94 p-4 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#00F5D4]">
+                MODE LIBRE NF EN ISO 3952 — 3 ÉTAPES
+              </div>
+              <button
+                type="button"
+                onClick={() => setHideOnboarding(true)}
+                className="font-mono text-[10px] text-slate-400 hover:text-white cursor-pointer"
+              >
+                Masquer ✕
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setQuickPaletteOpen(true)}
+                className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5 text-left transition hover:border-cyan-400/55 cursor-pointer"
+              >
+                <div className="font-mono text-[10px] font-bold text-[#00F5D4]">1 · POSEZ DES LIAISONS</div>
+                <div className="mt-0.5 text-slate-300">Appuyez sur <kbd className="rounded bg-black/50 px-1 text-amber-300">Ctrl+K</kbd> ou <kbd className="rounded bg-black/50 px-1 text-amber-300">1–9</kbd>, puis cliquez sur le plan.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBuilderVisible(true);
+                  setBuilderTool((t) => ({ ...t, mode: 'connect_bar', connectFromJointId: null }));
+                }}
+                className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5 text-left transition hover:border-cyan-400/55 cursor-pointer"
+              >
+                <div className="font-mono text-[10px] font-bold text-amber-300">2 · RELIEZ-LES</div>
+                <div className="mt-0.5 text-slate-300">Activez l’outil barre ou le chaînage magnétique pour former vos solides.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlaying(true)}
+                className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5 text-left transition hover:border-emerald-400/55 cursor-pointer"
+              >
+                <div className="font-mono text-[10px] font-bold text-emerald-300">3 · ANIMEZ &amp; CALCULEZ</div>
+                <div className="mt-0.5 text-slate-300">Touche <kbd className="rounded bg-black/50 px-1 text-emerald-300">M</kbd> pour simuler · <kbd className="rounded bg-black/50 px-1 text-cyan-300">V</kbd> pour 3D ISO.</div>
+              </button>
+            </div>
+          </div>
+        )}
+
         <svg
           ref={svgRef}
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-          className={`w-full h-full select-none ${
+          style={
+            paperSheetMode
+              ? { filter: 'invert(0.93) hue-rotate(180deg) contrast(1.08)', background: '#0b0e14' }
+              : undefined
+          }
+          className={`w-full h-full select-none transition-[filter] duration-300 ${
             isBuilderVisible && (builderTool.mode === 'place_joint' || builderTool.mode === 'connect_bar')
               ? 'cursor-crosshair'
               : view === 'iso'
@@ -1730,6 +1883,17 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Quick-Insert Palette (Ctrl+K) & Keyboard Shortcuts Cheat-Sheet (?) */}
+      <KinematicQuickPaletteModal
+        open={quickPaletteOpen}
+        onClose={() => setQuickPaletteOpen(false)}
+        onSelectJoint={activateJointPlacement}
+      />
+      <KinematicShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   );
 };
