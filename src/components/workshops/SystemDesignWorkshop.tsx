@@ -70,6 +70,8 @@ import {
   createBlankSystemDesignBlueprint,
 } from '../system-design/SystemDesignVisualStudio';
 import { SystemDesignLive3D } from '../system-design/SystemDesignLive3D';
+import { DatabaseCatalogBar } from '../system-design/DatabaseCatalogBar';
+import { EraserAndLangGraphStudio } from '../system-design/EraserAndLangGraphStudio';
 import { MathFormula } from '../../utils/mathLatex';
 
 const STORAGE_KEY = 'mecha_core_sd_blueprint_v1';
@@ -144,7 +146,7 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
   });
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5>(2);
-  const [canvasDim, setCanvasDim] = useState<'flow2d' | 'live3d' | '2d' | '3d'>('flow2d');
+  const [canvasDim, setCanvasDim] = useState<'flow2d' | 'live3d' | '2d' | '3d' | 'eraser'>('flow2d');
   const [activeSim3D, setActiveSim3D] = useState<Sim3DId>('sim1');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
@@ -492,6 +494,21 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
               >
                 <Box className="h-3.5 w-3.5" />
                 3D
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveStep(2);
+                  setCanvasDim('eraser');
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 transition cursor-pointer ${
+                  canvasDim === 'eraser'
+                    ? 'bg-emerald-500/25 font-bold text-emerald-200'
+                    : 'text-slate-300 hover:text-emerald-300'
+                }`}
+                title="Ouvrir Eraser Studio (Document | Both | Canvas) & LangGraph StateGraph"
+              >
+                DSL
               </button>
             </div>
 
@@ -1115,6 +1132,22 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
                 </div>
               </div>
 
+              {/* V8 10-Database Selector Catalog (5 SQL + 5 NoSQL — image-9.png) */}
+              <DatabaseCatalogBar
+                existingNodeCount={blueprint.nodes.length}
+                onInsertNode={(node, engine) => {
+                  setBlueprint((prev) => ({
+                    ...prev,
+                    nodes: [...prev.nodes, node],
+                  }));
+                  setSelectedNodeId(node.id);
+                  onToast?.(
+                    `Base de données « ${engine.name} » (${engine.family}/${engine.capMode}) ajoutée au canvas 2D & 3D !`,
+                    'info'
+                  );
+                }}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-semibold">
                   <button
@@ -1167,6 +1200,17 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
                   >
                     5 Scènes Réf. 3D
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setCanvasDim('eraser')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] transition cursor-pointer ${
+                      canvasDim === 'eraser'
+                        ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50 font-bold'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-emerald-200'
+                    }`}
+                  >
+                    Eraser DSL · LangGraph
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1194,7 +1238,13 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
                 </div>
               </div>
 
-              {canvasDim === 'flow2d' ? (
+              {canvasDim === 'eraser' ? (
+                <EraserAndLangGraphStudio
+                  blueprint={blueprint}
+                  onApplyBlueprintPatch={(updater) => setBlueprint(updater)}
+                  onNotify={(msg) => onToast?.(msg, 'info')}
+                />
+              ) : canvasDim === 'flow2d' ? (
                 <SystemDesignVisualStudio
                   blueprint={blueprint}
                   spofNodeIds={audit.spofNodeIds}

@@ -110,15 +110,15 @@ export async function saveEncryptedApiKey(apiKey: string): Promise<'aes-gcm' | '
 }
 
 export async function loadEncryptedApiKey(): Promise<string> {
-  // Also allow optional Vite local env var during local dev (never committed)
-  const envKey = (import.meta.env?.VITE_GEMINI_API_KEY as string | undefined) || '';
+  // Security V8: never read GEMINI API key from client VITE_* bundle env vars.
+  // Server-side `GEMINI_API_KEY` is used via `/api/sysml-copilot` & `/api/v1/llm/route`.
   const raw = localStorage.getItem(KEY_STORAGE);
-  if (!raw) return envKey.trim();
+  if (!raw) return '';
   try {
     const parsed = JSON.parse(raw) as { alg: string; iv?: string; ct: string };
     if (parsed.alg === 'AES-GCM' && parsed.iv) {
       const vaultKey = await deriveVaultKey();
-      if (!vaultKey) return envKey.trim();
+      if (!vaultKey) return '';
       const iv = base64ToBytes(parsed.iv);
       const ct = base64ToBytes(parsed.ct);
       const plain = await crypto.subtle.decrypt(
@@ -132,9 +132,9 @@ export async function loadEncryptedApiKey(): Promise<string> {
       return decodeURIComponent(escape(atob(parsed.ct))).trim();
     }
   } catch {
-    return envKey.trim();
+    return '';
   }
-  return envKey.trim();
+  return '';
 }
 
 export function purgeStoredApiKey(): void {

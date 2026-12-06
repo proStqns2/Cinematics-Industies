@@ -9,6 +9,7 @@
     }
   },
   "rewrites": [
+    { "source": "/api/sysml-copilot", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1/(.*)", "destination": "/api/v1/index.mjs" },
     {
@@ -18,7 +19,7 @@
   ],
   "headers": [
     {
-      "source": "/api/v1/(.*)",
+      "source": "/api/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }

@@ -34,11 +34,17 @@ export function createExpressApp(options = {}) {
   const v1 = createV1ExpressRouter({
     persistFile: options.persistFile,
     geminiApiKey: options.geminiApiKey,
+    aiRateLimitMax: options.aiRateLimitMax,
+    customCopilotFetchImpl: options.customCopilotFetchImpl,
   });
   app.use('/api/v1', v1);
-  // Convenience alias matching legacy /api/health
+  // Convenience aliases matching /api/health and /api/sysml-copilot
   app.get('/api/health', (req, res, next) => {
     req.url = '/health';
+    v1(req, res, next);
+  });
+  app.post('/api/sysml-copilot', (req, res, next) => {
+    req.url = '/sysml-copilot';
     v1(req, res, next);
   });
 

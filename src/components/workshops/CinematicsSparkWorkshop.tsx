@@ -24,6 +24,7 @@ import {
   Code2,
   Power,
   Terminal,
+  Router,
 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { TelemetryEmitter } from '../../engine/geminiOrchestrator';
@@ -43,6 +44,7 @@ import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportSvgFromElement, slugify } from '../../engine/exportEngine';
 import { PySparkStudio } from '../spark/PySparkStudio';
+import { FreeLlmRouterPanel } from '../spark/FreeLlmRouterPanel';
 import {
   DoomSparkBackdrop,
   readStoredDoomBgEnabled,
@@ -73,7 +75,7 @@ import type { SiSparkAgentId } from '../../extensions/schemas/siStudioSchemas';
 import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
 import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
 
-export type SparkStudioMode = 'forge' | 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'live' | 'arcade';
+export type SparkStudioMode = 'forge' | 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'router' | 'live' | 'arcade';
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
 
@@ -294,6 +296,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     home: { code: 'HUB', label: 'Cockpit Lab', group: 'SYSTÈME' },
     live: { code: 'LIVE', label: 'Live & Workers', group: 'SYSTÈME' },
     arcade: { code: 'TECH', label: 'Labo Tech', group: 'SYSTÈME' },
+    router: { code: 'LLM', label: 'API Router (FreeLLM)', group: 'SYSTÈME' },
   };
 
   const navGroups: Array<{
@@ -332,6 +335,13 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYSTÈME',
       items: [
         { id: 'home', label: 'Cockpit Lab', shortCode: 'HUB', Icon: LayoutDashboard },
+        {
+          id: 'router',
+          label: 'API Router',
+          shortCode: 'LLM',
+          badge: '14',
+          Icon: Router,
+        },
         {
           id: 'live',
           label: 'Live & Workers',
@@ -782,6 +792,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             controller={liveWorkersController}
             onNotify={onNotify}
           />
+        ) : studioMode === 'router' ? (
+          <FreeLlmRouterPanel onNotify={onNotify} />
         ) : studioMode === 'arcade' && liveWorkersController ? (
           <TechPlaygroundArena
             project={activeProject ?? result}

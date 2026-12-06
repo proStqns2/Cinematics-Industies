@@ -10,6 +10,51 @@ import {
   solveKinematicLoop,
   validateSysmlBundle,
 } from '../expressCore.mjs';
+import {
+  getGatewayUsageSnapshot,
+  listPublicProviders,
+  routeLlmCompletion,
+} from '../llmProviderGateway.mjs';
+import { runSysmlCopilotServer } from '../sysmlCopilotEngine.mjs';
+import { createRateLimiter } from '../middleware/security.mjs';
+
+const LlmRouteSchema = z.object({
+  systemInstruction: z.string().max(12000).default(''),
+  userPrompt: z.string().trim().min(1).max(20000),
+  expectJson: z.boolean().default(true),
+  temperature: z.number().min(0).max(2).optional(),
+  preferredProvider: z.string().max(40).default('auto'),
+  preferredModel: z.string().max(120).default(''),
+});
+
+function readTransientByokHeaders(req) {
+  // Optional per-request BYOK headers forwarded strictly in-memory — never logged or returned.
+  const keys = {};
+  const map = {
+    'x-gemini-key': 'gemini',
+    'x-groq-key': 'groq',
+    'x-openrouter-key': 'openrouter',
+    'x-cerebras-key': 'cerebras',
+    'x-sambanova-key': 'sambanova',
+    'x-mistral-key': 'mistral',
+    'x-github-models-token': 'github',
+    'x-hf-token': 'huggingface',
+    'x-nvidia-key': 'nvidia',
+    'x-together-key': 'together',
+    'x-fireworks-key': 'fireworks',
+    'x-cohere-key': 'cohere',
+    'x-deepseek-key': 'deepseek',
+    'x-freellmapi-key': 'freellmapi',
+    'x-freellmapi-base-url': 'freellmapiBaseUrl',
+  };
+  for (const [hdr, prop] of Object.entries(map)) {
+    const val = req.headers?.[hdr];
+    if (typeof val === 'string' && val.trim().length > 0 && val.trim().length <= 512) {
+      keys[prop] = val.trim();
+    }
+  }
+  return keys;
+}
 
 const HyperstatismSchema = z.object({
   N: z.number().int().min(1).max(200).optional(),
@@ -302,6 +347,77 @@ export function createV1ExpressRouter(options = {}) {
       }
     }
     return res.json({ ok: true, room, delivered });
+  });
+
+  /* ── V8 AI-Scoped Rate Limiter (stricter window for LLM routes) ───────── */
+  const aiRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    max: Number(options.aiRateLimitMax || process.env.SI_SPARK_AI_RPM || 45),
+  });
+
+  /* ── V8 Multi-Provider FreeLLMAPI Registry & Smart Failover Router ─────── */
+  router.get('/llm/providers', (_req, res) => {
+    const providers = listPublicProviders(process.env);
+    const configuredCount = providers.filter((p) => p.serverConfigured).length;
+    return res.json({
+      ok: true,
+      configuredCount,
+      totalProviders: providers.length,
+      activeGeminiModel: (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
+      referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
+      providers,
+    });
+  });
+
+  router.get('/llm/usage', (_req, res) => {
+    return res.json({ ok: true, usage: getGatewayUsageSnapshot() });
+  });
+
+  router.post('/llm/route', aiRateLimit, async (req, res) => {
+    const parsed = LlmRouteSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Charge utile /llm/route invalide.',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      });
+    }
+    const transientKeys = readTransientByokHeaders(req);
+    const result = await routeLlmCompletion({
+      ...parsed.data,
+      transientKeys,
+      env: process.env,
+    });
+    if (!result.ok) {
+      const code = result.reason === 'no_provider_configured' ? 503 : 502;
+      return res.status(code).json({
+        ok: false,
+        reason: result.reason,
+        error: result.error,
+        attempts: result.attempts,
+      });
+    }
+    return res.json({
+      ok: true,
+      text: result.text,
+      provider: result.provider,
+      providerName: result.providerName,
+      model: result.model,
+      keySource: result.keySource,
+      latencyMs: result.latencyMs,
+      failovers: result.failovers,
+    });
+  });
+
+  /* ── V8 SYSML COPILOT — POWERED BY GEMINI (server-side protected) ─────── */
+  router.post('/sysml-copilot', aiRateLimit, async (req, res) => {
+    const transientKeys = readTransientByokHeaders(req);
+    const out = await runSysmlCopilotServer(req.body ?? {}, {
+      env: process.env,
+      transientKeys,
+      customFetchImpl: options.customCopilotFetchImpl || null,
+    });
+    return res.status(out.statusCode).json(out.body);
   });
 
   return router;

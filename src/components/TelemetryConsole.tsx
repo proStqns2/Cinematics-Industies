@@ -10,7 +10,11 @@ import {
   Check,
   CornerDownLeft,
   Activity,
+  Code2,
+  Play,
 } from 'lucide-react';
+import { createBlankSystemDesignBlueprint } from './system-design/SystemDesignVisualStudio';
+import type { SDEdge, SDNode } from '../types/systemDesign';
 import type {
   GeminiConfig,
   MechanicalAnalysis,
@@ -23,6 +27,37 @@ import type {
 import { JOINT_TYPE_LIST } from '../utils/mechanicalCalc';
 
 export const MUSE_INSTALL_PS1 = 'irm https://dev.meta.ai/install.ps1 | iex';
+export const ANTIGRAVITY_INSTALL_PS1 = 'irm https://antigravity.google/cli/install.ps1 | iex';
+
+type AgDslMode = 'sd' | 'sysml' | 'iso';
+
+const AG_STARTER_CODE: Record<AgDslMode, string> = {
+  sd: `# Google Antigravity Schema IDE — System Design DSL
+# Syntaxe : Source [kind] -> Cible [kind] : PROTOCOLE label
+Client [client] -> API Gateway [gateway] : HTTPS GET /api/v1/feed
+API Gateway [gateway] -> Core Service [service] : gRPC fetch
+Core Service [service] -> Redis Cache [cache] : RESP lookup
+Core Service [service] -> PostgreSQL [sql_db] : SQL query
+Core Service [service] -> Kafka Bus [queue] : Kafka emitEvent
+Kafka Bus [queue] -> Async Worker [worker] : Kafka consume`,
+  sysml: `# Google Antigravity Schema IDE — SysML v1.6 DSL
+req REQ-1.0 "Assurer la charge utile" : masse >= 2.0 kg [Performance]
+req REQ-2.0 "Arrêt d'urgence sécurisé" : temps <= 150 ms [Sécurité]
+block BLK-SYS "Système Principal" <<system>>
+block BLK-CTRL "Unité Commande" <<controller>>
+block BLK-ACT "Actionneur" <<actuator>>
+rel BLK-SYS -> BLK-CTRL : composition
+rel BLK-SYS -> BLK-ACT : composition`,
+  iso: `# Google Antigravity Schema IDE — ISO 3952 Cinématique DSL
+solid S0 "Bâti fixe" fixed
+solid S1 "Manivelle"
+solid S2 "Bielle"
+solid S3 "Piston"
+joint L1 pivot(z) S0 S1
+joint L2 pivot(z) S1 S2
+joint L3 pivot(z) S2 S3
+joint L4 glissiere(x) S3 S0`,
+};
 
 interface CliEntry {
   id: string;
@@ -124,12 +159,18 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
   onRunSparkPrompt,
   onOpenApiModal,
 }) => {
-  const [tab, setTab] = useState<'telemetry' | 'muse'>('telemetry');
+  const [tab, setTab] = useState<'telemetry' | 'muse' | 'antigravity'>('telemetry');
   const [cliEntries, setCliEntries] = useState<CliEntry[]>(INITIAL_CLI_ENTRIES);
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [histIdx, setHistIdx] = useState<number>(-1);
   const [copiedInstall, setCopiedInstall] = useState(false);
+  const [copiedAgInstall, setCopiedAgInstall] = useState(false);
+  const [agMode, setAgMode] = useState<AgDslMode>('sd');
+  const [agCode, setAgCode] = useState<string>(AG_STARTER_CODE.sd);
+  const [agOutput, setAgOutput] = useState<string>(
+    'Antigravity Schema IDE prêt — éditez votre schéma par code et cliquez « Compiler / Exécuter ».'
+  );
   const [cliBusy, setCliBusy] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -430,6 +471,21 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
             >
               <span>▸ Muse CLI</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('antigravity');
+                if (!open) onToggle();
+              }}
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider transition cursor-pointer ${
+                tab === 'antigravity' && open
+                  ? 'bg-sky-950/90 text-sky-300 ring-1 ring-sky-400/55'
+                  : 'text-[#AEB7C0] hover:text-sky-300'
+              }`}
+            >
+              <Code2 className="h-2.5 w-2.5" />
+              <span>◈ Antigravity IDE</span>
+            </button>
           </div>
 
           {latest && tab === 'telemetry' && (
@@ -645,6 +701,231 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
               Run
             </button>
           </form>
+        </div>
+      )}
+
+      {/* V8 Google Antigravity CLI + Integrated Declarative Schema IDE (image-10.png) */}
+      {open && tab === 'antigravity' && (
+        <div className="border-t border-sky-500/35 bg-[#06090f]/98 font-mono text-[11px] text-slate-200">
+          {/* Installer strip matching image-10.png */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0a0f18] px-3 py-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-[10px]">
+              <span className="rounded border border-sky-400/45 bg-sky-950/60 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">
+                GOOGLE ANTIGRAVITY CLI · WINDOWS POWERSHELL
+              </span>
+              <code className="rounded bg-black/70 px-2 py-0.5 text-slate-200">
+                <span className="text-sky-400">irm</span> https://antigravity.google/cli/install.ps1{' '}
+                <span className="text-slate-500">|</span> <span className="text-emerald-300">iex</span>
+              </code>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(ANTIGRAVITY_INSTALL_PS1).catch(() => {});
+                  setCopiedAgInstall(true);
+                  window.setTimeout(() => setCopiedAgInstall(false), 1800);
+                }}
+                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[9.5px] text-slate-300 hover:border-sky-400 hover:text-white cursor-pointer"
+              >
+                {copiedAgInstall ? (
+                  <Check className="h-3 w-3 text-emerald-300" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedAgInstall ? 'Copié' : 'Copier'}
+              </button>
+              <span className="hidden text-[9px] text-slate-500 lg:inline">
+                (installateur natif local Windows PowerShell — non exécuté dans le navigateur)
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ['sd', 'System Design DSL'],
+                  ['sysml', 'SysML v1.6 DSL'],
+                  ['iso', 'ISO 3952 DSL'],
+                ] as const
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setAgMode(m);
+                    setAgCode(AG_STARTER_CODE[m]);
+                    setAgOutput(`Mode ${label} chargé.`);
+                  }}
+                  className={`rounded border px-2 py-0.5 text-[9.5px] cursor-pointer ${
+                    agMode === m
+                      ? 'border-sky-400/70 bg-sky-950/70 font-bold text-sky-200'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2-Column Live Schema IDE */}
+          <div className="grid h-48 grid-cols-1 divide-y divide-slate-800 md:grid-cols-12 md:divide-x md:divide-y-0">
+            <div className="flex flex-col md:col-span-7">
+              <textarea
+                value={agCode}
+                onChange={(e) => setAgCode(e.target.value)}
+                spellCheck={false}
+                className="h-full w-full resize-none bg-[#05080d] p-2.5 font-mono text-[10.5px] leading-relaxed text-sky-100 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-col justify-between bg-[#080c14] p-2.5 md:col-span-5">
+              <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-[10px] leading-relaxed text-emerald-200">
+                {agOutput}
+              </pre>
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-800 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(agOutput).catch(() => {});
+                    setAgOutput((prev) => `${prev}\n[✓ Copié dans le presse-papiers]`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[9.5px] text-slate-300 hover:text-white cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" /> Copier sortie
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lines = agCode
+                      .split(/\r?\n/)
+                      .map((l) => l.trim())
+                      .filter((l) => l && !l.startsWith('#') && !l.startsWith('//'));
+
+                    if (agMode === 'sd') {
+                      const allowed = new Set<SDNode['kind']>([
+                        'client', 'dns', 'cdn', 'lb', 'gateway', 'ws_gateway', 'service',
+                        'cache', 'sql_db', 'nosql_db', 'search', 'blob', 'queue', 'worker',
+                        'payment', 'monitoring', 'iot',
+                      ]);
+                      const nodesMap = new Map<string, SDNode>();
+                      const edges: SDEdge[] = [];
+                      const ensure = (raw: string) => {
+                        const m = raw.match(/^(.+?)(?:\s*\[([^\]]+)\])?$/);
+                        const label = (m?.[1] || raw).trim();
+                        const kindRaw = (m?.[2] || 'service').trim().toLowerCase() as SDNode['kind'];
+                        const id = `ag-${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+                        if (!nodesMap.has(id)) {
+                          const i = nodesMap.size;
+                          nodesMap.set(id, {
+                            id,
+                            kind: allowed.has(kindRaw) ? kindRaw : 'service',
+                            label,
+                            tech: kindRaw.toUpperCase(),
+                            role: 'Antigravity Schema IDE',
+                            x: 70 + (i % 4) * 210,
+                            y: 80 + Math.floor(i / 4) * 125,
+                            width: 168,
+                            height: 74,
+                            capMode: kindRaw === 'sql_db' ? 'CP' : kindRaw === 'cache' ? 'AP' : 'Stateless',
+                            replicas: kindRaw === 'client' ? 1 : 2,
+                          });
+                        }
+                        return id;
+                      };
+                      for (const l of lines) {
+                        const idx = l.indexOf('->');
+                        if (idx < 0) continue;
+                        const left = l.slice(0, idx).trim();
+                        const rest = l.slice(idx + 2).trim();
+                        const cIdx = rest.indexOf(':');
+                        const right = (cIdx >= 0 ? rest.slice(0, cIdx) : rest).trim();
+                        const lbl = (cIdx >= 0 ? rest.slice(cIdx + 1) : 'HTTPS').trim();
+                        if (!left || !right) continue;
+                        const from = ensure(left);
+                        const to = ensure(right);
+                        edges.push({
+                          id: `age-${edges.length + 1}`,
+                          from,
+                          to,
+                          label: lbl,
+                          protocol: lbl.includes('gRPC')
+                            ? 'gRPC'
+                            : lbl.includes('RESP')
+                              ? 'RESP'
+                              : lbl.includes('SQL')
+                                ? 'SQL'
+                                : lbl.includes('Kafka')
+                                  ? 'Kafka'
+                                  : 'HTTPS',
+                          flowKind: lbl.includes('Kafka') ? 'async' : 'read',
+                        });
+                      }
+                      const bp = createBlankSystemDesignBlueprint('Antigravity DSL Architecture');
+                      bp.nodes = [...nodesMap.values()];
+                      bp.edges = edges;
+                      window.dispatchEvent(
+                        new CustomEvent('si:load-sd-blueprint', {
+                          detail: { blueprint: bp, dim: 'flow2d' },
+                        })
+                      );
+                      onSelectWorkshop?.('system-design');
+                      setAgOutput(
+                        `✓ Compilé : ${bp.nodes.length} nœuds, ${bp.edges.length} flux.\n→ Envoyé dans System Design Studio (canvas 2D/3D) !`
+                      );
+                    } else if (agMode === 'sysml') {
+                      const reqs = lines.filter((l) => l.toLowerCase().startsWith('req '));
+                      const blocks = lines.filter((l) => l.toLowerCase().startsWith('block '));
+                      const rels = lines.filter((l) => l.toLowerCase().startsWith('rel '));
+                      const mmd = [
+                        'classDiagram',
+                        ...blocks.map((b) => {
+                          const m = b.match(/^block\s+(\S+)\s+"([^"]+)"(?:\s+<<([^>]+)>>)?/i);
+                          return m
+                            ? `  class ${m[1].replace(/[^a-zA-Z0-9_]/g, '_')}["${m[2]}"]`
+                            : `  %% ${b}`;
+                        }),
+                        ...rels.map((r) => {
+                          const m = r.match(/^rel\s+(\S+)\s*->\s*(\S+)\s*:\s*(\S+)/i);
+                          return m
+                            ? `  ${m[1].replace(/[^a-zA-Z0-9_]/g, '_')} *-- ${m[2].replace(/[^a-zA-Z0-9_]/g, '_')} : ${m[3]}`
+                            : `  %% ${r}`;
+                        }),
+                      ].join('\n');
+                      setAgOutput(
+                        `✓ SysML DSL analysé : ${reqs.length} REQ · ${blocks.length} BDD · ${rels.length} rel.\n\n${mmd}`
+                      );
+                    } else {
+                      const solids = lines.filter((l) => l.toLowerCase().startsWith('solid '));
+                      const joints = lines.filter((l) => l.toLowerCase().startsWith('joint '));
+                      const catalogSet = new Set(JOINT_TYPE_LIST.map((j) => j.type));
+                      const unknown: string[] = [];
+                      let sumDdl = 0;
+                      for (const jl of joints) {
+                        const m = jl.match(/^joint\s+\S+\s+([a-z_]+)/i);
+                        const jType = (m?.[1] || '').toLowerCase();
+                        const match = JOINT_TYPE_LIST.find((j) => j.type === jType);
+                        if (!catalogSet.has(jType as never) || !match) unknown.push(jType || jl);
+                        else sumDdl += match.ddl;
+                      }
+                      const N = solids.length;
+                      const L = joints.length;
+                      const gamma = Math.max(0, L - N + 1);
+                      const muPlanar = 3 * gamma;
+                      const IcPlanar = joints.length * 3 - sumDdl;
+                      setAgOutput(
+                        `✓ ISO 3952 DSL : N=${N} solides · L=${L} liaisons · γ=${gamma} boucle(s)\nΣ DDL = ${sumDdl} · μ_plan = ${muPlanar} · Ic_est = ${IcPlanar}` +
+                          (unknown.length > 0
+                            ? `\n⚠ Liaisons non reconnues : ${unknown.join(', ')}`
+                            : '\n✓ Toutes les liaisons sont conformes NF EN ISO 3952 (20 types).')
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-sky-400/75 bg-sky-600/80 px-2.5 py-1 text-[9.5px] font-bold text-white hover:bg-sky-500 cursor-pointer"
+                >
+                  <Play className="h-3 w-3" />
+                  {agMode === 'sd' ? 'Exécuter → Canvas 2D/3D' : 'Compiler & Valider'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

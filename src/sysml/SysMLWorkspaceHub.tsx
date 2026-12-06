@@ -1,5 +1,6 @@
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Boxes,
   CheckCircle2,
   ClipboardCheck,
@@ -39,12 +40,47 @@ import { SysMLHomeWorkshop } from './SysMLHomeWorkshop';
 import { SysMLReqWorkshop } from '../components/workshops/SysMLReqWorkshop';
 import { SysMLBddWorkshop } from '../components/workshops/SysMLBddWorkshop';
 import { SysMLIbdWorkshop } from '../components/workshops/SysMLIbdWorkshop';
+import { loadExtendedSysml, saveExtendedSysml } from './sysmlExtendedTypes';
+import {
+  applyApprovedSysmlOperation,
+  type CopilotChatTurn,
+  type StructuredProjectBrief,
+  type SupportedSysmlDiagramId,
+  type SysmlActivityEvent,
+  type SysmlCopilotMode,
+  type SysmlVersionSnapshot,
+  type SysmlWorkflowStage,
+} from './copilot/sysmlCopilotSchema';
+import {
+  createSysmlSnapshot,
+  loadCopilotHistory,
+  loadProjectBrief,
+  loadSysmlActivity,
+  loadSysmlVersions,
+  saveCopilotHistory,
+  saveProjectBrief,
+  saveSysmlActivity,
+  saveSysmlVersions,
+  sendSysmlCopilotRequest,
+} from './copilot/sysmlCopilotClient';
+import { SysMLCopilotDrawer } from './copilot/SysMLCopilotDrawer';
+import { SysMLGuidedStudioPanel } from './copilot/SysMLGuidedStudioPanel';
 
 const SysMLFullDiagramStudio = lazy(() =>
   import('./SysMLFullDiagramStudio').then((m) => ({ default: m.SysMLFullDiagramStudio }))
 );
 
-export type SysmlSubView = 'home' | 'req' | 'bdd' | 'ibd' | 'stm' | 'seq' | 'uc' | 'act' | 'matrix';
+export type SysmlSubView =
+  | 'home'
+  | 'req'
+  | 'bdd'
+  | 'ibd'
+  | 'stm'
+  | 'seq'
+  | 'uc'
+  | 'act'
+  | 'matrix'
+  | 'copilot';
 
 interface SysMLWorkspaceHubProps {
   activeWorkshop: WorkshopId;
@@ -79,20 +115,74 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   onNotify,
 }) => {
   const [matrixMode, setMatrixMode] = useState(false);
+  const [copilotStudioMode, setCopilotStudioMode] = useState(false);
+  const [copilotDrawerOpen, setCopilotDrawerOpen] = useState(false);
+  const [copilotStage, setCopilotStage] = useState<SysmlWorkflowStage>('stage1_definition');
+  const [copilotMode, setCopilotMode] = useState<SysmlCopilotMode>('guided');
+  const [copilotTurns, setCopilotTurns] = useState<CopilotChatTurn[]>(() =>
+    loadCopilotHistory(project.id)
+  );
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [versions, setVersions] = useState<SysmlVersionSnapshot[]>(() =>
+    loadSysmlVersions(project.id)
+  );
+  const [activity, setActivity] = useState<SysmlActivityEvent[]>(() =>
+    loadSysmlActivity(project.id)
+  );
+  const [brief, setBrief] = useState<StructuredProjectBrief>(() => loadProjectBrief(project));
+  const [extRevision, setExtRevision] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+
   const [seedModalOpen, setSeedModalOpen] = useState(false);
   const [seedApplyMode, setSeedApplyMode] = useState<'replace' | 'merge'>('merge');
   const [relationFilter, setRelationFilter] = useState<'all' | 'satisfy' | 'deriveReqt' | 'verify'>('all');
   // Partial bricelab.dev inspiration: architectural Wireframe blueprint ↔ illuminated Concrete-Slate Atrium
   const [labSurface, setLabSurface] = useState<'wireframe' | 'atrium'>('wireframe');
 
+  useEffect(() => {
+    setCopilotTurns(loadCopilotHistory(project.id));
+    setVersions(loadSysmlVersions(project.id));
+    setActivity(loadSysmlActivity(project.id));
+    setBrief(loadProjectBrief(project));
+  }, [project.id]);
+
+  const extendedBundle = useMemo(
+    () => loadExtendedSysml(project),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project.id, extRevision]
+  );
+
+  const pushActivity = (kind: SysmlActivityEvent['kind'], message: string) => {
+    setActivity((prev) => {
+      const next: SysmlActivityEvent[] = [
+        ...prev,
+        {
+          id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: new Date().toISOString(),
+          kind,
+          message,
+        },
+      ].slice(-60);
+      saveSysmlActivity(project.id, next);
+      return next;
+    });
+  };
+
+  const handleBriefChange = (next: StructuredProjectBrief) => {
+    setBrief(next);
+    saveProjectBrief(project.id, next);
+  };
+
   const sessionHex = useMemo(() => {
     const raw = (project.id || '7F3ABD').replace(/[^a-fA-F0-9]/g, '').toUpperCase();
     return `0x${(raw + '7F3ABD').slice(0, 4)}-${(raw + 'BD16').slice(-2)}`;
   }, [project.id]);
 
-  const currentView: SysmlSubView = matrixMode
-    ? 'matrix'
-    : activeWorkshop === 'sysml-req'
+  const currentView: SysmlSubView = copilotStudioMode
+    ? 'copilot'
+    : matrixMode
+      ? 'matrix'
+      : activeWorkshop === 'sysml-req'
       ? 'req'
       : activeWorkshop === 'sysml-bdd'
         ? 'bdd'
@@ -113,6 +203,13 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const emptyModel = useMemo(() => isSysmlEmpty(project), [project]);
 
   const selectSubView = (view: SysmlSubView) => {
+    if (view === 'copilot') {
+      setCopilotStudioMode(true);
+      setMatrixMode(false);
+      setCopilotDrawerOpen(false);
+      return;
+    }
+    setCopilotStudioMode(false);
     if (view === 'matrix') {
       setMatrixMode(true);
       return;
@@ -127,6 +224,285 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
     else if (view === 'uc') onOpenWorkshop('sysml-uc');
     else if (view === 'act') onOpenWorkshop('sysml-act');
   };
+
+  /* ── SYSML COPILOT — POWERED BY GEMINI Handlers ────────────────────────── */
+  const handleSendCopilot = async (
+    message: string,
+    overrideStage?: SysmlWorkflowStage,
+    overrideMode?: SysmlCopilotMode
+  ) => {
+    const useStage = overrideStage || copilotStage;
+    const useMode = overrideMode || copilotMode;
+    if (overrideStage) setCopilotStage(overrideStage);
+    if (overrideMode) setCopilotMode(overrideMode);
+
+    const userTurn: CopilotChatTurn = {
+      id: `u-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      role: 'user',
+      stage: useStage,
+      mode: useMode,
+      text: message,
+    };
+
+    const nextHistory = [...copilotTurns, userTurn];
+    setCopilotTurns(nextHistory);
+    saveCopilotHistory(project.id, nextHistory);
+    setCopilotLoading(true);
+    pushActivity('copilot', `Requête (${useStage}/${useMode}) : ${message.slice(0, 72)}`);
+
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
+    try {
+      const latestExt = loadExtendedSysml(project);
+      const res = await sendSysmlCopilotRequest({
+        stage: useStage,
+        mode: useMode,
+        message,
+        activeDiagram: currentView,
+        project,
+        extended: latestExt,
+        brief,
+        history: nextHistory,
+        signal: ctrl.signal,
+      });
+
+      const replyTurn: CopilotChatTurn = res.ok && res.output
+        ? {
+            id: `a-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            role: 'assistant',
+            stage: useStage,
+            mode: useMode,
+            text: res.output.summary,
+            output: res.output,
+            operations: res.operations || [],
+            meta: res.meta,
+          }
+        : {
+            id: `e-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            role: 'error',
+            stage: useStage,
+            mode: useMode,
+            text: res.error || 'Erreur SysML Copilot.',
+          };
+
+      setCopilotTurns((prev) => {
+        const updated = [...prev, replyTurn];
+        saveCopilotHistory(project.id, updated);
+        return updated;
+      });
+      if (!res.ok) {
+        pushActivity('error', res.error || 'Erreur Copilot');
+      } else {
+        pushActivity(
+          'copilot',
+          `Réponse (${res.meta?.engine || 'ok'}) · ${res.operations?.length ?? 0} opération(s) proposée(s).`
+        );
+      }
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleCancelCopilot = () => {
+    abortRef.current?.abort();
+    setCopilotLoading(false);
+  };
+
+  const handleClearCopilotHistory = () => {
+    setCopilotTurns([]);
+    saveCopilotHistory(project.id, []);
+    onNotify('Historique SysML Copilot effacé pour ce projet.');
+  };
+
+  const recordSnapshot = (label: string, source: SysmlVersionSnapshot['source']) => {
+    const snap = createSysmlSnapshot(project, loadExtendedSysml(project), label, source);
+    setVersions((prev) => {
+      const next = [...prev, snap].slice(-20);
+      saveSysmlVersions(project.id, next);
+      return next;
+    });
+  };
+
+  const handleApproveAndApplyOp = (
+    turnId: string,
+    opId: string,
+    editedPayload?: Record<string, unknown>
+  ) => {
+    const targetTurn = copilotTurns.find((t) => t.id === turnId);
+    const targetOp = targetTurn?.operations?.find((o) => o.opId === opId);
+    if (!targetOp) return;
+
+    const opToApply = editedPayload ? { ...targetOp, payload: editedPayload } : targetOp;
+    const latestExt = loadExtendedSysml(project);
+    const outcome = applyApprovedSysmlOperation(opToApply, project, latestExt);
+
+    if (outcome.ok) {
+      if (opToApply.kind !== 'generate_diagram') {
+        recordSnapshot(`Avant : ${opToApply.title.slice(0, 42)}`, 'copilot-apply');
+        onUpdateProject(() => outcome.nextProject);
+        if (outcome.extendedChanged) {
+          saveExtendedSysml(project.id, outcome.nextExtended);
+          setExtRevision((r) => r + 1);
+        }
+      }
+      pushActivity('apply', outcome.message);
+      onNotify(`✓ ${outcome.message}`);
+      if (outcome.openDiagram) {
+        selectSubView(outcome.openDiagram);
+      }
+    } else {
+      pushActivity('error', `Opération bloquée (${opToApply.opId}) : ${outcome.message}`);
+      onNotify(`⚠ ${outcome.message}`);
+    }
+
+    setCopilotTurns((prev) => {
+      const updated = prev.map((t) => {
+        if (t.id !== turnId || !t.operations) return t;
+        return {
+          ...t,
+          operations: t.operations.map((o) =>
+            o.opId === opId
+              ? {
+                  ...o,
+                  payload: opToApply.payload,
+                  status: outcome.ok ? ('applied' as const) : ('failed' as const),
+                  appliedMessage: outcome.message,
+                }
+              : o
+          ),
+        };
+      });
+      saveCopilotHistory(project.id, updated);
+      return updated;
+    });
+  };
+
+  const handleRejectOp = (turnId: string, opId: string) => {
+    setCopilotTurns((prev) => {
+      const updated = prev.map((t) => {
+        if (t.id !== turnId || !t.operations) return t;
+        return {
+          ...t,
+          operations: t.operations.map((o) =>
+            o.opId === opId ? { ...o, status: 'rejected' as const } : o
+          ),
+        };
+      });
+      saveCopilotHistory(project.id, updated);
+      return updated;
+    });
+    pushActivity('reject', `Opération ${opId} rejetée par l’ingénieur.`);
+  };
+
+  const handleApplyAllPending = (turnId: string) => {
+    const targetTurn = copilotTurns.find((t) => t.id === turnId);
+    if (!targetTurn?.operations) return;
+    const pending = targetTurn.operations.filter(
+      (o) =>
+        o.status === 'pending' &&
+        o.supported &&
+        o.kind !== 'unsupported_extension' &&
+        o.kind !== 'validation_finding'
+    );
+    if (pending.length === 0) return;
+
+    recordSnapshot(`Batch Copilot (${pending.length} ops)`, 'copilot-apply');
+    let curProj = project;
+    let curExt = loadExtendedSysml(project);
+    let extDirty = false;
+    let appliedCount = 0;
+    const results = new Map<string, { ok: boolean; msg: string }>();
+
+    for (const op of pending) {
+      const out = applyApprovedSysmlOperation(op, curProj, curExt);
+      results.set(op.opId, { ok: out.ok, msg: out.message });
+      if (out.ok) {
+        curProj = out.nextProject;
+        curExt = out.nextExtended;
+        if (out.extendedChanged) extDirty = true;
+        appliedCount += 1;
+      }
+    }
+
+    if (appliedCount > 0) {
+      onUpdateProject(() => curProj);
+      if (extDirty) {
+        saveExtendedSysml(project.id, curExt);
+        setExtRevision((r) => r + 1);
+      }
+      pushActivity('apply', `Lot approuvé : ${appliedCount}/${pending.length} opération(s) appliquée(s).`);
+      onNotify(`✓ ${appliedCount}/${pending.length} opération(s) SysML appliquée(s) (Undo disponible).`);
+    }
+
+    setCopilotTurns((prev) => {
+      const updated = prev.map((t) => {
+        if (t.id !== turnId || !t.operations) return t;
+        return {
+          ...t,
+          operations: t.operations.map((o) => {
+            const r = results.get(o.opId);
+            if (!r) return o;
+            return {
+              ...o,
+              status: r.ok ? ('applied' as const) : ('failed' as const),
+              appliedMessage: r.msg,
+            };
+          }),
+        };
+      });
+      saveCopilotHistory(project.id, updated);
+      return updated;
+    });
+  };
+
+  const handleRollbackSnapshot = (snapshotId: string) => {
+    const snap = versions.find((v) => v.id === snapshotId);
+    if (!snap) return;
+    onUpdateProject((prev) => ({
+      ...prev,
+      requirements: structuredClone(snap.requirements),
+      bddBlocks: structuredClone(snap.bddBlocks),
+      bddRelations: structuredClone(snap.bddRelations),
+      ibd: structuredClone(snap.ibd),
+    }));
+    saveExtendedSysml(project.id, structuredClone(snap.extended));
+    setExtRevision((r) => r + 1);
+    pushActivity('rollback', `Version restaurée : « ${snap.label} ».`);
+    onNotify(`↺ Modèle SysML restauré sur « ${snap.label} ».`);
+  };
+
+  const handleUndoLastApply = () => {
+    if (versions.length === 0) return;
+    const latest = versions[versions.length - 1];
+    handleRollbackSnapshot(latest.id);
+    setVersions((prev) => {
+      const next = prev.slice(0, -1);
+      saveSysmlVersions(project.id, next);
+      return next;
+    });
+  };
+
+  const pendingCopilotOpsCount = useMemo(
+    () =>
+      copilotTurns.reduce(
+        (acc, t) =>
+          acc +
+          (t.operations?.filter(
+            (o) =>
+              o.status === 'pending' &&
+              o.supported &&
+              o.kind !== 'unsupported_extension' &&
+              o.kind !== 'validation_finding'
+          ).length ?? 0),
+        0
+      ),
+    [copilotTurns]
+  );
 
   const handleSyncIso = () => {
     const res = syncIsoMechanismIntoSysml(project);
@@ -197,7 +573,9 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             SESSION {sessionHex}
           </span>
           <span className="hidden opacity-40 sm:inline">//</span>
-          <span className="hidden text-[#A88A50] sm:inline">SYSML v1.6 ARCHITECTURAL LAB</span>
+          <span className="hidden text-[#A88A50] sm:inline">
+            SYSML STUDIO — INTELLIGENT SYSTEMS ENGINEERING
+          </span>
           <span className="hidden opacity-40 md:inline">·</span>
           <span className="hidden truncate max-w-[240px] text-slate-400 md:inline">
             {project.name}
@@ -248,6 +626,13 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
               { id: 'uc', idx: '06', label: 'UC', Icon: Users, badge: 'acteurs' },
               { id: 'act', idx: '07', label: 'ACT', Icon: Activity, badge: 'proc.' },
               { id: 'matrix', idx: '08', label: 'Matrice', Icon: GitBranch, badge: `${validation.pkg.reqLinks.length}` },
+              {
+                id: 'copilot',
+                idx: '09',
+                label: 'Studio IA',
+                Icon: Sparkles,
+                badge: pendingCopilotOpsCount > 0 ? `${pendingCopilotOpsCount}` : '8 ét.',
+              },
             ] as const
           ).map(({ id, idx, label, Icon, badge }) => {
             const active = currentView === id;
@@ -319,6 +704,25 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             )}
             Zod {validation.zodOk ? 'OK' : `${validation.issues.length} warn`}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setCopilotDrawerOpen((v) => !v)}
+            title="Ouvrir le panneau persistant SYSML COPILOT — POWERED BY GEMINI"
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold transition cursor-pointer ${
+              copilotDrawerOpen
+                ? 'border-[#20B879] bg-[#087A50] text-white'
+                : 'border-[#20B879]/55 bg-[#063C2C]/65 text-[#7BF0BE] hover:bg-[#087A50]/50'
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            Copilot Gemini
+            {pendingCopilotOpsCount > 0 && (
+              <span className="ml-0.5 rounded bg-black/40 px-1 text-[9px] text-amber-300">
+                {pendingCopilotOpsCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -395,6 +799,40 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
           </div>
         )}
 
+        {currentView === 'copilot' && (
+          <div className="h-full overflow-y-auto p-3 lg:p-5">
+            <SysMLGuidedStudioPanel
+              project={project}
+              extended={extendedBundle}
+              brief={brief}
+              onBriefChange={handleBriefChange}
+              stage={copilotStage}
+              onStageChange={setCopilotStage}
+              mode={copilotMode}
+              onModeChange={setCopilotMode}
+              turns={copilotTurns}
+              loading={copilotLoading}
+              versions={versions}
+              activity={activity}
+              onSend={(msg, st, md) => void handleSendCopilot(msg, st, md)}
+              onCancel={handleCancelCopilot}
+              onClearHistory={handleClearCopilotHistory}
+              onApproveAndApply={handleApproveAndApplyOp}
+              onRejectOp={handleRejectOp}
+              onApplyAllPending={handleApplyAllPending}
+              onCreateManualSnapshot={(lbl) => {
+                recordSnapshot(lbl, 'manual');
+                onNotify(`✓ Instantané « ${lbl} » enregistré.`);
+              }}
+              onRollbackSnapshot={handleRollbackSnapshot}
+              onUndoLastApply={handleUndoLastApply}
+              onOpenDiagram={(d: SupportedSysmlDiagramId) => selectSubView(d)}
+              onOpenQcAudit={onOpenQcAudit}
+              onNotify={onNotify}
+            />
+          </div>
+        )}
+
         {currentView === 'req' && (
           <SysMLReqWorkshop
             project={project}
@@ -436,6 +874,7 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             }
           >
             <SysMLFullDiagramStudio
+              key={`${project.id}-${extRevision}`}
               mode={currentView}
               project={project}
               onNotify={onNotify}
@@ -842,6 +1281,28 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {/* Persistent side-by-side SYSML COPILOT — POWERED BY GEMINI drawer across all tabs */}
+      {currentView !== 'copilot' && (
+        <SysMLCopilotDrawer
+          open={copilotDrawerOpen}
+          onClose={() => setCopilotDrawerOpen(false)}
+          activeDiagram={currentView}
+          stage={copilotStage}
+          onStageChange={setCopilotStage}
+          mode={copilotMode}
+          onModeChange={setCopilotMode}
+          turns={copilotTurns}
+          loading={copilotLoading}
+          onSend={(msg, st, md) => void handleSendCopilot(msg, st, md)}
+          onCancel={handleCancelCopilot}
+          onClearHistory={handleClearCopilotHistory}
+          onApproveAndApply={handleApproveAndApplyOp}
+          onRejectOp={handleRejectOp}
+          onApplyAllPending={handleApplyAllPending}
+          onUndoLastApply={handleUndoLastApply}
+          canUndo={versions.length > 0}
+        />
       )}
     </div>
   );

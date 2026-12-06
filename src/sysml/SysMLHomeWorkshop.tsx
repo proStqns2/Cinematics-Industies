@@ -249,13 +249,16 @@ export const SysMLHomeWorkshop: React.FC<SysMLHomeWorkshopProps> = ({
             <div className="max-w-2xl">
               <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#00F5D4]">
                 <Boxes className="h-3.5 w-3.5" />
-                SI-Studio · Home Page SysML v1.6 (REQ · BDD · IBD)
+                SI-Spark · SYSML COPILOT — POWERED BY GEMINI
                 <span className="text-slate-500">|</span>
                 <span className="text-amber-300">Développement de RYAD YAZIDI</span>
               </div>
               <h1 className="mt-3 font-display text-2xl font-extrabold text-white sm:text-3xl">
-                Ingénierie Système &amp; Traçabilité — {project.name}
+                SYSML STUDIO — INTELLIGENT SYSTEMS ENGINEERING
               </h1>
+              <p className="mt-1 font-mono text-[11px] text-[#20B879]">
+                Projet actif : {project.name} · 7 diagrammes actifs (REQ · BDD · IBD · STM · SEQ · UC · ACT) · PAR extension future
+              </p>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
                 Pilotez vos <strong>exigences (`REQ`)</strong>, votre <strong>architecture de blocs (`BDD`)</strong> et vos <strong>flux Matière / Énergie / Information (`IBD`)</strong> en lien direct avec vos solides et liaisons normalisées ISO 3952.
               </p>

@@ -10,10 +10,14 @@ const app = createExpressApp({
 });
 
 export default function handler(req, res) {
-  // Ensure Express always receives the `/api/v1/...` path even after Vercel rewrite
-  if (typeof req.url === 'string' && !req.url.startsWith('/api/v1')) {
-    const clean = req.url.startsWith('/') ? req.url : `/${req.url}`;
-    req.url = `/api/v1${clean === '/' ? '/health' : clean}`;
+  // Ensure Express always receives the `/api/v1/...` or `/api/sysml-copilot` path cleanly
+  if (typeof req.url === 'string') {
+    if (req.url.startsWith('/api/sysml-copilot')) {
+      req.url = req.url.replace(/^\/api\/sysml-copilot/, '/api/v1/sysml-copilot');
+    } else if (!req.url.startsWith('/api/v1')) {
+      const clean = req.url.startsWith('/') ? req.url : `/${req.url}`;
+      req.url = `/api/v1${clean === '/' ? '/health' : clean}`;
+    }
   }
   return app(req, res);
 }

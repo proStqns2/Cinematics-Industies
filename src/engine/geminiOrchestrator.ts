@@ -1,3 +1,4 @@
+import { callServerMultiProviderLlm } from './freeLlmGateway';
 import type {
   AmbiguityFlag,
   AxisName,
@@ -195,8 +196,39 @@ export async function callGeminiStructured<T>(
   onLog?: TelemetryEmitter
 ): Promise<{ data: T; resolvedSurface: 'ai-studio' | 'vertex-express' | 'custom' }> {
   const apiKey = config.apiKey.trim();
+  const hasBinaryPart = parts.some((p) => 'inlineData' in p);
+  const joinedTextPrompt = parts
+    .map((p) => ('text' in p ? p.text : ''))
+    .filter(Boolean)
+    .join('\n\n');
+
+  // If no browser Gemini key is set, transparently attempt the server-side
+  // multi-provider gateway (Vercel GEMINI_API_KEY, FreeLLMAPI /v1, or BYOK session tokens)
   if (!apiKey) {
-    throw new Error('Clé API Gemini manquante. Ouvrez le Panneau de Commandement API.');
+    if (!hasBinaryPart && joinedTextPrompt.trim()) {
+      onLog?.(
+        'SYSTEM',
+        'info',
+        'Aucune clé Gemini locale — tentative via passerelle serveur multi-fournisseurs (FreeLLMAPI / Gemini env)…'
+      );
+      const routed = await callServerMultiProviderLlm({
+        systemInstruction,
+        userPrompt: joinedTextPrompt,
+        expectJson: true,
+        preferredModel: config.model,
+      });
+      if (routed.ok && routed.text) {
+        onLog?.(
+          'SYSTEM',
+          'success',
+          `Réponse structurée via ${routed.providerName || routed.provider} (${routed.model}, ${routed.latencyMs ?? 0} ms).`
+        );
+        return { data: parseJsonRobust<T>(routed.text), resolvedSurface: 'custom' };
+      }
+    }
+    throw new Error(
+      'Aucune clé API configurée. Ajoutez GEMINI_API_KEY côté serveur ou configurez un fournisseur gratuit dans Doom Spark → API Router.'
+    );
   }
 
   const candidateSurfaces: Array<'ai-studio' | 'vertex-express' | 'custom'> =
@@ -304,6 +336,27 @@ export async function callGeminiStructured<T>(
           break;
         }
       }
+    }
+  }
+  // Automatic multi-provider failover (FreeLLMAPI / Groq / OpenRouter / Cerebras / etc.) on text calls
+  if (!hasBinaryPart && joinedTextPrompt.trim()) {
+    onLog?.(
+      'SYSTEM',
+      'warn',
+      'Cascade Gemini directe épuisée — bascule automatique vers le routeur FreeLLMAPI (/api/v1/llm/route)…'
+    );
+    const routed = await callServerMultiProviderLlm({
+      systemInstruction,
+      userPrompt: joinedTextPrompt,
+      expectJson: true,
+    });
+    if (routed.ok && routed.text) {
+      onLog?.(
+        'SYSTEM',
+        'success',
+        `Failover réussi via ${routed.providerName || routed.provider} (${routed.model}).`
+      );
+      return { data: parseJsonRobust<T>(routed.text), resolvedSurface: 'custom' };
     }
   }
   throw lastError;

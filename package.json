@@ -11,6 +11,7 @@
     "server": "node src/server/standalone.mjs",
     "api:express": "node src/server/expressServer.mjs",
     "test:express": "node --test tests/v6-express-and-solvers.test.mjs",
+    "test:v8": "node --test tests/v8-sysml-copilot-and-llm.test.mjs",
     "typecheck": "tsc -b --noEmit",
     "nx:projects": "nx show projects",
     "nx:typecheck": "nx run si-studio-web:typecheck",
