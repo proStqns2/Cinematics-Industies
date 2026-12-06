@@ -1,117 +1,395 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { WorkshopId } from '../../types/mecha';
 
-export type SiStudioThemeMode = 'si-studio' | 'si-spark';
+export type SiThemeMode = 'si-studio' | 'si-spark';
 
-export interface SparkTransitionState {
-  active: boolean;
-  direction: 'to-spark' | 'to-studio';
-  nonce: number;
+export interface PageTransitionMeta {
+  code: string;
+  eyebrow: string;
+  titleLead: string;
+  titleAccent: string;
+  subtitle: string;
+  accentHex: string;
+  secondaryHex: string;
+  isSpark: boolean;
+  workshopId?: WorkshopId;
 }
 
-const STORAGE_KEY = 'si_studio_theme_mode_v1';
-const PIN_STORAGE_KEY = 'si_studio_theme_pin_spark_v1';
-const TRANSITION_TO_DOOM_MS = 1150;
-const TRANSITION_TO_STUDIO_MS = 620;
+export interface ThemeTransitionState {
+  active: boolean;
+  target: SiThemeMode;
+  phase: 'in' | 'hold' | 'out';
+  id: number;
+  durationMs: number;
+  meta: PageTransitionMeta;
+}
 
-/**
- * Gère la bascule de thème & la transition cinématique premium entre
- * `SI-Spark` (mode ingénierie standard cyan/obsidienne) et
- * `Doom Spark — DOOM INTELLIGENCE LAB` (métal brossé / obsidienne / émeraude / or antique).
- */
+const STORAGE_THEME_KEY = 'si_studio_theme_v1';
+const STORAGE_PIN_KEY = 'si_studio_theme_pin_spark_v1';
+
+/** Duration requested by the user: smooth, refined 2.0 second page-opening animation */
+export const PAGE_TRANSITION_DURATION_MS = 2000;
+
+export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = {
+  home: {
+    code: '00 // ACCUEIL',
+    eyebrow: 'SI-STUDIO · DÉVELOPPEMENT DE RYAD YAZIDI',
+    titleLead: 'SI-',
+    titleAccent: 'STUDIO',
+    subtitle: 'Ingénierie Mécanique ISO 3952 · SysML Studio · System Design 2D/3D · SI-Spark IA',
+    accentHex: '#00F5D4',
+    secondaryHex: '#F59E0B',
+    isSpark: false,
+    workshopId: 'home',
+  },
+  spark: {
+    code: '01 // FORGE IA',
+    eyebrow: 'SANCTUM IA · LATVERIA ENGINE · 12 AGENTS & 14 PROVIDERS',
+    titleLead: 'SI-',
+    titleAccent: 'SPARK',
+    subtitle: 'Prompt ou image → Schémas ISO 3952, Suite SysML, Architecture System Design 2D/3D',
+    accentHex: '#20B879',
+    secondaryHex: '#C9AD72',
+    isSpark: true,
+    workshopId: 'spark',
+  },
+  kinematics: {
+    code: '02 // DRAFTING ISO 3952',
+    eyebrow: 'ATELIER DE CONCEPTION CINÉMATIQUE · STYLE SCHEMA-CINEMATIQUE',
+    titleLead: 'CINÉMATIQUE ',
+    titleAccent: 'ISO 3952',
+    subtitle: 'Créez votre schéma 2D/3D librement · 20 liaisons · Palette Ctrl+K · Solveur temps réel',
+    accentHex: '#00F5D4',
+    secondaryHex: '#38BDF8',
+    isSpark: false,
+    workshopId: 'kinematics',
+  },
+  joints: {
+    code: '03 // TORSEURS & MOBILITÉ',
+    eyebrow: 'BIBLIOTHÈQUE NORMALISÉE · DEGRÉS DE LIBERTÉ & HYPERSTATICITÉ',
+    titleLead: '20 LIAISONS ',
+    titleAccent: '& TORSEURS',
+    subtitle: 'Édition des repères, mobilités Grubler/Kutzbach et torseurs cinématiques / statiques',
+    accentHex: '#22D3EE',
+    secondaryHex: '#A88A50',
+    isSpark: false,
+    workshopId: 'joints',
+  },
+  ingestion: {
+    code: '04 // INGESTION MÉDIA',
+    eyebrow: 'VISION MULTIMODALE · CROQUIS · PHOTOS · VIDÉO · CAO',
+    titleLead: 'INGESTION ',
+    titleAccent: 'MÉDIA',
+    subtitle: 'Importez une photo, un schéma ou un cahier des charges pour extraire votre système',
+    accentHex: '#F59E0B',
+    secondaryHex: '#00F5D4',
+    isSpark: false,
+    workshopId: 'ingestion',
+  },
+  'sysml-home': {
+    code: '05 // SYSML STUDIO',
+    eyebrow: 'INTELLIGENT SYSTEMS ENGINEERING · COPILOT POWERED BY GEMINI',
+    titleLead: 'SYSML ',
+    titleAccent: 'STUDIO',
+    subtitle: 'Architecture Wireframe & Béton · 7 diagrammes normalisés · 8 étapes guidées',
+    accentHex: '#20B879',
+    secondaryHex: '#38BDF8',
+    isSpark: false,
+    workshopId: 'sysml-home',
+  },
+  'sysml-req': {
+    code: '05A // SYSML [REQ]',
+    eyebrow: 'SYSML STUDIO · EXIGENCES & TRAÇABILITÉ',
+    titleLead: 'EXIGENCES ',
+    titleAccent: '[REQ]',
+    subtitle: 'Définissez les exigences fonctionnelles, contraintes et liens verify / refine',
+    accentHex: '#F59E0B',
+    secondaryHex: '#20B879',
+    isSpark: false,
+    workshopId: 'sysml-req',
+  },
+  'sysml-bdd': {
+    code: '05B // SYSML [BDD]',
+    eyebrow: 'SYSML STUDIO · DÉFINITION DE BLOCS',
+    titleLead: 'BLOCS ',
+    titleAccent: '[BDD]',
+    subtitle: 'Structurez la hiérarchie, les propriétés, opérations et compositions système',
+    accentHex: '#38BDF8',
+    secondaryHex: '#20B879',
+    isSpark: false,
+    workshopId: 'sysml-bdd',
+  },
+  'sysml-ibd': {
+    code: '05C // SYSML [IBD]',
+    eyebrow: 'SYSML STUDIO · FLUX & CONNECTEURS INTERNES',
+    titleLead: 'BLOC INTERNE ',
+    titleAccent: '[IBD]',
+    subtitle: 'Reliez les ports de flux matière, énergie et information entre composants',
+    accentHex: '#20B879',
+    secondaryHex: '#00F5D4',
+    isSpark: false,
+    workshopId: 'sysml-ibd',
+  },
+  'sysml-stm': {
+    code: '05D // SYSML [STM]',
+    eyebrow: 'SYSML STUDIO · COMPORTEMENT DYNAMIQUE',
+    titleLead: 'ÉTATS ',
+    titleAccent: '[STM]',
+    subtitle: 'Modélisez les états, transitions, gardes et événements du système',
+    accentHex: '#A78BFA',
+    secondaryHex: '#20B879',
+    isSpark: false,
+    workshopId: 'sysml-stm',
+  },
+  'sysml-seq': {
+    code: '05E // SYSML [SEQ]',
+    eyebrow: 'SYSML STUDIO · INTERACTIONS TEMPORELLES',
+    titleLead: 'SÉQUENCE ',
+    titleAccent: '[SEQ]',
+    subtitle: 'Ordonnancez les messages synchrones et asynchrones entre lignes de vie',
+    accentHex: '#38BDF8',
+    secondaryHex: '#A78BFA',
+    isSpark: false,
+    workshopId: 'sysml-seq',
+  },
+  'sysml-uc': {
+    code: '05F // SYSML [UC]',
+    eyebrow: 'SYSML STUDIO · BESOINS & ACTEURS',
+    titleLead: 'CAS D’USAGE ',
+    titleAccent: '[UC]',
+    subtitle: 'Cartographiez les acteurs externes, missions système, include et extend',
+    accentHex: '#34D399',
+    secondaryHex: '#38BDF8',
+    isSpark: false,
+    workshopId: 'sysml-uc',
+  },
+  'sysml-act': {
+    code: '05G // SYSML [ACT]',
+    eyebrow: 'SYSML STUDIO · FLUX D’ACTIVITÉS',
+    titleLead: 'ACTIVITÉ ',
+    titleAccent: '[ACT]',
+    subtitle: 'Décrivez les actions, décisions, forks et couloirs opérationnels',
+    accentHex: '#FB923C',
+    secondaryHex: '#20B879',
+    isSpark: false,
+    workshopId: 'sysml-act',
+  },
+  'system-design': {
+    code: '06 // SYSTEM DESIGN',
+    eyebrow: 'REACT FLOW 2D · THREE.JS 3D · 10 BASES DE DONNÉES · ERASER DSL',
+    titleLead: 'SYSTEM ',
+    titleAccent: 'DESIGN',
+    subtitle: 'Concevez votre topologie cloud, microservices, bases SQL/NoSQL et graphes LangGraph',
+    accentHex: '#38BDF8',
+    secondaryHex: '#00F5D4',
+    isSpark: false,
+    workshopId: 'system-design',
+  },
+  workspace: {
+    code: '07 // MULTI-WORK CLOUD',
+    eyebrow: 'SUPABASE POSTGRESQL · SYNC LIVE YJS CRDT',
+    titleLead: 'MULTI-WORK ',
+    titleAccent: 'CLOUD',
+    subtitle: 'Collaboration temps réel, workspaces partagés et historique de vos projets',
+    accentHex: '#00F5D4',
+    secondaryHex: '#20B879',
+    isSpark: false,
+    workshopId: 'workspace',
+  },
+  export: {
+    code: '08 // DOSSIER & EXPORTS',
+    eyebrow: 'RAPPORT INGÉNIEUR · SVG · JSON · XMI · PYTHON · MARKDOWN',
+    titleLead: 'DOSSIER ',
+    titleAccent: '& EXPORTS',
+    subtitle: 'Générez la note de calcul complète, l’audit QC et les livrables normalisés',
+    accentHex: '#C9AD72',
+    secondaryHex: '#00F5D4',
+    isSpark: false,
+    workshopId: 'export',
+  },
+};
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getWorkshopGroup(w: WorkshopId): string {
+  if (w.startsWith('sysml-')) return 'sysml';
+  return w;
+}
+
+function readStoredPin(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_PIN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function useSiStudioTheme() {
-  const [theme, setThemeState] = useState<SiStudioThemeMode>(() => {
-    if (typeof window === 'undefined') return 'si-studio';
+  const [pinSparkTheme, setPinSparkThemeState] = useState<boolean>(readStoredPin);
+  const [theme, setThemeState] = useState<SiThemeMode>(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (readStoredPin()) return 'si-spark';
+      const saved = localStorage.getItem(STORAGE_THEME_KEY);
       return saved === 'si-spark' ? 'si-spark' : 'si-studio';
     } catch {
       return 'si-studio';
     }
   });
 
-  const [pinSparkTheme, setPinSparkTheme] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(PIN_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const [transition, setTransition] = useState<SparkTransitionState>({
+  const [transition, setTransition] = useState<ThemeTransitionState>({
     active: false,
-    direction: 'to-spark',
-    nonce: 0,
+    target: 'si-studio',
+    phase: 'out',
+    id: 0,
+    durationMs: PAGE_TRANSITION_DURATION_MS,
+    meta: WORKSHOP_TRANSITION_META.home,
   });
 
-  const timerRef = useRef<number | null>(null);
+  const timersRef = useRef<number[]>([]);
+  const transitionIdRef = useRef(0);
 
+  const clearTimers = useCallback(() => {
+    for (const t of timersRef.current) window.clearTimeout(t);
+    timersRef.current = [];
+  }, []);
+
+  const dismissTransition = useCallback(() => {
+    clearTimers();
+    setTransition((prev) => (prev.active ? { ...prev, active: false, phase: 'out' } : prev));
+  }, [clearTimers]);
+
+  // Reflect active theme onto <html> so all CSS tokens respond cleanly
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.setAttribute('data-si-theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch {
       // ignore storage quota errors
     }
   }, [theme]);
 
+  // Allow instant skip with Escape key
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!transition.active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissTransition();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [transition.active, dismissTransition]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  const setPinSparkTheme = useCallback((pinned: boolean) => {
+    setPinSparkThemeState(pinned);
     try {
-      window.localStorage.setItem(PIN_STORAGE_KEY, pinSparkTheme ? '1' : '0');
+      localStorage.setItem(STORAGE_PIN_KEY, pinned ? 'true' : 'false');
     } catch {
       // ignore
     }
-  }, [pinSparkTheme]);
+  }, []);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null && typeof window !== 'undefined') {
-        window.clearTimeout(timerRef.current);
+  const runOverlay = useCallback(
+    (nextTheme: SiThemeMode, meta: PageTransitionMeta, durationMs = PAGE_TRANSITION_DURATION_MS) => {
+      clearTimers();
+      setThemeState(nextTheme);
+
+      if (prefersReducedMotion()) {
+        setTransition((prev) => ({
+          ...prev,
+          active: false,
+          target: nextTheme,
+          meta,
+          phase: 'out',
+        }));
+        return;
       }
-    };
-  }, []);
 
-  const triggerTransition = useCallback((nextTheme: SiStudioThemeMode) => {
-    const direction = nextTheme === 'si-spark' ? 'to-spark' : 'to-studio';
-    if (timerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+      const id = ++transitionIdRef.current;
+      const inMs = Math.round(durationMs * 0.16);   // ~320ms smooth veil entrance
+      const holdMs = Math.round(durationMs * 0.72); // ~1440ms crisp editorial reveal & progress
+      const endMs = durationMs;                     // 2000ms complete graceful dissolve
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      setTransition({ active: true, target: nextTheme, phase: 'in', id, durationMs, meta });
 
-    setThemeState(nextTheme);
-    if (reducedMotion) {
-      setTransition((prev) => ({ active: false, direction, nonce: prev.nonce + 1 }));
-      return;
-    }
+      const t1 = window.setTimeout(() => {
+        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'hold' } : prev));
+      }, inMs);
 
-    const duration = direction === 'to-spark' ? TRANSITION_TO_DOOM_MS : TRANSITION_TO_STUDIO_MS;
-    setTransition((prev) => ({ active: true, direction, nonce: prev.nonce + 1 }));
-    if (typeof window !== 'undefined') {
-      timerRef.current = window.setTimeout(() => {
-        setTransition((prev) => ({ ...prev, active: false }));
-        timerRef.current = null;
-      }, duration);
-    }
-  }, []);
+      const t2 = window.setTimeout(() => {
+        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'out' } : prev));
+      }, holdMs);
 
-  const activateSparkTheme = useCallback(() => {
-    triggerTransition('si-spark');
-  }, [triggerTransition]);
+      const t3 = window.setTimeout(() => {
+        setTransition((prev) => (prev.id === id ? { ...prev, active: false } : prev));
+      }, endMs);
+
+      timersRef.current = [t1, t2, t3];
+    },
+    [clearTimers]
+  );
+
+  const triggerTransition = useCallback(
+    (next: SiThemeMode) => {
+      const meta = next === 'si-spark' ? WORKSHOP_TRANSITION_META.spark : WORKSHOP_TRANSITION_META.home;
+      runOverlay(next, meta, PAGE_TRANSITION_DURATION_MS);
+    },
+    [runOverlay]
+  );
+
+  /**
+   * Triggers the refined 2.0s page-opening transition when opening any distinct page/workshop.
+   * Intra-SysML tab switches (e.g. req -> bdd) stay snappy unless entering SysML from outside.
+   */
+  const triggerPageTransition = useCallback(
+    (nextWorkshop: WorkshopId, prevWorkshop?: WorkshopId) => {
+      const nextTheme: SiThemeMode =
+        nextWorkshop === 'spark' ? 'si-spark' : pinSparkTheme ? 'si-spark' : 'si-studio';
+
+      if (prevWorkshop && prevWorkshop === nextWorkshop) {
+        setThemeState(nextTheme);
+        return;
+      }
+
+      // When switching between sub-diagrams inside SysML Studio, keep editing instantaneous
+      if (
+        prevWorkshop &&
+        getWorkshopGroup(prevWorkshop) === 'sysml' &&
+        getWorkshopGroup(nextWorkshop) === 'sysml'
+      ) {
+        setThemeState(nextTheme);
+        return;
+      }
+
+      const meta = WORKSHOP_TRANSITION_META[nextWorkshop] ?? WORKSHOP_TRANSITION_META.home;
+      runOverlay(nextTheme, meta, PAGE_TRANSITION_DURATION_MS);
+    },
+    [pinSparkTheme, runOverlay]
+  );
+
+  const activateSparkTheme = useCallback(
+    (forceReplay = false) => {
+      if (theme === 'si-spark' && !forceReplay) return;
+      runOverlay('si-spark', WORKSHOP_TRANSITION_META.spark, PAGE_TRANSITION_DURATION_MS);
+    },
+    [theme, runOverlay]
+  );
 
   const restoreStudioTheme = useCallback(
-    (force = false) => {
+    (force = false, targetWorkshop?: WorkshopId) => {
       if (!force && pinSparkTheme) return;
       if (theme === 'si-spark') {
-        triggerTransition('si-studio');
+        const meta = targetWorkshop
+          ? WORKSHOP_TRANSITION_META[targetWorkshop]
+          : WORKSHOP_TRANSITION_META.home;
+        runOverlay('si-studio', meta, PAGE_TRANSITION_DURATION_MS);
       }
     },
-    [pinSparkTheme, theme, triggerTransition]
+    [pinSparkTheme, theme, runOverlay]
   );
 
   const toggleTheme = useCallback(() => {
@@ -121,7 +399,7 @@ export function useSiStudioTheme() {
     } else {
       triggerTransition('si-spark');
     }
-  }, [theme, triggerTransition]);
+  }, [theme, setPinSparkTheme, triggerTransition]);
 
   return {
     theme,
@@ -131,6 +409,8 @@ export function useSiStudioTheme() {
     transition,
     activateSparkTheme,
     restoreStudioTheme,
+    triggerPageTransition,
+    dismissTransition,
     toggleTheme,
     setThemeSilent: setThemeState,
   };

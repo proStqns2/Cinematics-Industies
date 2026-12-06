@@ -69,7 +69,7 @@ import {
   type UserProfile,
 } from './engine/supabaseWorkspace';
 
-import { TopNavHeader } from './components/TopNavHeader';
+import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { AuthModal } from './components/AuthModal';
 import { TelemetryConsole } from './components/TelemetryConsole';
 import { GeminiCommandModal } from './components/GeminiCommandModal';
@@ -142,20 +142,73 @@ const INITIAL_PROGRESS: PipelineProgress = {
 };
 
 export const App: React.FC = () => {
-  // Multi-Work simultaneous open project tabs
+  // Multi-Work simultaneous open project tabs — creation-first clean project if no saved snapshot
   const [openTabs, setOpenTabs] = useState<OpenWorkTab[]>(() => {
-    const initial = loadProjectSnapshot() ?? cloneProject(DEMO_SYSTEMS[0]);
+    const initial = loadProjectSnapshot() ?? createBlankKinematicProject('Nouveau Projet SI-STUDIO');
     return [{ tabId: 'tab-init', project: initial, dirty: false }];
   });
   const [activeTabId, setActiveTabId] = useState<string>('tab-init');
+
+  // Real live heartbeat against Express 5 backend (/api/v1/health + /api/v1/llm/providers)
+  const [backendHealth, setBackendHealth] = useState<BackendHealthSnapshot>({
+    status: 'checking',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const probeBackend = async () => {
+      const started = performance.now();
+      try {
+        const res = await fetch('/api/v1/health', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const health = (await res.json()) as { ok?: boolean; node?: string };
+        let configuredProviders = 0;
+        let totalProviders = 14;
+        try {
+          const pRes = await fetch('/api/v1/llm/providers', { cache: 'no-store' });
+          if (pRes.ok) {
+            const pJson = (await pRes.json()) as {
+              configuredCount?: number;
+              totalProviders?: number;
+            };
+            if (typeof pJson.configuredCount === 'number') {
+              configuredProviders = pJson.configuredCount;
+            }
+            if (typeof pJson.totalProviders === 'number') {
+              totalProviders = pJson.totalProviders;
+            }
+          }
+        } catch {
+          // keep defaults if providers sub-route is unavailable
+        }
+        if (!cancelled) {
+          setBackendHealth({
+            status: health.ok ? 'online' : 'offline',
+            latencyMs: Math.max(1, Math.round(performance.now() - started)),
+            node: health.node,
+            configuredProviders,
+            totalProviders,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setBackendHealth({ status: 'offline' });
+        }
+      }
+    };
+    void probeBackend();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Default to the high-design Home Page with horizontal top navigation
   const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>('home');
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
-  // ISO 3952 Diagram Builder state + Undo / Redo stacks
-  const [builderOpen, setBuilderOpen] = useState(false);
+  // ISO 3952 Diagram Builder state + Undo / Redo stacks (open by default on a blank sheet)
+  const [builderOpen, setBuilderOpen] = useState(true);
   const [initialBuilderJoint, setInitialBuilderJoint] = useState<JointType | undefined>(undefined);
   const [undoStack, setUndoStack] = useState<MechaProject[]>([]);
   const [redoStack, setRedoStack] = useState<MechaProject[]>([]);
@@ -207,14 +260,14 @@ export const App: React.FC = () => {
       agent: 'SYSTEM',
       level: 'humor',
       message:
-        'Cinematics Industries v2 initialisé — ISO 3952, Spark IA, SysML & Multi-Work Cloud prêts.',
+        'SI-STUDIO initialisé — ISO 3952 (20 liaisons), SysML Studio (7 diagrammes), System Design 2D/3D, SI-Spark IA & Express 5 prêts.',
     },
     {
       id: 'boot-2',
       timestamp: nowStamp(),
       agent: 'CINÉMATIQUE',
       level: 'success',
-      message: '8 solveurs analytiques animés chargés (dont Croix de Malte, Came, Whitworth, Genouillère).',
+      message: 'Feuille de création libre active — utilisez Ctrl+K ou ouvrez SI-Spark pour générer votre propre système.',
     },
   ]);
 
@@ -815,14 +868,15 @@ export const App: React.FC = () => {
     setCopilotOpen(true);
   };
 
-  const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('home');
+  const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('forge');
   const [sparkModeToken, setSparkModeToken] = useState(0);
   const [sparkCliPrompt, setSparkCliPrompt] = useState('');
   const {
     isSparkTheme,
     transition: sparkTransition,
-    activateSparkTheme,
     restoreStudioTheme,
+    triggerPageTransition,
+    dismissTransition,
     toggleTheme,
   } = useSiStudioTheme();
 
@@ -842,29 +896,29 @@ export const App: React.FC = () => {
 
   const handleSelectWorkshop = useCallback(
     (next: WorkshopId) => {
-      if (next === 'spark') {
-        activateSparkTheme();
-      } else if (activeWorkshop === 'spark') {
-        restoreStudioTheme();
-      }
+      triggerPageTransition(next, activeWorkshop);
       setActiveWorkshop(next);
     },
-    [activeWorkshop, activateSparkTheme, restoreStudioTheme]
+    [activeWorkshop, triggerPageTransition]
+  );
+
+  const handleOpenSparkMode = useCallback(
+    (mode: SparkStudioMode) => {
+      triggerPageTransition('spark', activeWorkshop);
+      setSparkInitialMode(mode);
+      setSparkModeToken((n) => n + 1);
+      setActiveWorkshop('spark');
+    },
+    [activeWorkshop, triggerPageTransition]
   );
 
   const handleActivateSpark = useCallback(() => {
-    activateSparkTheme();
-    setSparkInitialMode('forge');
-    setSparkModeToken((n) => n + 1);
-    setActiveWorkshop('spark');
-  }, [activateSparkTheme]);
+    handleOpenSparkMode('forge');
+  }, [handleOpenSparkMode]);
 
   const handleOpenLiveCommandDeck = useCallback(() => {
-    activateSparkTheme();
-    setSparkInitialMode('live');
-    setSparkModeToken((n) => n + 1);
-    setActiveWorkshop('spark');
-  }, [activateSparkTheme]);
+    handleOpenSparkMode('live');
+  }, [handleOpenSparkMode]);
 
   // Auto-join ?room=SI-XXXX collaborative link & subscribe to full-project Yjs CRDT sync
   useEffect(() => {
@@ -904,13 +958,14 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100">
-      <SparkTransitionOverlay transition={sparkTransition} />
-      {/* HORIZONTAL TOP NAVIGATION BAR (SI-Studio · Développement de RYAD YAZIDI) */}
+      <SparkTransitionOverlay transition={sparkTransition} onDismiss={dismissTransition} />
+      {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
         activeWorkshop={activeWorkshop}
         analysis={analysis}
         auditReport={auditReport}
         liveWorkersController={liveWorkersController}
+        backendHealth={backendHealth}
         isSparkTheme={isSparkTheme}
         onActivateSpark={handleActivateSpark}
         onToggleTheme={toggleTheme}
@@ -1084,22 +1139,28 @@ export const App: React.FC = () => {
                 userDisplayName={userProfile?.display_name || userEmail?.split('@')[0] || null}
                 hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
                 openTabCount={openTabs.length}
+                backendHealth={backendHealth}
                 onNavigate={handleSelectWorkshop}
-                onOpenProject={(demo, openB) =>
-                  openProjectInTab(demo, {
+                onOpenProject={(created, openB) => {
+                  triggerPageTransition('kinematics', activeWorkshop);
+                  openProjectInTab(created, {
                     targetWorkshop: 'kinematics',
                     openBuilder: Boolean(openB),
                     replaceActiveIfClean: true,
-                  })
-                }
-                onStartBlankBuilder={(preselect) =>
+                  });
+                }}
+                onStartBlankBuilder={(preselect) => {
+                  triggerPageTransition('kinematics', activeWorkshop);
                   openProjectInTab(createBlankKinematicProject('Nouveau Schéma ISO 3952'), {
                     targetWorkshop: 'kinematics',
                     openBuilder: true,
                     preselectJoint: preselect,
-                  })
-                }
+                  });
+                }}
                 onOpenAuthModal={() => setAuthModalOpen(true)}
+                onOpenConsole={() => setConsoleOpen(true)}
+                onOpenCopilot={() => setCopilotOpen(true)}
+                onOpenSparkMode={handleOpenSparkMode}
               />
               <EngineeringOverviewStrip
                 project={project}
@@ -1240,6 +1301,7 @@ export const App: React.FC = () => {
           )}
 
           {activeWorkshop === 'kinematics' && (
+            <div className="si-schema-drafting h-full w-full overflow-hidden">
             <KinematicWorkshop
               project={project}
               analysis={analysis}
@@ -1258,7 +1320,7 @@ export const App: React.FC = () => {
                   openBuilder: true,
                 })
               }
-              onOpenPySpark={() => setActiveWorkshop('spark')}
+              onOpenPySpark={() => handleOpenSparkMode('pyspark')}
               onNewBlank={() =>
                 openProjectInTab(createBlankKinematicProject(`Schéma ISO #${openTabs.length + 1}`), {
                   targetWorkshop: 'kinematics',
@@ -1277,13 +1339,15 @@ export const App: React.FC = () => {
               }}
               onOpenJointWorkshop={(jid) => {
                 setSelectedJointId(jid);
-                setActiveWorkshop('joints');
+                handleSelectWorkshop('joints');
               }}
               onNotify={notify}
             />
+            </div>
           )}
 
           {activeWorkshop === 'joints' && (
+            <div className="si-schema-drafting h-full w-full overflow-hidden">
             <JointGraphWorkshop
               project={project}
               analysis={analysis}
@@ -1294,6 +1358,7 @@ export const App: React.FC = () => {
               onUpdateProject={handleUpdateProject}
               onNotify={notify}
             />
+            </div>
           )}
 
           {isSysmlWorkspace && (
@@ -1315,7 +1380,7 @@ export const App: React.FC = () => {
           )}
 
           {activeWorkshop === 'system-design' && (
-            <div className="h-full overflow-y-auto px-3 py-3 lg:px-5 lg:py-4">
+            <div className="si-system-design-bg h-full overflow-y-auto px-3 py-3 lg:px-5 lg:py-4">
               <SystemDesignWorkshop
                 project={project}
                 geminiConfig={geminiConfig}
@@ -1327,14 +1392,16 @@ export const App: React.FC = () => {
           )}
 
           {activeWorkshop === 'export' && (
-            <ExportDossierWorkshop
-              project={project}
-              analysis={analysis}
-              health={health}
-              onImportMechaJson={handleImportMechaJson}
-              onNavigateWorkshop={setActiveWorkshop}
-              onNotify={notify}
-            />
+            <div className="si-system-design-bg h-full overflow-y-auto">
+              <ExportDossierWorkshop
+                project={project}
+                analysis={analysis}
+                health={health}
+                onImportMechaJson={handleImportMechaJson}
+                onNavigateWorkshop={handleSelectWorkshop}
+                onNotify={notify}
+              />
+            </div>
           )}
             </Suspense>
           </WorkshopErrorBoundary>
@@ -1388,10 +1455,7 @@ export const App: React.FC = () => {
           onOpenApiModal={() => setApiModalOpen(true)}
           onRunSparkPrompt={(promptText) => {
             setSparkCliPrompt(promptText);
-            activateSparkTheme();
-            setSparkInitialMode('forge');
-            setSparkModeToken((n) => n + 1);
-            setActiveWorkshop('spark');
+            handleOpenSparkMode('forge');
           }}
         />
       )}

@@ -85,9 +85,10 @@ export const EngineeringOverviewStrip: React.FC<EngineeringOverviewStripProps> =
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
-      <div className="si-hairline-top overflow-hidden rounded-2xl border border-[#a3afbf]/18 bg-[#181D25]/92 p-4 shadow-[0_8px_32px_-8px_rgba(0,0,0,0.55)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#a3afbf]/14 pb-3">
+    <div className="bg-[#040810] pb-12 pt-8">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <div className="overflow-hidden rounded-3xl border border-slate-800/90 bg-[#080f1d]/92 p-5 shadow-[0_18px_48px_-16px_rgba(0,0,0,0.75)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <SiBadge tone="cyan" dot>
               SI-STUDIO · ENGINEERING INTELLIGENCE PLATFORM
@@ -350,6 +351,7 @@ export const EngineeringOverviewStrip: React.FC<EngineeringOverviewStripProps> =
           />
         </Suspense>
       </SiModal>
+      </div>
     </div>
   );
 };

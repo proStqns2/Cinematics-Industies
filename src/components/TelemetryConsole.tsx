@@ -242,7 +242,7 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
         { kind: 'out', text: `  ${MUSE_INSTALL_PS1}` },
         {
           kind: 'muted',
-          text: 'Dans SI-Spark, utilisez directement les commandes locales ci-dessous (tapez "help").',
+          text: 'Dans SI-STUDIO, utilisez directement les commandes locales ci-dessous (tapez "help").',
         },
       ]);
       return;
@@ -250,15 +250,17 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
 
     if (lower === 'help' || lower === '?' || lower === '--help') {
       pushCli([
-        { kind: 'ok', text: '── COMMANDES MUSE CLI · SI-SPARK ──' },
+        { kind: 'ok', text: '── COMMANDES MUSE CLI · SI-STUDIO ──' },
         { kind: 'out', text: '  status              État projet actif, Gemini API, m/h, score SysML' },
         { kind: 'out', text: '  analyze             Calcul détaillé mobilité & hyperstaticité (ISO 3952)' },
         { kind: 'out', text: '  joints              Lister les 20 liaisons mécaniques NF EN ISO 3952' },
         { kind: 'out', text: '  sysml audit         Score & diagnostics qualité des 7 diagrammes SysML' },
         { kind: 'out', text: '  api health          Requête live GET /api/v1/health (Express 5)' },
+        { kind: 'out', text: '  api providers       Lister les 14 providers LLM configurés (/api/v1/llm/providers)' },
+        { kind: 'out', text: '  copilot <question>  Tester POST /api/sysml-copilot sur le projet actif' },
         { kind: 'out', text: '  api key             Ouvrir le coffre AES-GCM de clé API Gemini' },
         { kind: 'out', text: '  open <atelier>      Ouvrir: home|kinematics|joints|sysml|sd|spark|export' },
-        { kind: 'out', text: '  spark <prompt>      Lancer une génération dans Doom Spark' },
+        { kind: 'out', text: '  spark <prompt>      Lancer une génération dans SI-Spark' },
         { kind: 'out', text: '  install             Copier: irm https://dev.meta.ai/install.ps1 | iex' },
         { kind: 'out', text: '  clear               Effacer l’écran du terminal' },
       ]);
@@ -377,6 +379,114 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
       return;
     }
 
+    if (lower === 'api providers' || lower === 'providers') {
+      setCliBusy(true);
+      try {
+        const t0 = performance.now();
+        const res = await fetch('/api/v1/llm/providers');
+        const ms = Math.round(performance.now() - t0);
+        if (!res.ok) {
+          pushCli([{ kind: 'err', text: `GET /api/v1/llm/providers → HTTP ${res.status} (${ms} ms)` }]);
+        } else {
+          const data = (await res.json()) as {
+            totalProviders?: number;
+            configuredCount?: number;
+            activeGeminiModel?: string;
+            providers?: Array<{ id: string; label: string; configured?: boolean }>;
+          };
+          const configuredNames = (data.providers ?? [])
+            .filter((p) => p.configured)
+            .map((p) => p.id);
+          pushCli([
+            {
+              kind: 'ok',
+              text: `GET /api/v1/llm/providers → 200 OK (${ms} ms) · ${data.configuredCount ?? 0}/${data.totalProviders ?? 14} configuré(s) · Gemini défaut : ${data.activeGeminiModel ?? 'gemini-2.5-flash'}`,
+            },
+            {
+              kind: 'out',
+              text:
+                configuredNames.length > 0
+                  ? `  Actifs côté serveur : ${configuredNames.join(', ')}`
+                  : '  Aucune clé serveur configurée — repli déterministe local actif (ou ajoutez une clé dans SI-Spark → API Router).',
+            },
+          ]);
+        }
+      } catch (err) {
+        pushCli([
+          {
+            kind: 'err',
+            text: `Impossible de joindre /api/v1/llm/providers : ${err instanceof Error ? err.message : 'erreur réseau'}`,
+          },
+        ]);
+      } finally {
+        setCliBusy(false);
+      }
+      return;
+    }
+
+    if (lower.startsWith('copilot ')) {
+      const q = normalized.slice('copilot '.length).trim();
+      if (!q) {
+        pushCli([{ kind: 'warn', text: 'Usage : copilot <question sur votre modèle SysML>' }]);
+        return;
+      }
+      setCliBusy(true);
+      try {
+        const t0 = performance.now();
+        const res = await fetch('/api/sysml-copilot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stage: 1,
+            action: 'chat',
+            message: q,
+            projectContext: {
+              id: project?.id ?? 'cli-project',
+              name: project?.name ?? 'Projet SI-STUDIO',
+              description: project?.sourceSummary || project?.subtitle || project?.domain || '',
+              solidsCount: project?.solids.length ?? 0,
+              jointsCount: project?.joints.length ?? 0,
+              requirements: (project?.requirements ?? []).slice(0, 12).map((r) => ({
+                id: r.id,
+                title: r.title,
+                text: r.text,
+              })),
+            },
+            providerPreference: 'auto',
+          }),
+        });
+        const ms = Math.round(performance.now() - t0);
+        if (!res.ok) {
+          pushCli([{ kind: 'err', text: `POST /api/sysml-copilot → HTTP ${res.status} (${ms} ms)` }]);
+        } else {
+          const json = (await res.json()) as {
+            mode?: string;
+            provider?: string;
+            model?: string;
+            data?: { assistantMessage?: string; summary?: string };
+          };
+          const reply = json.data?.assistantMessage || json.data?.summary || 'Réponse reçue.';
+          pushCli([
+            {
+              kind: 'ok',
+              text: `POST /api/sysml-copilot → 200 OK (${ms} ms · mode: ${json.mode ?? 'unknown'} · ${json.provider ?? 'local'}/${json.model ?? 'deterministic'})`,
+            },
+            { kind: 'out', text: `  ${reply.slice(0, 420)}${reply.length > 420 ? '…' : ''}` },
+          ]);
+        }
+      } catch (err) {
+        pushCli([
+          {
+            kind: 'err',
+            text: `Erreur /api/sysml-copilot : ${err instanceof Error ? err.message : 'erreur réseau'}`,
+          },
+        ]);
+      } finally {
+        setCliBusy(false);
+      }
+      return;
+    }
+
     if (lower.startsWith('open ') || lower.startsWith('cd ') || lower.startsWith('goto ')) {
       const targetKey = lower.split(/\s+/)[1] || '';
       const resolved = WORKSHOP_ALIASES[targetKey];
@@ -403,11 +513,11 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
       if (onRunSparkPrompt) {
         onRunSparkPrompt(promptText);
         pushCli([
-          { kind: 'ok', text: `Transfert vers Doom Spark Forge : « ${promptText} »` },
+          { kind: 'ok', text: `Transfert vers SI-Spark Forge : « ${promptText} »` },
         ]);
       } else {
         onSelectWorkshop?.('spark');
-        pushCli([{ kind: 'ok', text: `Ouverture de Doom Spark…` }]);
+        pushCli([{ kind: 'ok', text: `Ouverture de SI-Spark…` }]);
       }
       return;
     }

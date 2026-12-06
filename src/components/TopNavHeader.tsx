@@ -29,6 +29,7 @@ import {
   UserCheck,
   Activity,
   Layers,
+  Sparkles,
 } from 'lucide-react';
 import type {
   GeminiConfig,
@@ -41,7 +42,14 @@ import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspac
 import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
 import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
-import { DoomEmblem } from './spark/DoomEmblem';
+
+export interface BackendHealthSnapshot {
+  status: 'checking' | 'online' | 'offline';
+  latencyMs?: number;
+  node?: string;
+  configuredProviders?: number;
+  totalProviders?: number;
+}
 
 interface TopNavHeaderProps {
   activeWorkshop: WorkshopId;
@@ -57,6 +65,7 @@ interface TopNavHeaderProps {
   userEmail: string | null;
   onlineUsers: OnlineCollaborator[];
   liveWorkersController?: LiveAndWorkersController;
+  backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
   onToggleTheme?: () => void;
@@ -125,6 +134,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   userEmail,
   onlineUsers,
   liveWorkersController,
+  backendHealth,
   isSparkTheme = false,
   onActivateSpark,
   onToggleTheme,
@@ -215,55 +225,42 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
       }`}
     >
       <div className="mx-auto flex h-14 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
-        {/* ═══ ZONE 1: BRAND — SI-Spark + Signature RYAD YAZIDI ═══ */}
+        {/* ═══ ZONE 1: BRAND — SI-STUDIO + Signature RYAD YAZIDI ═══ */}
         <button
           type="button"
           onClick={() => navClick('home')}
           className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus:outline-none cursor-pointer"
         >
           <div
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border p-1 transition ${
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-1 transition ${
               isDoomActive
-                ? 'border-[#A88A50]/60 bg-[#101419] shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
-                : 'border-cyan-400/35 bg-[#070d1b] shadow-[0_0_20px_-4px_rgba(0,245,212,0.4)] group-hover:border-amber-400/60'
+                ? 'border-emerald-400/55 bg-[#061812] shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
+                : 'border-cyan-400/40 bg-[#070e1c] shadow-[0_0_20px_-4px_rgba(0,245,212,0.4)] group-hover:border-amber-300/65'
             }`}
           >
-            {isDoomActive ? (
-              <DoomEmblem size={26} />
-            ) : (
-              <img
-                src="/brand-logo.png"
-                alt="SI-Spark Logo"
-                className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
-              />
-            )}
+            <img
+              src={isDoomActive ? '/spark-logo.png' : '/brand-logo.png'}
+              alt="Logo SI-STUDIO"
+              className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
+            />
           </div>
-          <div className="leading-tight whitespace-nowrap">
-            <div className="flex items-center gap-1.5 font-display text-[14px] font-bold tracking-wider text-white">
+          <div className="flex flex-col justify-center leading-none whitespace-nowrap">
+            <div className="flex items-center gap-1.5 font-display text-[14.5px] font-bold tracking-[0.08em] text-white">
               <span>
                 SI-
-                <span className={isDoomActive ? 'text-[#20B879]' : 'text-[#00F5D4]'}>Spark</span>
-              </span>
-              <span
-                className={`hidden rounded px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-widest xl:inline ${
-                  isDoomActive
-                    ? 'border border-[#A88A50]/50 bg-[#A88A50]/12 text-[#C9AD72]'
-                    : 'border border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
-                }`}
-              >
-                V7
+                <span className={isDoomActive ? 'text-[#20B879]' : 'text-[#00F5D4]'}>STUDIO</span>
               </span>
             </div>
-            <div className="hidden font-mono text-[8.5px] font-medium tracking-wide text-amber-300/90 sm:block">
+            <div className="mt-1 hidden font-mono text-[8.5px] font-medium tracking-wide text-amber-300/90 sm:block">
               Développement de RYAD YAZIDI
             </div>
           </div>
         </button>
 
-        {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION (No Crowding!) ═══ */}
+        {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION ═══ */}
         <nav
           ref={navRef}
-          aria-label="Navigation principale SI-Spark"
+          aria-label="Navigation principale SI-STUDIO"
           className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] lg:flex ${
             isDoomActive
               ? 'border-[#303943] bg-[#101419]/95'
@@ -446,39 +443,72 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             aria-hidden="true"
           />
 
-          {/* 6. PREMIUM CTA: Doom Spark */}
+          {/* 6. PREMIUM CTA: SI-Spark */}
           <motion.button
             type="button"
             whileHover={{ scale: 1.025 }}
             whileTap={{ scale: 0.97 }}
             onClick={triggerDoomSpark}
-            title="Entrer dans Doom Spark — DOOM INTELLIGENCE LAB (Animation & Mode Premium)"
-            className={`group relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
+            title="Ouvrir SI-Spark — Forge IA Multimodale (12 Agents & 14 Providers)"
+            className={`group relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
               isDoomActive
-                ? 'border-[#A88A50] bg-gradient-to-r from-[#063C2C] via-[#101419] to-[#1f1a10] text-[#E6EDF3] shadow-[0_0_24px_-6px_rgba(32,184,121,0.75)]'
-                : 'border-[#087A50]/75 bg-gradient-to-r from-[#081913] via-[#101419] to-[#17140d] text-[#E6EDF3] hover:border-[#A88A50] hover:shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
+                ? 'border-amber-300/75 bg-gradient-to-r from-[#0e6b4a] via-[#13855c] to-[#179668] text-white shadow-[0_0_24px_-6px_rgba(32,184,121,0.8)]'
+                : 'border-emerald-500/55 bg-gradient-to-r from-[#07261c] via-[#0b3426] to-[#12261e] text-emerald-50 hover:border-amber-300/70 hover:shadow-[0_0_20px_-6px_rgba(32,184,121,0.6)]'
             }`}
           >
-            <DoomEmblem size={18} pulse={isDoomActive} />
+            <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isDoomActive ? 'text-amber-200' : 'text-emerald-300'}`} />
             <span className="font-display text-[11.5px] font-bold tracking-wider">
-              Doom <span className="text-[#20B879]">Spark</span>
+              SI-<span className={isDoomActive ? 'text-amber-200' : 'text-[#2ee59d]'}>Spark</span>
             </span>
-            <span className="hidden rounded border border-[#A88A50]/55 bg-[#A88A50]/14 px-1 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-widest text-[#C9AD72] xl:inline">
-              LAB
+            <span className="hidden rounded border border-amber-300/45 bg-amber-400/15 px-1 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-widest text-amber-200 xl:inline">
+              IA
             </span>
           </motion.button>
         </nav>
 
-        {/* ═══ ZONE 3: COMPACT UTILITY CLUSTER ═══ */}
+        {/* ═══ ZONE 3: CLEAN ALIGNED UTILITY CLUSTER ═══ */}
         <div className="flex shrink-0 items-center gap-1.5">
           {onToggleTheme && isSparkTheme && !isDoomActive && (
             <button
               type="button"
               onClick={onToggleTheme}
-              title="Revenir au thème standard SI-Spark"
-              className="hidden items-center gap-1 rounded-lg border border-[#A88A50]/50 bg-[#A88A50]/12 px-2 py-1 font-mono text-[9.5px] font-semibold text-[#C9AD72] transition hover:bg-[#A88A50]/20 sm:inline-flex cursor-pointer"
+              title="Revenir au thème standard SI-STUDIO"
+              className="hidden h-8 items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-400/10 px-2 font-mono text-[9.5px] font-semibold text-amber-200 transition hover:bg-amber-400/20 sm:inline-flex cursor-pointer"
             >
-              <Palette className="h-3 w-3" />
+              <Palette className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {/* Live Express 5 Backend Heartbeat Indicator */}
+          {backendHealth && (
+            <button
+              type="button"
+              onClick={onToggleConsole}
+              title={
+                backendHealth.status === 'online'
+                  ? `Backend Express 5 EN LIGNE (${backendHealth.latencyMs ?? 0} ms · ${backendHealth.node ?? 'Node'} · ${backendHealth.configuredProviders ?? 0}/${backendHealth.totalProviders ?? 14} providers)`
+                  : backendHealth.status === 'checking'
+                    ? 'Vérification du serveur API Express 5…'
+                    : 'Backend Express 5 hors ligne — mode local actif'
+              }
+              className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${
+                backendHealth.status === 'online'
+                  ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400'
+                  : backendHealth.status === 'checking'
+                    ? 'border-slate-700 bg-slate-900/70 text-slate-400'
+                    : 'border-amber-500/40 bg-amber-950/35 text-amber-300'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  backendHealth.status === 'online'
+                    ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                    : backendHealth.status === 'checking'
+                      ? 'animate-pulse bg-slate-400'
+                      : 'bg-amber-400'
+                }`}
+              />
+              <span>API</span>
             </button>
           )}
 
@@ -541,28 +571,27 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             />
           </button>
 
-          {/* Copilot IA */}
-          {!isHome && (
-            <button
-              type="button"
-              onClick={onToggleCopilot}
-              className={`relative inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition cursor-pointer ${
-                copilotOpen
-                  ? isDoomActive
-                    ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
-                    : 'border-[#00F5D4]/60 bg-[#00F5D4]/15 text-[#00F5D4]'
-                  : 'border-slate-700/90 bg-[#101419]/80 text-slate-200 hover:border-slate-500'
-              }`}
-              title="Copilote & Auditeur IA"
-            >
-              <MessageSquareCode className="h-3.5 w-3.5" />
-              {openAmbiguitiesCount > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-slate-950">
-                  {openAmbiguitiesCount}
-                </span>
-              )}
-            </button>
-          )}
+          {/* Copilot IA — accessible from EVERY page */}
+          <button
+            type="button"
+            onClick={onToggleCopilot}
+            className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
+              copilotOpen
+                ? isDoomActive
+                  ? 'border-[#20B879]/75 bg-[#063C2C]/70 text-[#2ee59d]'
+                  : 'border-[#00F5D4]/65 bg-[#00F5D4]/15 text-[#00F5D4]'
+                : 'border-slate-700/90 bg-[#0d1420]/90 text-slate-200 hover:border-cyan-400/55 hover:text-white'
+            }`}
+            title="Ouvrir Copilote & Auditeur IA (Agent 4)"
+          >
+            <MessageSquareCode className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden text-[11px] 2xl:inline">Copilot</span>
+            {openAmbiguitiesCount > 0 && (
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-bold leading-none text-slate-950">
+                {openAmbiguitiesCount}
+              </span>
+            )}
+          </button>
 
           {/* Notifications */}
           <NotificationCenter
@@ -572,32 +601,47 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             onOpenAudit={onOpenAuditTab}
           />
 
-          {/* Account */}
+          {/* Account / Profile — crisp centered circular avatar pill */}
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            className={`group inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full border pl-1 pr-2.5 text-xs font-semibold transition cursor-pointer ${
               displayName
-                ? 'border-cyan-500/40 bg-cyan-950/40 text-white hover:border-cyan-400'
-                : 'border-slate-700/90 bg-white/5 text-white hover:border-[#A88A50]/65 hover:bg-white/10'
+                ? 'border-cyan-400/45 bg-gradient-to-r from-[#0a1b2a] to-[#0d2230] text-white shadow-[0_0_16px_-6px_rgba(0,245,212,0.5)] hover:border-cyan-300'
+                : 'border-slate-700/90 bg-[#0d1420]/95 text-slate-100 hover:border-amber-300/60 hover:bg-[#131d2d]'
             }`}
-            title={displayName ? `Connecté : ${userEmail}` : 'Créer un compte / Connexion Supabase'}
+            title={displayName ? `Connecté : ${userEmail}` : 'Créer un compte / Connexion Supabase Cloud'}
           >
             {displayName ? (
               <>
-                <span
-                  className="flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-bold text-slate-950"
-                  style={{ backgroundColor: avatarColor }}
-                >
-                  {displayName.slice(0, 1).toUpperCase()}
+                <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ring-white/30">
+                  <span
+                    className="flex h-full w-full items-center justify-center rounded-full font-display text-[10.5px] font-bold leading-none text-slate-950"
+                    style={{ backgroundColor: avatarColor }}
+                  >
+                    {displayName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() ?? '')
+                      .join('') || 'U'}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#0a1b2a]"
+                  />
                 </span>
-                <span className="hidden max-w-[84px] truncate md:inline">{displayName}</span>
-                <Cloud className="hidden h-3 w-3 text-[#20B879] md:inline" />
+                <span className="hidden max-w-[92px] truncate leading-none md:inline">
+                  {displayName}
+                </span>
+                <Cloud className="hidden h-3 w-3 shrink-0 text-emerald-300 xl:inline" />
               </>
             ) : (
               <>
-                <UserCircle2 className="h-4 w-4 text-[#00F5D4]" />
-                <span className="hidden md:inline">Compte</span>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-400/40 bg-cyan-500/15 text-[#00F5D4] transition group-hover:border-amber-300/60 group-hover:text-amber-200">
+                  <UserCircle2 className="h-3.5 w-3.5" />
+                </span>
+                <span className="hidden leading-none md:inline">Compte</span>
               </>
             )}
           </button>
@@ -624,30 +668,32 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             transition={{ duration: 0.2 }}
             className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 lg:hidden"
           >
-            <div className="mb-2.5 flex items-center justify-between rounded-lg border border-[#A88A50]/35 bg-[#101419] px-3 py-1.5 font-mono text-[10px] text-[#C9AD72]">
-              <span>SI-Spark · ISO 3952 · SysML</span>
+            <div className="mb-2.5 flex items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
+              <span>SI-STUDIO · ISO 3952 · SysML</span>
               <strong className="font-semibold">Développement de RYAD YAZIDI</strong>
             </div>
 
-            {/* Doom Spark featured mobile banner */}
+            {/* SI-Spark featured mobile banner */}
             <button
               type="button"
               onClick={triggerDoomSpark}
-              className="mb-2.5 flex w-full items-center justify-between rounded-xl border border-[#A88A50]/60 bg-gradient-to-r from-[#063C2C]/80 via-[#101419] to-[#191F25] px-3.5 py-2.5 text-left"
+              className="mb-2.5 flex w-full items-center justify-between rounded-xl border border-emerald-400/50 bg-gradient-to-r from-[#072e20] via-[#0c221b] to-[#131d19] px-3.5 py-2.5 text-left"
             >
               <div className="flex items-center gap-2.5">
-                <DoomEmblem size={24} pulse />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/45 bg-black/50 p-1">
+                  <img src="/spark-logo.png" alt="SI-Spark" className="h-full w-full object-contain" />
+                </div>
                 <div>
                   <div className="font-display text-xs font-bold tracking-wider text-white">
-                    DOOM <span className="text-[#20B879]">SPARK</span>
+                    SI-<span className="text-[#2ee59d]">Spark</span>
                   </div>
-                  <div className="font-mono text-[9px] uppercase tracking-widest text-[#AEB7C0]">
-                    Doom Intelligence Lab · Mode Premium
+                  <div className="font-mono text-[9px] uppercase tracking-widest text-emerald-200/80">
+                    Forge IA · 12 Agents · 14 Providers
                   </div>
                 </div>
               </div>
-              <span className="rounded border border-[#20B879]/50 bg-[#087A50]/25 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#20B879]">
-                ENTER
+              <span className="rounded-lg border border-emerald-400/55 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[8.5px] font-bold text-emerald-200">
+                OUVRIR
               </span>
             </button>
 

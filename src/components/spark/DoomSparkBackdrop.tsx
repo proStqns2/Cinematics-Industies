@@ -7,7 +7,7 @@ export type DoomBackdropPreset = 'cathedral' | 'sanctum' | 'inferno';
 
 export const DOOM_BG_ENABLED_KEY = 'si_spark_doom_bg_enabled_v1';
 export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v1';
-export const DOOM_BG_INTENSITY_KEY = 'si_spark_doom_bg_intensity_v2';
+export const DOOM_BG_INTENSITY_KEY = 'si_spark_doom_bg_intensity_v3';
 export const DOOM_BG_QUALITY_KEY = 'si_spark_doom_bg_quality_v1';
 export type DoomAnimQuality = 'low' | 'medium' | 'high';
 
@@ -33,14 +33,14 @@ export function readStoredDoomBgStyle(): DoomBackdropPreset {
 }
 
 export function readStoredDoomBgIntensity(): number {
-  if (typeof window === 'undefined') return 32;
+  if (typeof window === 'undefined') return 88;
   try {
     const saved = Number(window.localStorage.getItem(DOOM_BG_INTENSITY_KEY));
     if (Number.isFinite(saved) && saved >= 0 && saved <= 100) return saved;
   } catch {
     // ignore
   }
-  return 32;
+  return 88;
 }
 
 interface DoomSparkBackdropProps {
@@ -174,8 +174,8 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const norm = doomBgOn ? Math.max(0, Math.min(1, intensity / 100)) : 0;
-  // Restrained, color-graded ambient depth (~0.24 at 32% default, max ~0.52 at 100%)
-  const imgOpacity = Number((norm * 0.52).toFixed(2));
+  // Full-bleed clear & vivid cathedral radiance matching the SI-Spark reference design
+  const imgOpacity = Number(Math.min(0.98, norm * 1.0).toFixed(2));
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
     activePreset === 'cathedral' ? '/doom-spark-cathedral.jpg' : '/doom-spark-bg.jpg';
@@ -184,87 +184,77 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="doom-shell relative min-h-full overflow-hidden bg-[#080A0D] text-[#E6EDF3]"
+      className="doom-shell relative min-h-full overflow-x-clip bg-[#07110e] text-[#E6EDF3]"
     >
-      {/* Background layer strictly scoped inside Doom Spark */}
+      {/* Full-bleed seamless fixed backdrop scoped while SI-Spark is mounted */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
+        className="pointer-events-none fixed inset-x-0 bottom-0 top-14 z-0 overflow-hidden select-none"
       >
-        <div className="sticky top-0 h-[calc(100vh-56px)] w-full overflow-hidden">
-          {/* Base architectural obsidian-graphite radial gradient */}
+        <div className="relative h-full w-full overflow-hidden">
+          {/* Base architectural emerald-obsidian radial gradient */}
           <div
             className="absolute inset-0"
             style={{
               background:
                 activePreset === 'inferno'
-                  ? 'radial-gradient(ellipse 75% 55% at 50% 85%, #16100c 0%, #0d1014 48%, #080A0D 100%)'
-                  : 'radial-gradient(ellipse 80% 60% at 50% 22%, #0d1916 0%, #0a0e12 52%, #080A0D 100%)',
-            }}
-          />
-
-          {/* Subtle technical architectural grid */}
-          <div
-            className="absolute inset-0 opacity-[0.18]"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(104,115,126,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(104,115,126,0.14) 1px, transparent 1px)',
-              backgroundSize: '48px 48px',
+                  ? 'radial-gradient(ellipse 85% 65% at 50% 45%, #23160c 0%, #100c0a 56%, #07080a 100%)'
+                  : 'radial-gradient(ellipse 85% 65% at 50% 35%, #113227 0%, #091713 55%, #050b09 100%)',
             }}
           />
 
           {doomBgOn && norm > 0.01 && (
             <>
-              {/* 1. Desaturated, color-graded ambient artwork (harmonized into obsidian-emerald-bronze) */}
+              {/* 1. Full-bleed crystal-clear stained-glass artwork (no grayscale crushing!) */}
               <div
-                className="absolute -inset-4 transition-opacity duration-500"
+                className="absolute -inset-3 transition-[opacity,transform] duration-300 ease-out"
                 style={{
                   opacity: imgOpacity,
                   filter:
                     activePreset === 'inferno'
-                      ? 'grayscale(0.35) sepia(0.42) hue-rotate(-24deg) saturate(0.85) brightness(0.58) contrast(1.18)'
+                      ? 'saturate(1.08) sepia(0.24) hue-rotate(-14deg) brightness(0.94) contrast(1.06)'
                       : activePreset === 'cathedral'
-                        ? 'grayscale(0.45) saturate(0.62) brightness(0.56) contrast(1.18)'
-                        : 'grayscale(0.42) saturate(0.58) hue-rotate(-6deg) brightness(0.56) contrast(1.16)',
-                  transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.03)`,
+                        ? 'saturate(1.06) brightness(0.92) contrast(1.06)'
+                        : 'saturate(1.08) brightness(0.95) contrast(1.05)',
+                  transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.025)`,
                 }}
               >
                 <img
                   src={artworkUrl}
                   alt=""
-                  className="h-full w-full object-cover object-[50%_28%]"
+                  className="h-full w-full object-cover object-center"
                 />
               </div>
 
-              {/* 2. Restrained emerald-bronze atmospheric dust particles */}
+              {/* 2. Subtle atmospheric emerald-gold dust motes floating in the light shafts */}
               <DoomInfernoCanvas
                 enabled={doomBgOn && !reducedMotion && animQuality !== 'low'}
                 playing={animPlaying && !reducedMotion}
                 intensity={Math.round(
-                  Math.max(12, intensity) *
-                    (animQuality === 'high' ? 0.52 : animQuality === 'medium' ? 0.34 : 0.16)
+                  Math.max(14, intensity) *
+                    (animQuality === 'high' ? 0.42 : animQuality === 'medium' ? 0.26 : 0.12)
                 )}
                 style={canvasStyle}
                 workerLoad={workerLoad}
               />
 
-              {/* 3. Deep obsidian homogeneity color-wash so panels never clash */}
+              {/* 3. Light balanced atmospheric scrim — preserves bright vivid glass while keeping cards legible */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
                     activePreset === 'inferno'
-                      ? 'linear-gradient(180deg, rgba(8,10,13,0.78) 0%, rgba(16,18,22,0.68) 46%, rgba(8,10,13,0.92) 100%)'
-                      : 'linear-gradient(180deg, rgba(8,10,13,0.74) 0%, rgba(10,18,16,0.64) 44%, rgba(8,10,13,0.92) 100%)',
+                      ? 'linear-gradient(180deg, rgba(10,8,6,0.34) 0%, rgba(12,10,8,0.14) 38%, rgba(8,8,10,0.54) 100%)'
+                      : 'linear-gradient(180deg, rgba(5,12,10,0.36) 0%, rgba(6,16,13,0.12) 40%, rgba(5,10,9,0.52) 100%)',
                 }}
               />
 
-              {/* 4. Strong architectural vignette framing the workspace */}
+              {/* 4. Soft edge vignette for seamless framing on ultra-wide monitors */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 68% 58% at 50% 36%, rgba(6,60,44,0.06) 0%, rgba(8,10,13,0.86) 100%)',
+                    'radial-gradient(ellipse 82% 72% at 50% 42%, transparent 32%, rgba(4,9,8,0.46) 100%)',
                 }}
               />
 

@@ -40,7 +40,6 @@ import { Iso3952Symbol } from '../../engine/iso3952Symbols';
 import { buildKinematicTorsorLatex, JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
-import { DEMO_SYSTEMS } from '../../data/demoSystems';
 import { IsoBuilderDock, type BuilderToolState } from '../kinematics/IsoBuilderDock';
 import { ParametricModelerPanel } from '../kinematics/ParametricModelerPanel';
 import { evaluateMotionLaw, type MotionLawKind } from '../../engine/customMechanismSolver';
@@ -641,31 +640,18 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             </button>
           )}
 
-          {onSelectDemo && (
-            <select
-              value={DEMO_SYSTEMS.some((d) => d.id === project.id) ? project.id : '__custom__'}
-              onChange={(e) => {
-                if (e.target.value === '__blank__' && onNewBlank) {
-                  onNewBlank();
-                  setBuilderVisible(true);
-                  return;
-                }
-                const found = DEMO_SYSTEMS.find((d) => d.id === e.target.value);
-                if (found) onSelectDemo(found);
+          {onNewBlank && (
+            <button
+              type="button"
+              onClick={() => {
+                onNewBlank();
+                setBuilderVisible(true);
               }}
-              className="max-w-[190px] rounded-lg border border-slate-700 bg-[#060A12] px-2 py-1.5 font-mono text-[10px] text-slate-200 outline-none focus:border-cyan-400"
-              title="Charger un mécanisme remarquable animé"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/12 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-cyan-200 transition hover:border-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
+              title="Ouvrir une nouvelle feuille cinématique ISO 3952 vierge"
             >
-              {!DEMO_SYSTEMS.some((d) => d.id === project.id) && (
-                <option value="__custom__">✦ {project.name.slice(0, 24)}</option>
-              )}
-              <option value="__blank__">+ Nouveau schéma vierge</option>
-              {DEMO_SYSTEMS.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+              <span>+ Nouveau vierge</span>
+            </button>
           )}
 
           {/* Projection selector */}

@@ -38,7 +38,6 @@ import { computeMechanicalAnalysis, JOINT_CATALOG } from '../utils/mechanicalCal
 import { MiniKinematicPreview } from '../components/kinematics/MiniKinematicPreview';
 import { SystemDesignVisualStudio } from '../components/system-design/SystemDesignVisualStudio';
 import { SystemDesignLive3D } from '../components/system-design/SystemDesignLive3D';
-import { DoomEmblem } from '../components/spark/DoomEmblem';
 import {
   computeCapacityMetrics,
   formatCompact,
@@ -57,20 +56,6 @@ import { exportUnifiedSysml } from '../sysml/sysmlModelAdapter';
 import { slugify } from '../engine/exportEngine';
 
 export type SparkForgeMission = 'mech_sysml' | 'system_design';
-
-const MECH_QUICK_IDEAS = [
-  'Pompe à piston haute pression (bielle-manivelle R=45 mm, L=140 mm, isostatique)',
-  'Bras robotique SCARA 3 axes avec glissière verticale et pince vis-écrou',
-  'Indexeur rotatif Croix de Malte 4 encoches pour ligne d’emballage',
-  'Presse de bridage à genouillère pneumatique amplifiant l’effort ×8',
-];
-
-const SD_QUICK_IDEAS = [
-  'Plateforme de streaming vidéo temps réel avec CDN, Kafka, workers transcodage GPU, Redis et S3',
-  'Assistant IA SaaS RAG multi-tenant avec API Gateway, Gemini/vLLM GPU, Vector DB pgvector et PostgreSQL',
-  'Application de messagerie temps réel chiffrée avec WebSocket Hub, Redis Pub/Sub et Cassandra',
-  'Plateforme e-commerce & paiement haute disponibilité avec Stripe idempotent, ElasticSearch et Kafka',
-];
 
 interface SiSparkUnifiedForgeProps {
   geminiConfig: GeminiConfig;
@@ -157,7 +142,7 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
     try {
       const parsed = await readImageFile(file);
       setter(parsed);
-      onNotify(`Image « ${file.name} » prête pour l’analyse Doom Spark.`);
+      onNotify(`Image « ${file.name} » prête pour l’analyse SI-Spark.`);
     } catch (e) {
       onNotify(e instanceof Error ? e.message : 'Erreur lecture image');
     }
@@ -179,9 +164,9 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
       });
       setMechResult(res);
       setMechPreviewTab(mechTarget === 'sysml' ? 'sysml' : genRasterImg ? 'blueprint' : 'anim');
-      onNotify(`Doom Spark : « ${res.project.name} » généré (${res.project.joints.length} liaisons + 7 SysML) !`);
+      onNotify(`SI-Spark : « ${res.project.name} » généré (${res.project.joints.length} liaisons + 7 SysML) !`);
     } catch (err) {
-      setMechError(err instanceof Error ? err.message : 'Erreur génération Doom Spark');
+      setMechError(err instanceof Error ? err.message : 'Erreur génération SI-Spark');
     } finally {
       setMechBusy(false);
     }
@@ -200,7 +185,7 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
         onLog,
       });
       setSdResult(res);
-      onNotify(`Doom Spark : Architecture « ${res.blueprint.name} » prête en 2D & 3D WebGL !`);
+      onNotify(`SI-Spark : Architecture « ${res.blueprint.name} » prête en 2D & 3D WebGL !`);
     } catch (err) {
       setSdError(err instanceof Error ? err.message : 'Erreur génération System Design');
     } finally {
@@ -273,110 +258,83 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
   }[activeAiState];
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-5 pb-10">
+    <div className="mx-auto max-w-[1120px] space-y-6 pb-12">
       {/* ====================================================================
-       * 1. FRAMED HOMOGENEOUS SANCTUM IDENTITY HEADER (Upright Doom Artwork)
-       * Blends seamlessly into Obsidian #080A0D / Charcoal #101419 — zero visual clash!
+       * 1. CENTERED FLOATING EDITORIAL HERO — FULL-BLEED CATHEDRAL VISIBLE BEHIND
        * ================================================================== */}
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: 'easeOut' }}
-        className="doom-metal-panel-gold relative overflow-hidden rounded-xl"
+        transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-col items-center px-2 pt-4 pb-2 text-center sm:pt-7 sm:pb-3"
       >
-        {/* Right-aligned upright Doctor Doom throne image smoothly feathered into obsidian */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[62%] lg:w-[56%]"
-        >
-          <img
-            src="/doom-spark-bg.jpg"
-            alt=""
-            className="h-full w-full object-cover object-[60%_24%]"
-            style={{
-              filter: 'grayscale(0.28) saturate(0.72) contrast(1.14) brightness(0.78)',
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #0c1014 0%, rgba(12,16,20,0.92) 26%, rgba(12,16,20,0.42) 62%, rgba(8,10,13,0.68) 100%)',
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(8,10,13,0.45) 0%, transparent 40%, rgba(8,10,13,0.75) 100%)',
-            }}
+        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/45 bg-[#04140e]/78 px-4 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.22em] text-amber-200 shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+          <span>SANCTUM IA · LATVERIA ENGINE</span>
+          <span
+            className={`h-2 w-2 rounded-full ${
+              activeAiState === 'PROCESSING'
+                ? 'animate-ping bg-amber-300'
+                : activeAiState === 'ERROR'
+                  ? 'bg-rose-400'
+                  : 'bg-[#20B879] shadow-[0_0_8px_#20B879]'
+            }`}
           />
         </div>
 
-        {/* Architectural antique-gold corner ticks */}
-        <span className="pointer-events-none absolute left-2.5 top-2.5 h-3 w-3 border-l border-t border-[#A88A50]/75" />
-        <span className="pointer-events-none absolute right-2.5 top-2.5 h-3 w-3 border-r border-t border-[#A88A50]/75" />
-        <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l border-[#A88A50]/75" />
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-[#A88A50]/75" />
+        <h1 className="mt-4 font-display text-5xl font-bold tracking-[0.06em] text-white drop-shadow-[0_8px_36px_rgba(0,0,0,0.88)] sm:text-6xl lg:text-[68px]">
+          SI-
+          <span className="bg-gradient-to-r from-[#2ee59d] via-[#20B879] to-[#6ee7b7] bg-clip-text text-transparent">
+            SPARK
+          </span>
+        </h1>
 
-        <div className="relative z-10 flex flex-col justify-between gap-4 px-5 py-6 sm:px-7 sm:py-7 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="doom-mono inline-flex items-center gap-1.5 rounded border border-[#A88A50]/50 bg-[#080A0D]/85 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[#C9AD72]">
-                <DoomEmblem size={14} />
-                DOOM INTELLIGENCE LAB
-              </span>
-              <span
-                className={`doom-mono inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] ${aiStateStyle}`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    activeAiState === 'PROCESSING'
-                      ? 'animate-ping bg-[#C9AD72]'
-                      : activeAiState === 'ERROR'
-                        ? 'bg-rose-400'
-                        : 'bg-[#20B879]'
-                  }`}
-                />
-                AI: {activeAiState}
-              </span>
-            </div>
+        <div className="mt-4 max-w-2xl rounded-2xl border border-emerald-300/20 bg-[#05100d]/72 px-6 py-3.5 text-sm leading-relaxed text-slate-100 shadow-[0_14px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:text-[15px]">
+          Transformez un{' '}
+          <strong className="font-semibold text-white">prompt ou une image</strong> en schéma
+          cinématique{' '}
+          <span className="font-semibold text-emerald-300">ISO 3952 (20 liaisons)</span>, suite{' '}
+          <span className="font-semibold text-white">SysML (7 diagrammes)</span> ou architecture{' '}
+          <span className="font-semibold text-amber-300">System Design 2D &amp; 3D WebGL</span>.
+        </div>
 
-            <h1 className="mt-3 font-display text-3xl font-bold tracking-[0.06em] text-[#E6EDF3] sm:text-4xl lg:text-[42px]">
-              DOOM <span className="text-[#20B879]">SPARK</span>
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#AEB7C0]">
-              Where engineering meets artificial intelligence — transformez un{' '}
-              <span className="font-medium text-[#E6EDF3]">prompt ou une image</span> en schéma
-              cinématique <span className="text-[#20B879]">ISO 3952 (20 liaisons)</span>, suite{' '}
-              <span className="text-[#E6EDF3]">SysML (7 diagrammes)</span> ou architecture{' '}
-              <span className="text-[#C9AD72]">System Design 2D &amp; 3D WebGL</span>.
-            </p>
-          </div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenApiModal}
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-mono text-[11px] font-semibold shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition cursor-pointer ${
+              hasKey
+                ? 'border-emerald-400/60 bg-[#052419]/85 text-emerald-200 hover:border-emerald-300'
+                : 'border-amber-300/50 bg-[#05110e]/85 text-amber-200 hover:border-amber-300 hover:bg-[#081a15]/90'
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {hasKey
+              ? `Gemini Live · ${geminiConfig.model} (cascade auto)`
+              : 'Moteur Local Actif · Connecter clé Gemini / API Router'}
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenApiModal}
-              className={`doom-mono inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[10.5px] font-semibold transition cursor-pointer ${
-                hasKey
-                  ? 'border-[#087A50]/80 bg-[#063C2C]/80 text-[#7BF0BE] hover:border-[#20B879]'
-                  : 'border-[#A88A50]/70 bg-[#101419]/92 text-[#C9AD72] hover:border-[#C9AD72]'
+          <span
+            className={`doom-mono inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl ${aiStateStyle}`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                activeAiState === 'PROCESSING'
+                  ? 'animate-ping bg-amber-300'
+                  : activeAiState === 'ERROR'
+                    ? 'bg-rose-400'
+                    : 'bg-[#20B879]'
               }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              {hasKey
-                ? `Gemini · ${geminiConfig.model} (cascade auto)`
-                : 'Connecter clé API Gemini (mode local actif)'}
-            </button>
-          </div>
+            />
+            {activeAiState}
+          </span>
         </div>
       </motion.section>
 
       {/* ====================================================================
-       * 2. DUAL CORE MISSION SELECTOR (Brushed Gunmetal · Emerald · Antique Gold)
+       * 2. DUAL CORE MISSION SELECTOR (Smoked Frosted Glass · Emerald · Gold)
        * ================================================================== */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {(
           [
             {
@@ -400,43 +358,43 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
             <motion.button
               key={id}
               type="button"
-              whileHover={{ y: -1 }}
+              whileHover={{ y: -2 }}
               whileTap={{ scale: 0.995 }}
               onClick={() => setMission(id)}
-              className={`group relative overflow-hidden rounded-lg border p-4 text-left transition cursor-pointer ${
+              className={`group relative overflow-hidden rounded-2xl border p-5 text-left backdrop-blur-xl transition cursor-pointer ${
                 active
-                  ? 'doom-metal-panel-gold border-[#20B879]/70 shadow-[0_0_30px_-14px_rgba(32,184,121,0.55)]'
-                  : 'doom-metal-panel border-[#303943] hover:border-[#A88A50]/55'
+                  ? 'border-amber-300/65 bg-[#061812]/80 shadow-[0_16px_44px_-12px_rgba(32,184,121,0.5)]'
+                  : 'border-white/15 bg-[#050e0c]/74 hover:border-emerald-300/45 hover:bg-[#061410]/80'
               }`}
             >
               {active && (
                 <motion.div
-                  layoutId="doom-mission-bar"
+                  layoutId="spark-mission-bar"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#087A50] via-[#20B879] to-[#A88A50]"
+                  className="absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#20B879] via-amber-300 to-[#20B879]"
                 />
               )}
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3.5">
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border transition ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
                     active
-                      ? 'border-[#A88A50]/65 bg-[#063C2C]/70 text-[#20B879]'
-                      : 'border-[#303943] bg-[#080A0D] text-[#68737E] group-hover:text-[#A88A50]'
+                      ? 'border-amber-300/55 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/15 bg-black/45 text-slate-300 group-hover:border-emerald-400/40 group-hover:text-emerald-200'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="doom-mono flex items-center gap-2 text-[9.5px] font-semibold tracking-[0.2em] text-[#A88A50]">
+                  <div className="font-mono flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-amber-300">
                     <span>{num}</span>
                     {active && (
-                      <span className="rounded border border-[#087A50] bg-[#063C2C]/80 px-1.5 py-0.5 text-[8px] text-[#20B879]">
+                      <span className="rounded-full border border-emerald-400/55 bg-emerald-500/25 px-2 py-0.5 text-[8.5px] text-emerald-200">
                         ACTIVE
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 font-display text-[15px] font-bold text-[#E6EDF3]">{title}</div>
-                  <p className="mt-1 text-[11.5px] leading-relaxed text-[#AEB7C0]">{desc}</p>
+                  <div className="mt-1 font-display text-base font-bold text-white">{title}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200/85">{desc}</p>
                 </div>
               </div>
             </motion.button>
@@ -457,10 +415,10 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
             transition={{ duration: 0.24 }}
             className="space-y-4"
           >
-            {/* Prompt + Image Upload Architectural Metallic Panel */}
+            {/* Prompt + Image Upload Frosted Smoked-Glass Panel */}
             <form
               onSubmit={(e) => void handleRunMission1(e)}
-              className="doom-metal-panel rounded-xl p-5"
+              className="rounded-2xl border border-emerald-400/28 bg-[#05100d]/80 p-5 shadow-[0_20px_54px_-16px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:p-6"
             >
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 {/* Text Prompt */}
@@ -496,22 +454,12 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
                     rows={4}
                     value={mechPrompt}
                     onChange={(e) => setMechPrompt(e.target.value)}
-                    placeholder="Ex : Conçois une pince robotique actionnée par vérin + vis-écrou pas 4 mm, deux mors symétriques en liaison pivot sur le bâti, avec exigences de sécurité 150 N et diagramme d’états STM…"
-                    className="w-full rounded-2xl border border-emerald-400/30 bg-[#030a07]/80 px-4 py-3 text-sm text-white placeholder-emerald-200/35 outline-none transition focus:border-amber-300/70 focus:ring-2 focus:ring-emerald-400/25"
+                    placeholder="Décrivez librement votre système : solides, liaisons ISO 3952, dimensions (mm), efforts, entrées/sorties, exigences SysML…"
+                    className="w-full rounded-2xl border border-emerald-400/30 bg-[#030a07]/80 px-4 py-3 text-sm text-white placeholder-emerald-200/40 outline-none transition focus:border-amber-300/70 focus:ring-2 focus:ring-emerald-400/25"
                   />
-                  {/* Subtle starter chips */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {MECH_QUICK_IDEAS.map((idea, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setMechPrompt(idea)}
-                        className="rounded-full border border-emerald-500/25 bg-[#051811]/70 px-2.5 py-1 text-[10.5px] text-emerald-100/80 transition hover:border-amber-300/60 hover:text-amber-200 cursor-pointer"
-                      >
-                        + {idea.slice(0, 44)}…
-                      </button>
-                    ))}
-                  </div>
+                  <p className="font-mono text-[10px] text-emerald-200/60">
+                    Mode création directe · Aucun modèle imposé — précisez votre propre mécanisme ou importez une photo/croquis à droite.
+                  </p>
                 </div>
 
                 {/* Image / Photo Dropzone (Gemini Vision!) */}
@@ -902,21 +850,12 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
                     rows={4}
                     value={sdPrompt}
                     onChange={(e) => setSdPrompt(e.target.value)}
-                    placeholder="Ex : Architecture SaaS IA multi-tenant pour 2M utilisateurs avec CDN, API Gateway, microservices Node/Express, WebSocket temps réel, Kafka, Redis Cluster, PostgreSQL sharded et pool GPU LLM…"
-                    className="w-full rounded-2xl border border-emerald-400/30 bg-[#030a07]/80 px-4 py-3 text-sm text-white placeholder-emerald-200/35 outline-none transition focus:border-amber-300/70 focus:ring-2 focus:ring-emerald-400/25"
+                    placeholder="Décrivez votre architecture logicielle ou cloud : services, trafic estimé, bases SQL/NoSQL, cache, files de messages, sécurité…"
+                    className="w-full rounded-2xl border border-emerald-400/30 bg-[#030a07]/80 px-4 py-3 text-sm text-white placeholder-emerald-200/40 outline-none transition focus:border-amber-300/70 focus:ring-2 focus:ring-emerald-400/25"
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    {SD_QUICK_IDEAS.map((idea, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setSdPrompt(idea)}
-                        className="rounded-full border border-emerald-500/25 bg-[#051811]/70 px-2.5 py-1 text-[10.5px] text-emerald-100/80 transition hover:border-amber-300/60 hover:text-amber-200 cursor-pointer"
-                      >
-                        + {idea.slice(0, 46)}…
-                      </button>
-                    ))}
-                  </div>
+                  <p className="font-mono text-[10px] text-emerald-200/60">
+                    Génération interactive React Flow 2D + Three.js 3D WebGL + export Eraser DSL / Mermaid / Markdown.
+                  </p>
                 </div>
 
                 {/* Optional Whiteboard Image */}

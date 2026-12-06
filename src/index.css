@@ -547,21 +547,50 @@ input[type="range"].hud-slider::-moz-range-thumb {
  * BRICELAB-INSPIRED ARCHITECTURAL SYSML LAB UTILITIES (Wireframe ↔ Atrium)
  * ========================================================================== */
 .sysml-bricelab-wireframe {
-  background-color: #07090d;
+  background-color: #05080f;
   background-image:
-    linear-gradient(to right, rgba(174, 183, 192, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(174, 183, 192, 0.055) 1px, transparent 1px),
-    radial-gradient(circle at 18% 12%, rgba(32, 184, 121, 0.07), transparent 44%),
-    radial-gradient(circle at 82% 85%, rgba(0, 245, 212, 0.06), transparent 48%);
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+    linear-gradient(to right, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    radial-gradient(ellipse 60% 45% at 15% 10%, rgba(32, 184, 121, 0.14), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 86% 82%, rgba(0, 245, 212, 0.11), transparent 58%);
+  background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+  transition: background-color 0.45s ease, background-image 0.45s ease;
 }
 
 .sysml-bricelab-atrium {
-  background-color: #121519;
+  background-color: #1c2026;
   background-image:
-    radial-gradient(circle at 50% -8%, rgba(226, 220, 206, 0.11), transparent 52%),
-    radial-gradient(circle at 85% 20%, rgba(32, 184, 121, 0.09), transparent 45%),
-    linear-gradient(180deg, #171b20 0%, #101317 58%, #0b0d10 100%);
+    radial-gradient(ellipse 72% 48% at 50% -6%, rgba(244, 236, 220, 0.24), rgba(212, 198, 174, 0.08) 42%, transparent 70%),
+    radial-gradient(ellipse 46% 36% at 88% 18%, rgba(32, 184, 121, 0.14), transparent 55%),
+    linear-gradient(to right, rgba(235, 228, 214, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(235, 228, 214, 0.065) 1px, transparent 1px),
+    linear-gradient(180deg, #252a32 0%, #191d23 52%, #111419 100%);
+  background-size: 100% 100%, 100% 100%, 96px 96px, 96px 96px, 100% 100%;
+  transition: background-color 0.45s ease, background-image 0.45s ease;
+}
+
+/* schema-cinematique.com inspired crisp ISO 3952 drafting sheet surface */
+.si-schema-drafting {
+  background-color: #050a14;
+  background-image:
+    linear-gradient(to right, rgba(0, 245, 212, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 245, 212, 0.11) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(14, 165, 233, 0.08), transparent 65%);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px, 100% 100%;
+}
+
+/* System Design & Cloud workshops architectural dot-matrix surface */
+.si-system-design-bg {
+  background-color: #050912;
+  background-image:
+    radial-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    radial-gradient(ellipse 68% 42% at 22% 0%, rgba(14, 165, 233, 0.11), transparent 60%),
+    radial-gradient(ellipse 55% 42% at 85% 95%, rgba(0, 245, 212, 0.08), transparent 60%);
+  background-size: 28px 28px, 100% 100%, 100% 100%;
 }
 
 /* Iron Man Hero subtle slow HUD sweep */

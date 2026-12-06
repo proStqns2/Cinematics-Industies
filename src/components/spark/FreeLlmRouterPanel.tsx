@@ -90,7 +90,7 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
       await saveByokProviderTokens(tokens);
       const res = await callServerMultiProviderLlm({
         systemInstruction: 'Return compact JSON: {"status":"ok","engine":"ready"}',
-        userPrompt: 'Ping SI-Spark Doom Spark router. Respond with JSON only.',
+        userPrompt: 'Ping SI-STUDIO / SI-Spark router. Respond with JSON only.',
         expectJson: true,
         preferredProvider: providerId,
       });
@@ -117,15 +117,15 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="doom-metal-panel-gold rounded-xl p-5">
+      <div className="rounded-2xl border border-emerald-400/30 bg-[#05100d]/84 p-5 shadow-[0_18px_50px_-14px_rgba(0,0,0,0.75)] backdrop-blur-xl">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-1.5">
-            <div className="doom-mono inline-flex items-center gap-1.5 rounded border border-[#A88A50]/55 bg-[#080A0D]/80 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#C9AD72]">
-              <Router className="h-3.5 w-3.5 text-[#20B879]" />
+            <div className="doom-mono inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-[#04140e]/85 px-3 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-amber-200">
+              <Router className="h-3.5 w-3.5 text-[#2ee59d]" />
               FREELMMAPI MULTI-PROVIDER GATEWAY · FAILOVER AUTO
             </div>
-            <h2 className="font-display text-xl font-bold text-[#E6EDF3]">
-              Passerelle IA Unifiée <span className="text-[#20B879]">Doom Spark</span> &amp; SysML Copilot
+            <h2 className="font-display text-xl font-bold text-white">
+              Passerelle IA Unifiée <span className="text-[#2ee59d]">SI-Spark</span> &amp; SysML Copilot
             </h2>
             <p className="text-xs leading-relaxed text-[#AEB7C0]">
               Connecte <strong className="text-white">Google Gemini</strong>, un routeur auto-hébergé{' '}

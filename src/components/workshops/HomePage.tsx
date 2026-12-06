@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import {
   ArrowRight,
   Sparkles,
@@ -8,31 +8,36 @@ import {
   Boxes,
   Network,
   Users,
-  Play,
   PenTool,
   Cloud,
   UploadCloud,
   CheckCircle2,
-  Shield,
+  ShieldCheck,
   FilePlus2,
   Zap,
   Wand2,
   Database,
   Workflow,
-  ChevronDown,
-  ChevronUp,
+  Terminal,
+  Bot,
+  MessageSquareCode,
+  Compass,
+  Sliders,
+  Layers,
+  Server,
+  FileDown,
+  Keyboard,
 } from 'lucide-react';
 import type { JointType, MechaProject, WorkshopId } from '../../types/mecha';
-import { DEMO_SYSTEMS } from '../../data/demoSystems';
-import { JOINT_CATALOG, computeMechanicalAnalysis } from '../../utils/mechanicalCalc';
+import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
-import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
 import {
   DEFAULT_WIZARD_PARAMS,
   buildMechanismFromWizard,
   type WizardArchetype,
 } from '../../engine/customMechanismSolver';
-import { DoomEmblem } from '../spark/DoomEmblem';
+import type { BackendHealthSnapshot } from '../TopNavHeader';
+import type { SparkStudioMode } from './CinematicsSparkWorkshop';
 
 const FEATURED_JOINTS: JointType[] = [
   'pivot',
@@ -57,15 +62,213 @@ const FEATURED_JOINTS: JointType[] = [
   'verin',
 ];
 
+const WORKFLOW_STEPS = [
+  {
+    num: '01',
+    title: 'Ouvrir un espace vierge',
+    desc: 'Lancez une feuille ISO 3952 libre, un projet SysML, une topologie System Design ou un prompt SI-Spark.',
+    badge: 'CRÉATION LIBRE',
+    accent: 'from-[#00F5D4] to-sky-400',
+    border: 'border-cyan-400/25 hover:border-cyan-400/55',
+    Icon: FilePlus2,
+  },
+  {
+    num: '02',
+    title: 'Modéliser & co-concevoir avec l’IA',
+    desc: 'Placez vos 20 liaisons (palette Ctrl+K), dessinez les 7 diagrammes SysML ou pilotez les 12 Agents & Copilot.',
+    badge: 'ÉDITEUR + IA',
+    accent: 'from-[#20B879] to-emerald-300',
+    border: 'border-emerald-400/25 hover:border-emerald-400/55',
+    Icon: PenTool,
+  },
+  {
+    num: '03',
+    title: 'Calculer, auditer & exporter',
+    desc: 'Vérifiez mobilité m, hyperstaticité h, torseurs, traçabilité SysML, puis exportez en SVG, JSON, XMI, Markdown ou Cloud.',
+    badge: 'LIVRABLES PRO',
+    accent: 'from-amber-400 to-orange-300',
+    border: 'border-amber-400/25 hover:border-amber-400/55',
+    Icon: ShieldCheck,
+  },
+] as const;
+
+const STUDIO_PILLARS: Array<{
+  id: string;
+  tag: string;
+  title: string;
+  desc: string;
+  styleNote: string;
+  cta: string;
+  accentHex: string;
+  badgeCls: string;
+  btnCls: string;
+  metrics: string[];
+  Icon: React.FC<{ className?: string }>;
+  action: 'blank-iso' | 'spark' | 'sysml' | 'system-design';
+}> = [
+  {
+    id: 'iso',
+    tag: 'DRAFTING 2D / 3D',
+    title: 'Cinématique ISO 3952',
+    desc: 'Feuille de dessin technique vierge inspirée de schema-cinematique.com. Tracez vos solides, posez vos 20 liaisons normalisées et animez la cinématique.',
+    styleNote: 'Grille millimétrée · Raccourcis 1-9, E, G, K, Ctrl+K',
+    cta: 'Créer un schéma vierge',
+    accentHex: '#00F5D4',
+    badgeCls: 'border-cyan-400/35 bg-cyan-500/12 text-cyan-200',
+    btnCls:
+      'border-cyan-400/55 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25 hover:border-cyan-300',
+    metrics: ['20 Liaisons', 'Torseurs', 'Grübler m / h'],
+    Icon: Cog,
+    action: 'blank-iso',
+  },
+  {
+    id: 'spark',
+    tag: 'FORGE IA MULTIMODALE',
+    title: 'SI-Spark Studio',
+    desc: 'Décrivez un mécanisme, importez une photo/croquis ou un cahier des charges pour générer un schéma ISO 3952, 7 diagrammes SysML ou un System Design 2D/3D.',
+    styleNote: '12 Agents IA · PySpark & SQL · 14 Providers LLM',
+    cta: 'Ouvrir SI-Spark',
+    accentHex: '#20B879',
+    badgeCls: 'border-emerald-400/40 bg-emerald-500/14 text-emerald-200',
+    btnCls:
+      'border-emerald-400/60 bg-gradient-to-r from-[#0e6b4a] to-[#179668] text-white hover:brightness-110',
+    metrics: ['Vision + Prompt', '12 Agents', 'API Router (14)'],
+    Icon: Sparkles,
+    action: 'spark',
+  },
+  {
+    id: 'sysml',
+    tag: 'SYSTEMS ENGINEERING',
+    title: 'SysML Studio + Copilot',
+    desc: 'Conception système guidée en 8 étapes avec Copilot Gemini sécurisé (validation Zod & approbation explicite). Mode Wireframe & Atrium Béton (bricelab.dev).',
+    styleNote: 'REQ · BDD · IBD · STM · SEQ · UC · ACT',
+    cta: 'Lancer SysML Studio',
+    accentHex: '#34D399',
+    badgeCls: 'border-teal-400/35 bg-teal-500/12 text-teal-200',
+    btnCls:
+      'border-teal-400/55 bg-teal-500/15 text-teal-100 hover:bg-teal-500/25 hover:border-teal-300',
+    metrics: ['7 Diagrammes', 'Matrice Traça.', '8 Étapes IA'],
+    Icon: Boxes,
+    action: 'sysml',
+  },
+  {
+    id: 'sd',
+    tag: 'ARCHITECTURE CLOUD',
+    title: 'System Design 2D & 3D',
+    desc: 'Composez vos topologies microservices en React Flow 2D et Three.js 3D WebGL, catalogue de 10 bases de données SQL/NoSQL, éditeur Eraser DSL et LangGraph.',
+    styleNote: 'Document | Both | Canvas · 10 SGBD · Export Mermaid',
+    cta: 'Concevoir une architecture',
+    accentHex: '#38BDF8',
+    badgeCls: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
+    btnCls:
+      'border-sky-400/55 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25 hover:border-sky-300',
+    metrics: ['2D + 3D WebGL', '10 Bases DB', 'Eraser + LangGraph'],
+    Icon: Network,
+    action: 'system-design',
+  },
+];
+
+const ARCHETYPE_OPTIONS: Array<{
+  id: WizardArchetype;
+  label: string;
+  desc: string;
+  formula: string;
+}> = [
+  { id: 'arm_2r', label: 'Bras articulé 2R', desc: '2 pivots planaires en série', formula: 'm = 2' },
+  { id: 'arm_3r', label: 'Bras robot 3R', desc: '3 pivots + effecteur', formula: 'm = 3' },
+  { id: 'motor_slider', label: 'Moteur-Coulisseau', desc: 'Rotation → Translation', formula: 'L₁ / L₂' },
+  { id: 'custom_4r', label: '4 Barres plan', desc: 'Quadri-articulé fermé', formula: 'Grashof' },
+  { id: 'screw_nut', label: 'Vérin Vis-Écrou', desc: 'Liaison hélicoïdale', formula: 'x = p·θ/2π' },
+  { id: 'gear_pair', label: 'Train d’engrenages', desc: 'Réducteur 2 axes', formula: 'r = -Z₁/Z₂' },
+];
+
+const TOOLBOX_SHORTCUTS: Array<{
+  label: string;
+  sub: string;
+  badge: string;
+  Icon: React.FC<{ className?: string }>;
+  kind: 'workshop' | 'spark-mode' | 'console' | 'copilot';
+  target: string;
+}> = [
+  {
+    label: '20 Liaisons & Torseurs',
+    sub: 'Repères, degrés de liberté & formules LaTeX',
+    badge: 'ISO 3952',
+    Icon: GitFork,
+    kind: 'workshop',
+    target: 'joints',
+  },
+  {
+    label: 'Ingestion Média / OCR',
+    sub: 'Photo, PDF, croquis ou vidéo vers schéma',
+    badge: 'VISION',
+    Icon: UploadCloud,
+    kind: 'workshop',
+    target: 'ingestion',
+  },
+  {
+    label: '12 Agents IA Spécialisés',
+    sub: 'Inspecteur & exécution locale / LLM live',
+    badge: 'AGENTS',
+    Icon: Bot,
+    kind: 'spark-mode',
+    target: 'agents',
+  },
+  {
+    label: 'API Router (14 Providers)',
+    sub: 'Gemini, Groq, OpenRouter, Mistral, Ollama…',
+    badge: 'GATEWAY',
+    Icon: Server,
+    kind: 'spark-mode',
+    target: 'router',
+  },
+  {
+    label: 'Muse CLI & Antigravity IDE',
+    sub: 'Console interactive, commandes API & logs',
+    badge: 'TERMINAL',
+    Icon: Terminal,
+    kind: 'console',
+    target: 'console',
+  },
+  {
+    label: 'Copilot IA & Audit QC',
+    sub: 'Corrections assistées & contre-expertise',
+    badge: 'AGENT 4',
+    Icon: MessageSquareCode,
+    kind: 'copilot',
+    target: 'copilot',
+  },
+  {
+    label: 'Multi-Work Cloud',
+    sub: 'Sync temps réel Yjs CRDT + Supabase',
+    badge: 'LIVE',
+    Icon: Users,
+    kind: 'workshop',
+    target: 'workspace',
+  },
+  {
+    label: 'Dossier & Exports',
+    sub: 'Rapport ingénieur SVG, JSON, XMI, Python',
+    badge: 'EXPORT',
+    Icon: FileDown,
+    kind: 'workshop',
+    target: 'export',
+  },
+];
+
 interface HomePageProps {
   isAuthenticated: boolean;
   userDisplayName: string | null;
   hasGeminiKey: boolean;
   openTabCount: number;
+  backendHealth?: BackendHealthSnapshot;
   onNavigate: (w: WorkshopId) => void;
   onOpenProject: (project: MechaProject, openBuilder?: boolean) => void;
   onStartBlankBuilder: (preselectJoint?: JointType) => void;
   onOpenAuthModal: () => void;
+  onOpenConsole?: () => void;
+  onOpenCopilot?: () => void;
+  onOpenSparkMode?: (mode: SparkStudioMode) => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -73,808 +276,961 @@ export const HomePage: React.FC<HomePageProps> = ({
   userDisplayName,
   hasGeminiKey,
   openTabCount,
+  backendHealth,
   onNavigate,
   onOpenProject,
   onStartBlankBuilder,
   onOpenAuthModal,
+  onOpenConsole,
+  onOpenCopilot,
+  onOpenSparkMode,
 }) => {
   const [hoveredJoint, setHoveredJoint] = useState<JointType>('pivot');
-  const [galleryFilter, setGalleryFilter] = useState<'all' | 'new' | 'classic'>('all');
-  const [showRefExamples, setShowRefExamples] = useState(false);
   const [quickArchetype, setQuickArchetype] = useState<WizardArchetype>('arm_2r');
   const [quickName, setQuickName] = useState('Mon Mécanisme');
-  const [quickL1, setQuickL1] = useState(75);
+  const [quickL1, setQuickL1] = useState(65);
   const [quickL2, setQuickL2] = useState(95);
+  const [quickL3, setQuickL3] = useState(85);
+
+  // Interactive smooth mouse parallax for the cinematic Iron Man hero
+  const heroRef = useRef<HTMLElement>(null);
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const smoothX = useSpring(rawX, { stiffness: 70, damping: 20, mass: 0.5 });
+  const smoothY = useSpring(rawY, { stiffness: 70, damping: 20, mass: 0.5 });
+  const bgX = useTransform(smoothX, [-1, 1], [14, -14]);
+  const bgY = useTransform(smoothY, [-1, 1], [9, -9]);
+  const hudX = useTransform(smoothX, [-1, 1], [-18, 18]);
+  const hudY = useTransform(smoothY, [-1, 1], [-12, 12]);
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const rect = heroRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+    rawX.set(((e.clientX - rect.left) / rect.width - 0.5) * 2);
+    rawY.set(((e.clientY - rect.top) / rect.height - 0.5) * 2);
+  };
+
+  const handleHeroMouseLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+  };
 
   const activeJointMeta = JOINT_CATALOG[hoveredJoint];
 
-  const newIds = new Set([
-    'demo-geneva-drive',
-    'demo-cam-follower',
-    'demo-whitworth',
-    'demo-toggle-clamp',
-  ]);
+  const handlePillarAction = (action: 'blank-iso' | 'spark' | 'sysml' | 'system-design') => {
+    if (action === 'blank-iso') {
+      onStartBlankBuilder();
+    } else if (action === 'spark') {
+      if (onOpenSparkMode) onOpenSparkMode('forge');
+      else onNavigate('spark');
+    } else if (action === 'sysml') {
+      onNavigate('sysml-home');
+    } else {
+      onNavigate('system-design');
+    }
+  };
 
-  const displayedDemos = DEMO_SYSTEMS.filter((d) => {
-    if (galleryFilter === 'new') return newIds.has(d.id);
-    if (galleryFilter === 'classic') return !newIds.has(d.id);
-    return true;
-  });
+  const handleCreateCustomParametric = (e: React.FormEvent) => {
+    e.preventDefault();
+    const safeName = quickName.trim() || 'Mon Mécanisme';
+    const created = buildMechanismFromWizard({
+      ...DEFAULT_WIZARD_PARAMS,
+      name: safeName,
+      archetype: quickArchetype,
+      l1: quickL1,
+      l2: quickL2,
+      l3: quickL3,
+    });
+    onOpenProject(created, true);
+  };
+
+  const apiOnline = backendHealth?.status === 'online';
+  const totalProviders = backendHealth?.totalProviders ?? 14;
+  const configuredProviders = backendHealth?.configuredProviders ?? 0;
 
   return (
-    <div className="min-h-full bg-[#050810] text-slate-100">
+    <div className="min-h-full bg-[#04070f] text-slate-100">
       {/* ====================================================================
-       * 1. CINEMATIC FULL-BLEED HERO — IRON MAN BACKGROUND (hero-bg.jpg)
-       *    Left-weighted editorial layout preserves the glowing arc-blue eye!
+       * 1. ANIMATED INTERACTIVE HERO — IRON MAN BACKGROUND WITH PARALLAX & HUD
        * ================================================================== */}
-      <section className="relative flex min-h-[calc(100vh-3.75rem)] w-full items-center overflow-hidden border-b border-slate-800/80">
-        {/* Background Image positioned right so the helmet & glowing eye shine */}
-        <img
-          src="/hero-bg.jpg"
-          alt="SI-Spark Iron Man Engineering Hero Background"
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[76%_center] sm:object-[72%_center] scale-[1.02]"
-        />
-        {/* High-design asymmetrical dark gradient scrim */}
-        <div className="hero-stark-vignette pointer-events-none absolute inset-0" />
-        {/* Subtle Iron Man warm-gold & arc-cyan rim ambiance */}
+      <section
+        ref={heroRef}
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
+        className="relative flex min-h-[calc(100vh-3.5rem)] w-full items-center overflow-hidden border-b border-slate-800/80"
+      >
+        {/* Parallax Iron Man Artwork */}
+        <motion.div
+          style={{ x: bgX, y: bgY }}
+          className="pointer-events-none absolute -inset-6 select-none"
+          aria-hidden="true"
+        >
+          <motion.img
+            src="/hero-bg.jpg"
+            alt="SI-STUDIO Iron Man Engineering Hero"
+            initial={{ scale: 1.07, opacity: 0.7 }}
+            animate={{ scale: 1.03, opacity: 1 }}
+            transition={{ duration: 1.25, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full w-full object-cover object-[78%_center] sm:object-[73%_center]"
+          />
+        </motion.div>
+
+        {/* Asymmetrical luxury editorial vignette preserving the glowing helmet on the right */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_48%_52%_at_76%_44%,rgba(0,245,212,0.12),transparent_65%),radial-gradient(ellipse_42%_40%_at_18%_82%,rgba(245,158,11,0.1),transparent_70%)]"
-        />
-        {/* Subtle vertical Stark HUD scanline sweep (respects prefers-reduced-motion) */}
-        <div
-          aria-hidden="true"
-          className="hero-hud-scanline pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-transparent via-[#00F5D4]/[0.07] to-transparent"
-        />
-        {/* Subtle micro blueprint grid on left fade */}
-        <div
-          className="pointer-events-none absolute inset-y-0 left-0 w-3/5 opacity-25"
+          className="pointer-events-none absolute inset-0"
           style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(0,245,212,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,245,212,0.08) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-            maskImage: 'linear-gradient(to right, black 25%, transparent 95%)',
+            background:
+              'linear-gradient(95deg, rgba(4,7,15,0.96) 0%, rgba(5,10,20,0.88) 38%, rgba(5,10,20,0.44) 64%, rgba(4,7,15,0.22) 100%)',
           }}
         />
-        {/* Precision Arc-Reactor HUD corner brackets */}
-        <span aria-hidden="true" className="pointer-events-none absolute left-5 top-5 hidden h-7 w-7 border-l-2 border-t-2 border-[#00F5D4]/45 lg:block" />
-        <span aria-hidden="true" className="pointer-events-none absolute right-5 top-5 hidden h-7 w-7 border-r-2 border-t-2 border-amber-400/45 lg:block" />
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-5 left-5 hidden h-7 w-7 border-b-2 border-l-2 border-amber-400/45 lg:block" />
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-5 right-5 hidden h-7 w-7 border-b-2 border-r-2 border-[#00F5D4]/45 lg:block" />
-
-        {/* Subtle right-edge Stark HUD telemetry bar (never covers the glowing eye!) */}
         <div
           aria-hidden="true"
-          className="doom-mono pointer-events-none absolute bottom-8 right-8 z-10 hidden flex-col items-end gap-1.5 rounded-lg border border-[#00F5D4]/25 bg-[#050810]/68 px-3.5 py-2.5 text-[9.5px] uppercase tracking-[0.18em] text-slate-300 backdrop-blur-md xl:flex"
-        >
-          <div className="flex items-center gap-2 text-[#00F5D4]">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00F5D4]" />
-            <span>ARC-HUD // MARK VII TELEMETRY</span>
-          </div>
-          <div className="flex items-center gap-3 text-[9px] text-slate-400">
-            <span>ISO 3952: <strong className="text-white">20</strong></span>
-            <span>·</span>
-            <span>SYSML: <strong className="text-white">7</strong></span>
-            <span>·</span>
-            <span>LAB: <strong className="text-[#20B879]">DOOM SPARK</strong></span>
-          </div>
-          <div className="h-[2px] w-44 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full w-3/4 bg-gradient-to-r from-[#00F5D4] via-sky-400 to-amber-400" />
-          </div>
-        </div>
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4,7,15,0.52) 0%, transparent 24%, transparent 72%, rgba(4,7,15,0.98) 100%)',
+          }}
+        />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12 lg:py-16">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="max-w-2xl space-y-6"
+        {/* Animated subtle arc-cyan & warm gold ambient aura */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ opacity: [0.35, 0.62, 0.35], scale: [1, 1.06, 1] }}
+          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute right-[10%] top-[18%] h-[420px] w-[420px] rounded-full blur-[110px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(0,245,212,0.20) 0%, rgba(245,158,11,0.12) 55%, transparent 75%)',
+          }}
+        />
+
+        {/* Subtle drifting blueprint grid on the editorial left half */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-2/3 opacity-30"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(0,245,212,0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,245,212,0.09) 1px, transparent 1px)',
+            backgroundSize: '52px 52px',
+            maskImage: 'linear-gradient(to right, black 20%, transparent 92%)',
+            WebkitMaskImage: 'linear-gradient(to right, black 20%, transparent 92%)',
+          }}
+        />
+
+        {/* Vertical slow precision HUD shimmer sweep */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ y: ['-15%', '115%'] }}
+          transition={{ duration: 9, repeat: Infinity, ease: 'linear' }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-transparent via-[#00F5D4]/[0.06] to-transparent"
+        />
+
+        {/* Interactive orbiting geometric HUD ring flanking the right focal point (xl+) */}
+        <motion.div
+          aria-hidden="true"
+          style={{ x: hudX, y: hudY }}
+          className="pointer-events-none absolute right-[7%] top-1/2 hidden -translate-y-1/2 xl:block"
+        >
+          <motion.svg
+            width="430"
+            height="430"
+            viewBox="0 0 430 430"
+            fill="none"
+            animate={{ rotate: 360 }}
+            transition={{ duration: 48, repeat: Infinity, ease: 'linear' }}
+            className="opacity-35"
           >
-            {/* Brand Emblem & Eyebrow Pill */}
-            <div className="flex flex-wrap items-center gap-3">
+            <circle
+              cx="215"
+              cy="215"
+              r="198"
+              stroke="url(#hudCyan)"
+              strokeWidth="1"
+              strokeDasharray="10 14 42 14"
+            />
+            <circle
+              cx="215"
+              cy="215"
+              r="164"
+              stroke="rgba(245,158,11,0.45)"
+              strokeWidth="0.9"
+              strokeDasharray="4 10"
+            />
+            <defs>
+              <linearGradient id="hudCyan" x1="0" y1="0" x2="430" y2="430">
+                <stop stopColor="#00F5D4" />
+                <stop offset="0.5" stopColor="#38BDF8" stopOpacity="0.25" />
+                <stop offset="1" stopColor="#F59E0B" />
+              </linearGradient>
+            </defs>
+          </motion.svg>
+          <motion.svg
+            width="290"
+            height="290"
+            viewBox="0 0 290 290"
+            fill="none"
+            animate={{ rotate: -360 }}
+            transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-25"
+          >
+            <circle
+              cx="145"
+              cy="145"
+              r="134"
+              stroke="#00F5D4"
+              strokeWidth="1"
+              strokeDasharray="24 18 6 18"
+            />
+          </motion.svg>
+        </motion.div>
+
+        {/* Precision Corner Frame Ticks */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-5 top-5 hidden h-6 w-6 border-l-2 border-t-2 border-[#00F5D4]/45 lg:block"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-5 top-5 hidden h-6 w-6 border-r-2 border-t-2 border-amber-400/45 lg:block"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-5 left-5 hidden h-6 w-6 border-b-2 border-l-2 border-amber-400/45 lg:block"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-5 right-5 hidden h-6 w-6 border-b-2 border-r-2 border-[#00F5D4]/45 lg:block"
+        />
+
+        {/* Real Live Telemetry Floating Pill (Bottom-Right, xl+) */}
+        <motion.div
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.7, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute bottom-8 right-8 z-10 hidden flex-col items-end gap-2 rounded-2xl border border-white/12 bg-[#060c18]/78 px-4 py-3 font-mono text-[10px] text-slate-300 shadow-[0_18px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl xl:flex"
+        >
+          <div className="flex items-center gap-2 uppercase tracking-[0.18em]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                apiOnline
+                  ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                  : 'animate-pulse bg-amber-400'
+              }`}
+            />
+            <span className={apiOnline ? 'text-emerald-300' : 'text-amber-300'}>
+              {apiOnline
+                ? `BACKEND EXPRESS 5 · EN LIGNE (${backendHealth?.latencyMs ?? 0} ms)`
+                : 'MODE LOCAL ANALYTIQUE ACTIF'}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-[9.5px] text-slate-400">
+            <span>
+              ISO 3952: <strong className="text-white">20</strong>
+            </span>
+            <span className="opacity-35">|</span>
+            <span>
+              SYSML: <strong className="text-white">7</strong>
+            </span>
+            <span className="opacity-35">|</span>
+            <span>
+              AGENTS: <strong className="text-emerald-300">12</strong>
+            </span>
+            <span className="opacity-35">|</span>
+            <span>
+              LLM: <strong className="text-cyan-300">{configuredProviders}/{totalProviders}</strong>
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Left-weighted Editorial Content */}
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12 lg:py-16">
+          <div className="max-w-2xl space-y-7">
+            {/* Crisp Brand Identity Badge */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-wrap items-center gap-3.5"
+            >
               <motion.div
-                whileHover={{ scale: 1.06, rotate: 6 }}
-                className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/55 bg-black/70 p-2 shadow-[0_0_34px_-4px_rgba(245,158,11,0.58)] backdrop-blur-md"
+                whileHover={{ scale: 1.07, rotate: 5 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 20 }}
+                className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-amber-300/50 bg-[#070d1a]/88 p-2 shadow-[0_0_36px_-6px_rgba(0,245,212,0.55)] backdrop-blur-md"
               >
-                <span className="pointer-events-none absolute -inset-1 rounded-2xl border border-[#00F5D4]/25" />
                 <img
-                  src="/brand-logo-gold.png"
-                  alt="Logo SI-Spark"
-                  className="gear-spin-hover h-full w-full object-contain"
+                  src="/brand-logo.png"
+                  alt="Logo SI-STUDIO"
+                  className="h-full w-full object-contain"
                 />
               </motion.div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300 backdrop-blur-md">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200 backdrop-blur-md">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00F5D4] shadow-[0_0_8px_#00F5D4]" />
-                  SI-SPARK V7 · DÉVELOPPEMENT DE RYAD YAZIDI
+                  <span>SI-STUDIO · DÉVELOPPEMENT DE RYAD YAZIDI</span>
                 </div>
-                <div className="font-mono text-[11px] text-slate-300">
-                  20 Liaisons ISO 3952 · 7 Diagrammes SysML · Doom Spark IA · Muse CLI
+                <div className="font-mono text-[11px] text-slate-300/90">
+                  Atelier d’Ingénierie · ISO 3952 · SysML Studio · System Design · SI-Spark IA
                 </div>
               </div>
-            </div>
+            </motion.div>
 
-            {/* Massive Crisp Headline */}
-            <div className="space-y-4">
-              <h1 className="font-display text-4xl font-bold leading-[1.04] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)] sm:text-5xl lg:text-6xl">
-                Créez vos{' '}
+            {/* Headline & Clear Creation Promise */}
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
+            >
+              <h1 className="font-display text-4xl font-bold leading-[1.03] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.9)] sm:text-5xl lg:text-[62px]">
+                Concevez vos{' '}
                 <span className="bg-gradient-to-r from-[#00F5D4] via-sky-300 to-amber-300 bg-clip-text text-transparent">
                   systèmes d’ingénierie
                 </span>{' '}
                 de zéro.
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-slate-200/95 sm:text-lg">
-                <strong className="text-white">Concevez, reliez et calculez vos propres modèles :</strong> schémas cinématiques{' '}
-                <strong className="text-white">20 liaisons ISO 3952</strong> (mode libre <code className="rounded bg-white/10 px-1 font-mono text-xs text-[#00F5D4]">Ctrl+K</code> &amp; solveur 2D/3D),{' '}
-                <strong className="text-emerald-300">7 diagrammes SysML</strong> (REQ, BDD, IBD, STM, SEQ, UC, ACT),{' '}
-                <strong className="text-sky-300">System Design 2D→3D</strong> et IA multimodale{' '}
-                <strong className="text-[#20B879]">Doom Spark</strong>.
+              <p className="max-w-xl text-[15px] leading-relaxed text-slate-200/95 sm:text-lg">
+                Une plateforme unifiée pour <strong className="text-white">créer, simuler et auditer</strong> vos propres modèles — sans démos imposées :{' '}
+                <span className="font-semibold text-[#00F5D4]">20 liaisons ISO 3952</span>,{' '}
+                <span className="font-semibold text-emerald-300">7 diagrammes SysML + Copilot Gemini</span>,{' '}
+                <span className="font-semibold text-sky-300">System Design 2D/3D</span> et la forge IA{' '}
+                <span className="font-semibold text-[#2ee59d]">SI-Spark</span>.
               </p>
-            </div>
+            </motion.div>
 
-            {/* Primary Creation-First CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onStartBlankBuilder('pivot')}
-                className="group inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#00F5D4] to-cyan-300 px-6 py-3.5 text-sm font-black text-slate-950 shadow-[0_0_36px_-6px_rgba(0,245,212,0.65)] transition hover:brightness-110 cursor-pointer"
-              >
-                <PenTool className="h-4 w-4" />
-                Créer un Schéma ISO
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onNavigate('spark')}
-                className="group inline-flex items-center gap-2.5 rounded-xl border border-[#A88A50]/75 bg-gradient-to-r from-[#063C2C]/92 via-[#101419]/95 to-[#1f1a10]/92 px-5 py-3.5 text-sm font-bold text-[#E6EDF3] shadow-[0_0_30px_-8px_rgba(32,184,121,0.6)] backdrop-blur-md transition hover:border-[#20B879] cursor-pointer"
-              >
-                <DoomEmblem size={22} pulse />
-                <span>
-                  Doom <span className="text-[#20B879]">Spark</span>
-                </span>
-                <span className="doom-mono rounded border border-[#A88A50]/55 bg-[#A88A50]/14 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-[#C9AD72]">
-                  DOOM LAB
-                </span>
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => onNavigate('sysml-stm')}
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-black/50 px-4 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-emerald-400/60 hover:bg-black/70 cursor-pointer"
-              >
-                <Boxes className="h-4 w-4 text-emerald-300" />
-                Studio SysML (7)
-              </motion.button>
-
-              {!isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={onOpenAuthModal}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/35 bg-black/45 px-4 py-3.5 text-sm font-semibold text-amber-100 backdrop-blur-md transition hover:border-amber-300/70 hover:bg-black/65 cursor-pointer"
-                >
-                  <Cloud className="h-4 w-4 text-amber-300" />
-                  Connexion / Compte
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('workspace')}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/45 px-4 py-3.5 text-sm font-semibold text-emerald-200 backdrop-blur-md transition hover:bg-emerald-900/50 cursor-pointer"
-                >
-                  <Users className="h-4 w-4 text-emerald-400" />
-                  Duo Live · {userDisplayName}
-                </button>
-              )}
-            </div>
-
-            {/* Crisp Engineering Metric Strip */}
-            <div className="grid max-w-xl grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
-              {[
-                { val: '20', label: 'Liaisons ISO 3952', accent: 'text-[#00F5D4]' },
-                { val: '7', label: 'Diagrammes SysML', accent: 'text-emerald-300' },
-                { val: '2D→3D', label: 'System Design live', accent: 'text-amber-300' },
-                { val: `${openTabCount}`, label: 'Session(s) Live', accent: 'text-sky-300' },
-              ].map((st, idx) => (
-                <motion.div
-                  key={st.label}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.12 + idx * 0.06, duration: 0.35 }}
-                  className="rounded-2xl border border-white/12 bg-black/55 px-3.5 py-3 backdrop-blur-md"
-                >
-                  <div className={`font-display text-2xl font-bold ${st.accent}`}>{st.val}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-300">{st.label}</div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Bottom subtle scroll indicator */}
-        <div className="pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400/75 sm:flex">
-          <span>Créer &amp; modéliser de zéro</span>
-          <span className="h-3 w-px bg-gradient-to-b from-[#00F5D4] to-transparent" />
-        </div>
-      </section>
-
-      {/* ====================================================================
-       * 1B. CREATE-FROM-SCRATCH STUDIO LAUNCHPAD + INLINE PARAMETRIC WIZARD
-       * ================================================================== */}
-      <section className="mx-auto max-w-[1440px] px-5 pt-14 sm:px-8 lg:px-12">
-        <div className="space-y-1.5">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F5D4]">
-            00 // ATELIERS DE CRÉATION LIBRE (PARTIR DE ZÉRO)
-          </div>
-          <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
-            Que voulez-vous concevoir aujourd’hui ?
-          </h2>
-          <p className="max-w-3xl text-sm text-slate-400">
-            Fini les modèles figés : chaque atelier vous ouvre un véritable environnement de modélisation interactive avec solveurs numériques, édition paramétrique, sauvegarde et export natif.
-          </p>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-          {[
-            {
-              title: 'Schéma ISO 3952 vierge',
-              badge: 'CAO 2D/3D',
-              desc: 'Posez vos solides Sᵢ, liaisons normalisées, barres, engrenages & lois moteur.',
-              accent: 'border-[#00F5D4]/40 hover:border-[#00F5D4] bg-[#00F5D4]/5',
-              iconColor: 'text-[#00F5D4]',
-              Icon: PenTool,
-              onClick: () => onStartBlankBuilder('pivot'),
-            },
-            {
-              title: 'Doom Spark IA Lab',
-              badge: 'GEMINI · DOOM',
-              desc: 'Prompt ou image → schéma cinématique ISO 3952 + 7 SysML, ou System Design 2D/3D + PySpark.',
-              accent: 'border-emerald-400/45 hover:border-amber-300 bg-emerald-500/8',
-              iconColor: 'text-emerald-300',
-              Icon: Workflow,
-              onClick: () => onNavigate('spark'),
-            },
-            {
-              title: 'System Design 2D → 3D',
-              badge: 'REACT FLOW · 3D',
-              desc: 'Glissez-déposez 24 briques Cloud/IT depuis un canvas vierge et projetez en 3D WebGL.',
-              accent: 'border-violet-400/40 hover:border-violet-300 bg-violet-500/5',
-              iconColor: 'text-violet-300',
-              Icon: Network,
-              onClick: () => onNavigate('system-design'),
-            },
-            {
-              title: 'Liaisons & Torseurs (20)',
-              badge: 'TOPOLOGIE',
-              desc: '20 liaisons normalisées, torseurs cinématiques/statiques, mobilité m, cycles γ & h.',
-              accent: 'border-amber-400/40 hover:border-amber-300 bg-amber-500/5',
-              iconColor: 'text-amber-300',
-              Icon: GitFork,
-              onClick: () => onNavigate('joints'),
-            },
-            {
-              title: 'Studio SysML (7 diag.)',
-              badge: 'STM · SEQ · UC · ACT',
-              desc: 'Créez Exigences, BDD, IBD, États-Transitions simulés, Séquence, Cas d’utilisation & Activités.',
-              accent: 'border-sky-400/40 hover:border-sky-300 bg-sky-500/5',
-              iconColor: 'text-sky-300',
-              Icon: Boxes,
-              onClick: () => onNavigate('sysml-home'),
-            },
-          ].map((c) => (
-            <button
-              key={c.title}
-              type="button"
-              onClick={c.onClick}
-              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${c.accent}`}
+            {/* Primary Uniform Action Bar */}
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-wrap items-center gap-3 pt-1"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <c.Icon className={`h-5 w-5 ${c.iconColor}`} />
-                  <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-300">
-                    {c.badge}
-                  </span>
-                </div>
-                <div className="mt-3 font-display text-sm font-bold text-white">{c.title}</div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{c.desc}</p>
-              </div>
-              <div className={`mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold ${c.iconColor}`}>
-                <span>Créer maintenant</span>
-                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* INLINE PARAMETRIC MECHANISM CREATOR */}
-        <div className="mt-6 rounded-3xl border border-cyan-500/30 bg-gradient-to-r from-[#071121] via-[#091529] to-[#07101f] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#00F5D4]/15 text-[#00F5D4] ring-1 ring-[#00F5D4]/40">
-                <Wand2 className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="font-display text-sm font-bold text-white">
-                  Assistant Rapide — Initialiser votre mécanisme avec vos propres cotes (mm)
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  S’ouvre directement en mode édition libre (solveur PBD boucles fermées + grille aimantée + modeleur CAO).
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const proj = buildMechanismFromWizard({
-                  ...DEFAULT_WIZARD_PARAMS,
-                  name: quickName.trim() || 'Mon Mécanisme',
-                  archetype: quickArchetype,
-                  l1: quickL1,
-                  l2: quickL2,
-                });
-                onOpenProject(proj, true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#00F5D4] to-sky-400 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-110"
-            >
-              <Database className="h-3.5 w-3.5" />
-              Générer &amp; éditer mon modèle
-            </button>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-[11px] text-slate-400">
-              Nom du projet
-              <input
-                type="text"
-                value={quickName}
-                onChange={(e) => setQuickName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-[#00F5D4] focus:outline-none"
-              />
-            </label>
-            <label className="text-[11px] text-slate-400">
-              Base structurelle
-              <select
-                value={quickArchetype}
-                onChange={(e) => setQuickArchetype(e.target.value as WizardArchetype)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-cyan-200 focus:border-[#00F5D4] focus:outline-none"
-              >
-                <option value="blank_empty">Canvas 100 % vierge (bâti S0)</option>
-                <option value="arm_2r">Chaîne ouverte 2R (2 bras)</option>
-                <option value="arm_3r">Bras robotique 3R</option>
-                <option value="custom_4r">Quadrilatère fermé 4R</option>
-                <option value="motor_slider">Axe linéaire (glissière)</option>
-                <option value="screw_nut">Actionneur Vis-Écrou</option>
-                <option value="gear_pair">Train d’engrenage (2 roues)</option>
-              </select>
-            </label>
-            <label className="text-[11px] text-slate-400">
-              Cote L₁ : <strong className="font-mono text-[#00F5D4]">{quickL1} mm</strong>
-              <input
-                type="range"
-                min={30}
-                max={160}
-                value={quickL1}
-                onChange={(e) => setQuickL1(Number(e.target.value))}
-                className="mt-2.5 w-full accent-[#00F5D4]"
-              />
-            </label>
-            <label className="text-[11px] text-slate-400">
-              Cote L₂ : <strong className="font-mono text-sky-300">{quickL2} mm</strong>
-              <input
-                type="range"
-                min={35}
-                max={190}
-                value={quickL2}
-                onChange={(e) => setQuickL2(Number(e.target.value))}
-                className="mt-2.5 w-full accent-sky-400"
-              />
-            </label>
-          </div>
-        </div>
-      </section>
-
-      {/* ====================================================================
-       * 2. INTERACTIVE 12 ISO 3952 JOINT SYMBOLS BAR — CORE PURPOSE!
-       * ================================================================== */}
-      <section className="mx-auto max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F5D4]">
-              01 // CONSTRUCTEUR NORMALISÉ ISO 3952
-            </div>
-            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
-              Cliquez un symbole de liaison pour démarrer votre schéma
-            </h2>
-            <p className="max-w-2xl text-sm text-slate-400">
-              Les 20 liaisons mécaniques normalisées (2D plan &amp; 3D isométrique) avec calcul automatique des degrés de liberté, torseurs cinématiques, mobilité <code className="text-cyan-300">m</code> et degré d’hyperstaticité <code className="text-amber-300">h = m − Iᶜ + 6γ</code>.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-cyan-500/25 bg-slate-900/70 px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-white">{activeJointMeta.label}</span>
-              <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00F5D4]">
-                {activeJointMeta.ddl} DDL · {6 - activeJointMeta.ddl} inconnues statiques
-              </span>
-            </div>
-            <div className="mt-0.5 font-mono text-[10px] text-slate-400">
-              {(() => {
-                const dof = activeJointMeta.getDof('z');
-                return `Tx:${dof.tx} Ty:${dof.ty} Tz:${dof.tz} · Rx:${dof.rx} Ry:${dof.ry} Rz:${dof.rz} · ${activeJointMeta.isoCode}`;
-              })()}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12">
-          {FEATURED_JOINTS.map((type) => {
-            const meta = JOINT_CATALOG[type];
-            const isActive = hoveredJoint === type;
-            return (
-              <button
-                key={type}
+              <motion.button
                 type="button"
-                onMouseEnter={() => setHoveredJoint(type)}
-                onClick={() => onStartBlankBuilder(type)}
-                className={`group flex flex-col items-center rounded-2xl border p-3 text-center transition ${
-                  isActive
-                    ? 'border-[#00F5D4]/80 bg-[#00F5D4]/10 shadow-[0_0_24px_-6px_rgba(0,245,212,0.45)] -translate-y-0.5'
-                    : 'border-slate-800/90 bg-slate-900/50 hover:border-slate-600'
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.985 }}
+                onClick={() => onStartBlankBuilder()}
+                className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#00F5D4] via-cyan-300 to-sky-300 px-6 text-sm font-bold text-slate-950 shadow-[0_12px_36px_-8px_rgba(0,245,212,0.65)] transition hover:brightness-105 cursor-pointer"
+              >
+                <FilePlus2 className="h-4 w-4 shrink-0" />
+                <span>Nouveau schéma ISO</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.985 }}
+                onClick={() => handlePillarAction('spark')}
+                className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-[#0a3c2a]/92 via-[#0f5b40]/92 to-[#147452]/92 px-5 text-sm font-bold text-white shadow-[0_12px_34px_-10px_rgba(32,184,121,0.65)] backdrop-blur-md transition hover:border-amber-300/75 cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4 shrink-0 text-amber-200" />
+                <span>Ouvrir SI-Spark</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.985 }}
+                onClick={() => onNavigate('sysml-home')}
+                className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/18 bg-[#081120]/82 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-teal-300/60 hover:bg-[#0c1a2e] cursor-pointer"
+              >
+                <Boxes className="h-4 w-4 shrink-0 text-emerald-300" />
+                <span>SysML Studio</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.985 }}
+                onClick={() => onNavigate('system-design')}
+                className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/18 bg-[#081120]/82 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-sky-300/60 hover:bg-[#0c1a2e] cursor-pointer"
+              >
+                <Network className="h-4 w-4 shrink-0 text-sky-300" />
+                <span>System Design</span>
+              </motion.button>
+            </motion.div>
+
+            {/* Concise Honest Session Strip */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.65, delay: 0.32 }}
+              className="flex flex-wrap items-center gap-2.5 pt-1 font-mono text-[11px]"
+            >
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3 py-1 text-slate-300 backdrop-blur-md">
+                <Layers className="h-3.5 w-3.5 text-[#00F5D4]" />
+                {openTabCount} onglet{openTabCount > 1 ? 's' : ''} actif{openTabCount > 1 ? 's' : ''}
+              </span>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 backdrop-blur-md ${
+                  hasGeminiKey
+                    ? 'border-emerald-400/40 bg-emerald-950/55 text-emerald-200'
+                    : 'border-amber-300/35 bg-amber-950/35 text-amber-200'
                 }`}
               >
-                <svg viewBox="-32 -22 64 44" className="h-10 w-full overflow-visible">
-                  <Iso3952Symbol
-                    type={type}
-                    color1="#94A3B8"
-                    color2={isActive ? '#00F5D4' : '#F59E0B'}
-                    angleDeg={0}
-                    orientation={type === 'pivot' || type === 'rotule' ? 'end' : 'axial'}
-                  />
-                </svg>
-                <span className="mt-1.5 line-clamp-1 text-[10px] font-semibold text-slate-200 group-hover:text-white">
-                  {meta.label}
-                </span>
-                <span className="font-mono text-[9px] text-slate-500">{meta.ddl} ddl</span>
+                <Zap className="h-3.5 w-3.5" />
+                {hasGeminiKey ? 'Gemini BYOK actif' : 'Solveurs locaux prêts · BYOK optionnel'}
+              </span>
+
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-slate-200 backdrop-blur-md transition hover:border-cyan-400/55 hover:text-white cursor-pointer"
+              >
+                <Cloud className="h-3.5 w-3.5 text-sky-300" />
+                {isAuthenticated && userDisplayName
+                  ? `Cloud : ${userDisplayName}`
+                  : 'Connecter Supabase Cloud'}
               </button>
-            );
-          })}
+
+              {onOpenConsole && (
+                <button
+                  type="button"
+                  onClick={onOpenConsole}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-slate-200 backdrop-blur-md transition hover:border-emerald-400/55 hover:text-white cursor-pointer"
+                >
+                  <Terminal className="h-3.5 w-3.5 text-emerald-300" />
+                  Muse CLI &amp; IDE
+                </button>
+              )}
+            </motion.div>
+          </div>
         </div>
       </section>
 
       {/* ====================================================================
-       * 3. OPTIONAL REFERENCE EXAMPLES GALLERY (8 PRESERVED SOLVERS — SECONDARY)
+       * 2. COMMENT TRAVAILLER — 3 ÉTAPES CLAIRES POUR CRÉER IMMÉDIATEMENT
        * ================================================================== */}
-      <section className="border-y border-slate-800/80 bg-gradient-to-b from-[#070c17] to-[#050810]">
-        <div className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 lg:px-12">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-                02 // EXEMPLES DE RÉFÉRENCE (OPTIONNELS · POUR INSPIRATION OU DUPLICATION)
+      <section className="relative border-b border-slate-800/80 bg-gradient-to-b from-[#04070f] via-[#070d19] to-[#050a14] py-14">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#00F5D4]">
+                GUIDE DE DÉMARRAGE RAPIDE
               </div>
-              <h2 className="font-display text-lg font-bold text-slate-100 sm:text-xl">
-                Bibliothèque pédagogique — 8 mécanismes animés à modifier librement
+              <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                Comment créer votre projet en 3 étapes
               </h2>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {showRefExamples && (
-                <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-medium">
-                  {([
-                    ['all', 'Tous (8)'],
-                    ['new', 'Avancés (4)'],
-                    ['classic', 'Classiques CPGE (4)'],
-                  ] as const).map(([key, lbl]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setGalleryFilter(key)}
-                      className={`rounded-lg px-3 py-1.5 transition ${
-                        galleryFilter === key
-                          ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowRefExamples((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/60 hover:text-white"
-              >
-                {showRefExamples ? (
-                  <>
-                    <ChevronUp className="h-3.5 w-3.5 text-[#00F5D4]" /> Masquer les exemples
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="h-3.5 w-3.5 text-[#00F5D4]" /> Afficher les 8 exemples
-                  </>
-                )}
-              </button>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3.5 py-2 font-mono text-[11px] text-slate-300">
+              <Keyboard className="h-3.5 w-3.5 text-[#00F5D4]" />
+              <span>Raccourci universel éditeur :</span>
+              <kbd className="rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                Ctrl + K
+              </kbd>
             </div>
           </div>
 
-          {!showRefExamples && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {DEMO_SYSTEMS.map((demo) => (
-                <button
-                  key={demo.id}
-                  type="button"
-                  onClick={() => onOpenProject(demo, true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-[#00F5D4]/50 hover:text-white"
-                >
-                  <PenTool className="h-3 w-3 text-slate-500" />
-                  <span>{demo.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {showRefExamples && (
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-            {displayedDemos.map((demo) => {
-              const an = computeMechanicalAnalysis(demo);
-              const isNew = newIds.has(demo.id);
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {WORKFLOW_STEPS.map((step, idx) => {
+              const Icon = step.Icon;
               return (
-                <div
-                  key={demo.id}
-                  className="group flex flex-col overflow-hidden rounded-3xl border border-slate-800/90 bg-[#080e1c] transition duration-300 hover:-translate-y-1 hover:border-[#00F5D4]/55 hover:shadow-[0_18px_50px_-20px_rgba(0,245,212,0.35)]"
+                <motion.div
+                  key={step.num}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.45, delay: idx * 0.08 }}
+                  className={`group relative overflow-hidden rounded-2xl border bg-[#09101f]/90 p-6 transition ${step.border}`}
                 >
-                  {/* Live Animated SVG Preview */}
                   <div
-                    onClick={() => onOpenProject(demo, false)}
-                    className="relative aspect-[16/10] cursor-pointer overflow-hidden border-b border-slate-800/80 bg-[#050912]"
-                  >
-                    <MiniKinematicPreview
-                      project={demo}
-                      width={440}
-                      height={275}
-                      animate
-                      speed={0.9}
-                      showTrajectories
-                      showLabels={false}
-                    />
-                    <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                      {isNew && (
-                        <span className="rounded-md border border-amber-400/50 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200 backdrop-blur-sm">
-                          ★ NOUVEAU
-                        </span>
-                      )}
-                      <span className="rounded-md border border-slate-700/80 bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-slate-300 backdrop-blur-sm">
-                        N={an.N} · L={an.L} · h={an.h}
+                    className={`absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r opacity-75 ${step.accent}`}
+                  />
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-widest text-slate-300">
+                        {step.badge}
+                      </span>
+                      <span className="font-display text-2xl font-bold text-white/15 transition group-hover:text-white/30">
+                        {step.num}
                       </span>
                     </div>
-                    <div className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300 ring-1 ring-emerald-500/35">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                      LIVE
-                    </div>
                   </div>
-
-                  {/* Card Info + Quick Actions */}
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="font-mono text-[10px] text-cyan-400/90">{demo.domain}</div>
-                      <h3 className="mt-0.5 font-display text-base font-bold text-white group-hover:text-[#00F5D4] transition">
-                        {demo.name}
-                      </h3>
-                      <p className="mt-1 line-clamp-2 text-xs text-slate-400">{demo.subtitle}</p>
-                    </div>
-
-                    <div className="mt-4 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenProject(demo, false)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#00F5D4]/15 px-3 py-2 text-xs font-bold text-[#00F5D4] ring-1 ring-[#00F5D4]/35 transition hover:bg-[#00F5D4] hover:text-slate-950"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        Simuler
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenProject(demo, true)}
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white"
-                        title="Ouvrir dans l’Éditeur de symboles ISO 3952"
-                      >
-                        <PenTool className="h-3.5 w-3.5" />
-                        Éditer
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  <h3 className="mt-5 font-display text-lg font-bold text-white">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300/90">{step.desc}</p>
+                </motion.div>
               );
             })}
           </div>
-          )}
         </div>
       </section>
 
       {/* ====================================================================
-       * 4. PLATFORM BENTO ARCHITECTURE — SPARK (PYSPARK + IA), MULTI-WORK, SYSML
+       * 3. LES 4 ATELIERS PRINCIPAUX (100% CRÉATION DE ZÉRO)
        * ================================================================== */}
-      <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Flagship Doom Spark — DOOM INTELLIGENCE LAB Card */}
-          <div className="doom-metal-panel-gold relative flex flex-col justify-between overflow-hidden rounded-2xl p-6 sm:p-8 lg:col-span-7">
-            <img
-              src="/doom-spark-bg.jpg"
-              alt="Doom Spark Intelligence Lab"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[70%_26%] opacity-42"
-              style={{ filter: 'grayscale(0.28) saturate(0.72) contrast(1.14) brightness(0.76)' }}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080A0D] via-[#0c1115]/88 to-[#080A0D]/40" />
-            <div className="relative z-10 space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <DoomEmblem size={30} />
-                <span className="doom-mono inline-flex items-center gap-1.5 rounded border border-[#A88A50]/55 bg-[#080A0D]/80 px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#C9AD72]">
-                  DOOM INTELLIGENCE LAB · GEMINI {hasGeminiKey ? '· CLÉ ACTIVE' : '· AUTO-CASCADE'}
-                </span>
-              </div>
-              <h3 className="font-display text-2xl font-bold text-[#E6EDF3] sm:text-3xl">
-                Doom <span className="text-[#20B879]">Spark</span> — Forge IA Multimodale &amp; PySpark
-              </h3>
-              <p className="max-w-xl text-sm leading-relaxed text-[#AEB7C0]">
-                <strong className="text-[#C9AD72]">Mission 01 :</strong> saisissez un prompt ou déposez une image de système pour générer un schéma cinématique ISO 3952 (20 liaisons), ses <strong className="text-white">7 diagrammes SysML</strong> et un blueprint 2400×1360.{' '}
-                <strong className="text-[#20B879]">Mission 02 :</strong> décrivez une architecture IT et obtenez votre <strong className="text-white">System Design interactif 2D &amp; 3D WebGL</strong> (+ 12 Agents IA &amp; PySpark DAG).
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#AEB7C0]">
-                {['Image/Prompt → ISO 3952', '7 Diagrammes SysML auto', 'Prompt → System Design 2D/3D', 'PySpark DAG 27 ops'].map((chip) => (
-                  <span key={chip} className="inline-flex items-center gap-1 rounded border border-[#303943] bg-[#080A0D]/80 px-2.5 py-1">
-                    <CheckCircle2 className="h-3 w-3 text-[#20B879]" />
-                    {chip}
-                  </span>
-                ))}
-              </div>
+      <section className="relative border-b border-slate-800/80 bg-[#050912] py-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(148,163,184,0.22) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <div className="relative mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <div className="mb-10 max-w-2xl">
+            <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.24em] text-amber-300">
+              ESPACES DE TRAVAIL · SI-STUDIO
             </div>
-            <div className="relative z-10 mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('spark')}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#20B879]/80 bg-gradient-to-r from-[#087A50] to-[#0b9462] px-5 py-3 text-sm font-bold text-white shadow-[0_0_28px_-8px_rgba(32,184,121,0.65)] transition hover:brightness-110 cursor-pointer"
-              >
-                <Zap className="h-4 w-4 text-[#C9AD72]" />
-                Entrer dans Doom Spark
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onStartBlankBuilder()}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#303943] bg-[#101419]/90 px-4 py-3 text-xs font-semibold text-[#AEB7C0] hover:border-[#A88A50]/65 hover:text-white cursor-pointer"
-              >
-                <FilePlus2 className="h-4 w-4 text-[#20B879]" />
-                Partir d’un canvas vierge
-              </button>
-            </div>
+            <h2 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Choisissez votre atelier de création
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-400 sm:text-base">
+              Chaque module s’ouvre avec sa propre transition dédiée, son moteur de calcul temps réel et ses outils de dessin interactifs.
+            </p>
           </div>
 
-          {/* Supabase Multi-Work Card */}
-          <div className="flex flex-col justify-between rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/30 via-[#080f1e] to-[#080e1c] p-6 sm:p-8 lg:col-span-5">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                <Shield className="h-3.5 w-3.5" />
-                SUPABASE AUTH &amp; REALTIME
-              </div>
-              <h3 className="font-display text-2xl font-bold text-white">
-                Multi-Work collaboratif en temps réel
-              </h3>
-              <p className="text-sm leading-relaxed text-slate-300">
-                Créez votre compte, ouvrez <strong>plusieurs schémas cinématiques en onglets simultanés</strong>,
-                partagez votre code d’invitation à 8 caractères avec votre équipe, sauvegardez des snapshots
-                de version et commentez en direct.
-              </p>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => onNavigate('workspace')}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500/20 px-5 py-3 text-sm font-bold text-emerald-200 ring-1 ring-emerald-400/45 transition hover:bg-emerald-500/30"
-              >
-                <Users className="h-4 w-4" />
-                Ouvrir Multi-Work
-              </button>
-              {!isAuthenticated && (
-                <button
-                  type="button"
-                  onClick={onOpenAuthModal}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-semibold text-white hover:border-emerald-400/50"
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+            {STUDIO_PILLARS.map((pillar, idx) => {
+              const Icon = pillar.Icon;
+              return (
+                <motion.article
+                  key={pillar.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.45, delay: idx * 0.07 }}
+                  whileHover={{ y: -4 }}
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800/95 bg-[#080f1d]/95 p-6 shadow-[0_14px_40px_-18px_rgba(0,0,0,0.85)] transition hover:border-slate-600/90"
                 >
-                  Inscription gratuite
-                </button>
-              )}
-            </div>
-          </div>
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-80"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${pillar.accentHex}, transparent)`,
+                    }}
+                  />
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5"
+                        style={{ color: pillar.accentHex }}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${pillar.badgeCls}`}
+                      >
+                        {pillar.tag}
+                      </span>
+                    </div>
 
-          {/* 4 Secondary Modules keeping all 100% of existing workshops accessible */}
-          {[
-            {
-              id: 'joints' as WorkshopId,
-              Icon: GitFork,
-              color: 'text-[#00F5D4]',
-              title: 'Graphe Liaisons & Labo Plücker',
-              desc: 'Torseurs cinématiques KaTeX, matrice 6-DDL, détection cycles fondamentaux BFS & rang jacobien.',
-            },
-            {
-              id: 'sysml-req' as WorkshopId,
-              Icon: Boxes,
-              color: 'text-violet-300',
-              title: 'Suite SysML (7 diagrammes)',
-              desc: 'Exigences liées aux paramètres, blocs de définition, flux MEI animés, audit qualité QC & auto-réparation.',
-            },
-            {
-              id: 'ingestion' as WorkshopId,
-              Icon: UploadCloud,
-              color: 'text-sky-300',
-              title: 'Ingestion Image · PDF · Vidéo',
-              desc: 'Tracking 2D de trajectoires vidéo (heatmap, Kåsa cercle, PCA droite) & pipeline 4 agents Gemini.',
-            },
-            {
-              id: 'system-design' as WorkshopId,
-              Icon: Network,
-              color: 'text-rose-300',
-              title: 'System Design Studio',
-              desc: 'Framework 5 étapes (Spotify, Booking, WhatsApp, Pont IoT), calculateur QPS/To, SPOF & cours vidéo.',
-            },
-          ].map((card) => {
-            const Icon = card.Icon;
-            return (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => onNavigate(card.id)}
-                className="group flex flex-col items-start justify-between rounded-2xl border border-slate-800/90 bg-slate-900/45 p-5 text-left transition hover:border-cyan-400/45 hover:bg-slate-900/80 lg:col-span-3"
-              >
-                <div>
-                  <div className="mb-3 inline-flex rounded-xl border border-slate-800 bg-slate-950 p-2.5">
-                    <Icon className={`h-5 w-5 ${card.color}`} />
+                    <h3 className="mt-5 font-display text-xl font-bold text-white">
+                      {pillar.title}
+                    </h3>
+                    <p className="mt-2.5 text-[13px] leading-relaxed text-slate-300/90">
+                      {pillar.desc}
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {pillar.metrics.map((m) => (
+                        <span
+                          key={m}
+                          className="rounded-md border border-slate-800 bg-slate-950/80 px-2 py-0.5 font-mono text-[10px] text-slate-300"
+                        >
+                          {m}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <h4 className="font-display text-sm font-bold text-white group-hover:text-[#00F5D4] transition">
-                    {card.title}
-                  </h4>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{card.desc}</p>
-                </div>
-                <span className="mt-4 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-400 group-hover:text-white">
-                  Ouvrir l’atelier <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
-                </span>
-              </button>
-            );
-          })}
+
+                  <div className="mt-6 space-y-3 border-t border-slate-800/80 pt-4">
+                    <div className="font-mono text-[10px] text-slate-400">{pillar.styleNote}</div>
+                    <button
+                      type="button"
+                      onClick={() => handlePillarAction(pillar.action)}
+                      className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border px-4 text-xs font-bold transition cursor-pointer ${pillar.btnCls}`}
+                    >
+                      <span>{pillar.cta}</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </motion.article>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Clean Minimal Footer */}
-      <footer className="border-t border-slate-800/80 bg-[#04060c] px-5 py-6 text-xs text-slate-500 sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <img src="/brand-logo.png" alt="Logo" className="h-6 w-6 object-contain opacity-85" />
-            <span className="font-display font-bold tracking-wider text-slate-300">
-              SI-<span className="text-[#00F5D4]">SPARK</span>
-            </span>
-            <span className="hidden font-mono text-[10px] text-amber-300/80 sm:inline">
-              · Développement de RYAD YAZIDI
-            </span>
-            <span className="hidden font-mono text-[10px] text-slate-600 md:inline">
-              // ISO 3952 (20) · SysML (7) · Doom Spark · Muse CLI
-            </span>
-          </div>
-          <div className="flex items-center gap-4 font-mono text-[10px]">
-            <button type="button" onClick={() => onNavigate('kinematics')} className="hover:text-cyan-300 cursor-pointer">
-              <Cog className="mr-1 inline h-3 w-3" />Éditeur ISO
-            </button>
-            <button type="button" onClick={() => onNavigate('spark')} className="hover:text-[#20B879] cursor-pointer">
-              ★ Doom Spark
-            </button>
-            <button type="button" onClick={() => onNavigate('export')} className="hover:text-white cursor-pointer">
-              Exports 4K / Python / OpenSCAD
-            </button>
+      {/* ====================================================================
+       * 4. INITIALISEUR PARAMÉTRIQUE + CATALOGUE INTERACTIF 20 LIAISONS ISO 3952
+       * ================================================================== */}
+      <section className="relative border-b border-slate-800/80 bg-gradient-to-b from-[#060b16] to-[#040811] py-16">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-5 sm:px-8 lg:grid-cols-12 lg:px-12">
+          {/* Left: Quick Custom Parametric Mechanism Creator */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45 }}
+            className="flex flex-col justify-between rounded-3xl border border-cyan-400/25 bg-[#081020]/95 p-6 shadow-[0_18px_50px_-24px_rgba(0,245,212,0.28)] lg:col-span-5 sm:p-7"
+          >
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+                <Sliders className="h-3 w-3" />
+                GÉNÉRATEUR PARAMÉTRIQUE RAPIDE
+              </div>
+              <h3 className="mt-3 font-display text-2xl font-bold text-white">
+                Configurez vos propres cotes
+              </h3>
+              <p className="mt-1.5 text-sm text-slate-400">
+                Saisissez le nom, la géométrie et la vitesse angulaire — SI-STUDIO construit votre schéma éditable instantanément.
+              </p>
+
+              <form onSubmit={handleCreateCustomParametric} className="mt-5 space-y-4">
+                <div>
+                  <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                    Nom de votre système
+                  </label>
+                  <input
+                    type="text"
+                    value={quickName}
+                    onChange={(e) => setQuickName(e.target.value)}
+                    placeholder="Ex : Actionneur portail, Presse verticale…"
+                    className="h-10 w-full rounded-xl border border-slate-700 bg-[#050a14] px-3.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-[#00F5D4]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                    Topologie de départ
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ARCHETYPE_OPTIONS.map((opt) => {
+                      const active = quickArchetype === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setQuickArchetype(opt.id)}
+                          className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                            active
+                              ? 'border-[#00F5D4]/75 bg-[#00F5D4]/12 text-white'
+                              : 'border-slate-800 bg-[#050a14]/80 text-slate-300 hover:border-slate-600'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate text-xs font-bold">{opt.label}</span>
+                            <span className="font-mono text-[9px] text-cyan-300">{opt.formula}</span>
+                          </div>
+                          <div className="mt-0.5 truncate text-[10.5px] text-slate-400">
+                            {opt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <label className="block rounded-xl border border-slate-800 bg-[#050a14]/80 p-2.5">
+                    <div className="flex justify-between font-mono text-[10px] text-slate-400">
+                      <span>L₁</span>
+                      <span className="font-bold text-white">{quickL1} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={25}
+                      max={180}
+                      value={quickL1}
+                      onChange={(e) => setQuickL1(Number(e.target.value))}
+                      className="mt-2 h-1.5 w-full accent-[#00F5D4] cursor-pointer"
+                    />
+                  </label>
+                  <label className="block rounded-xl border border-slate-800 bg-[#050a14]/80 p-2.5">
+                    <div className="flex justify-between font-mono text-[10px] text-slate-400">
+                      <span>L₂</span>
+                      <span className="font-bold text-white">{quickL2} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={30}
+                      max={220}
+                      value={quickL2}
+                      onChange={(e) => setQuickL2(Number(e.target.value))}
+                      className="mt-2 h-1.5 w-full accent-sky-400 cursor-pointer"
+                    />
+                  </label>
+                  <label className="block rounded-xl border border-slate-800 bg-[#050a14]/80 p-2.5">
+                    <div className="flex justify-between font-mono text-[10px] text-slate-400">
+                      <span>L₃</span>
+                      <span className="font-bold text-white">{quickL3} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={30}
+                      max={200}
+                      value={quickL3}
+                      onChange={(e) => setQuickL3(Number(e.target.value))}
+                      className="mt-2 h-1.5 w-full accent-amber-400 cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00F5D4] to-sky-400 px-4 text-xs font-bold text-slate-950 shadow-lg transition hover:brightness-105 cursor-pointer"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                    <span>Construire &amp; Éditer</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartBlankBuilder()}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/60 hover:text-white cursor-pointer"
+                  >
+                    <Compass className="h-4 w-4 text-[#00F5D4]" />
+                    <span>Feuille vide</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </motion.div>
+
+          {/* Right: Interactive 20 ISO 3952 Joint Picker (click any symbol to draw with it!) */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            className="flex flex-col justify-between rounded-3xl border border-slate-800/95 bg-[#080f1d]/95 p-6 lg:col-span-7 sm:p-7"
+          >
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    NORME NF EN ISO 3952 · PALETTE COMPLÈTE
+                  </div>
+                  <h3 className="mt-1 font-display text-2xl font-bold text-white">
+                    20 Liaisons normalisées prêtes à poser
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('joints')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-1.5 font-mono text-[10.5px] font-semibold text-slate-200 transition hover:border-amber-300/60 hover:text-white cursor-pointer"
+                >
+                  <span>Ouvrir les torseurs</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-sm text-slate-400">
+                Survolez une liaison pour voir sa mobilité, ou cliquez dessus pour démarrer directement une feuille ISO vierge avec cet outil.
+              </p>
+
+              <div className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-5">
+                {FEATURED_JOINTS.map((jt) => {
+                  const meta = JOINT_CATALOG[jt];
+                  const isActive = hoveredJoint === jt;
+                  return (
+                    <button
+                      key={jt}
+                      type="button"
+                      onMouseEnter={() => setHoveredJoint(jt)}
+                      onFocus={() => setHoveredJoint(jt)}
+                      onClick={() => onStartBlankBuilder(jt)}
+                      title={`Créer un schéma avec ${meta.label} (${meta.ddl} DDL)`}
+                      className={`group flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 transition cursor-pointer ${
+                        isActive
+                          ? 'border-[#00F5D4]/75 bg-[#00F5D4]/10 shadow-[0_0_20px_-8px_rgba(0,245,212,0.5)]'
+                          : 'border-slate-800/90 bg-[#050a14]/85 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center">
+                        <svg
+                          viewBox="-26 -26 52 52"
+                          className="h-9 w-9 overflow-visible"
+                          aria-hidden="true"
+                        >
+                          <Iso3952Symbol
+                            type={jt}
+                            scale={0.78}
+                            color1={isActive ? '#00F5D4' : '#38BDF8'}
+                            color2={isActive ? '#FCD34D' : '#CBD5E1'}
+                            highlighted={isActive}
+                          />
+                        </svg>
+                      </div>
+                      <span className="w-full truncate text-center font-mono text-[9.5px] font-medium text-slate-300 group-hover:text-white">
+                        {meta.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Active Joint Spec Bar */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#050a14] px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/35 bg-cyan-500/10">
+                  <svg viewBox="-26 -26 52 52" className="h-9 w-9" aria-hidden="true">
+                    <Iso3952Symbol type={hoveredJoint} scale={0.82} color1="#00F5D4" color2="#FCD34D" highlighted />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-sm font-bold text-white">
+                      {activeJointMeta.label}
+                    </span>
+                    <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
+                      {activeJointMeta.ddl} DDL · {activeJointMeta.inconnuesStatiques} incon. statiques
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-400">
+                    {activeJointMeta.geometryDesc}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartBlankBuilder(hoveredJoint)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#00F5D4]/55 bg-[#00F5D4]/15 px-3.5 py-2 text-xs font-bold text-[#00F5D4] transition hover:bg-[#00F5D4]/25 cursor-pointer"
+              >
+                <PenTool className="h-3.5 w-3.5" />
+                <span>Poser sur feuille vierge</span>
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * 5. SI-SPARK FULL-BLEED SPOTLIGHT + ACCÈS DIRECT OUTILS & API
+       * ================================================================== */}
+      <section className="relative border-b border-slate-800/80 bg-[#040810] py-16">
+        <div className="mx-auto max-w-[1440px] space-y-10 px-5 sm:px-8 lg:px-12">
+          {/* Spotlight banner previewing the vivid emerald-gold SI-Spark cathedral */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.5 }}
+            className="relative overflow-hidden rounded-3xl border border-emerald-400/35 shadow-[0_24px_70px_-24px_rgba(32,184,121,0.4)]"
+          >
+            <img
+              src="/doom-spark-bg.jpg"
+              alt="SI-Spark Cathedral Backdrop"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center brightness-90"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(92deg, rgba(4,14,11,0.92) 0%, rgba(5,18,14,0.78) 52%, rgba(4,14,11,0.42) 100%)',
+              }}
+            />
+            <div className="relative z-10 flex flex-col justify-between gap-6 p-7 sm:p-10 lg:flex-row lg:items-center">
+              <div className="max-w-xl space-y-3">
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/45 bg-[#04140e]/80 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200 backdrop-blur-md">
+                  <Sparkles className="h-3 w-3 text-amber-300" />
+                  <span>MODE IA PREMIUM · SI-SPARK</span>
+                </div>
+                <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                  Passez du prompt au modèle{' '}
+                  <span className="text-[#2ee59d]">prêt à simuler</span>
+                </h2>
+                <p className="text-sm leading-relaxed text-emerald-50/90 sm:text-base">
+                  Forge 2 Missions (Cinématique/SysML &amp; System Design 2D/3D), 12 Agents spécialisés, Studio PySpark &amp; SQL, routeur multi-LLM (14 providers) et mode Live multi-workers.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[11px] text-emerald-100/90">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2ee59d]" /> Zod-validé
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2ee59d]" /> Mode local + Gemini Live
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2ee59d]" /> 14 API Providers
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => handlePillarAction('spark')}
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-amber-300/65 bg-gradient-to-r from-[#0e6b4a] via-[#13855c] to-[#179668] px-6 text-sm font-bold text-white shadow-[0_14px_40px_-8px_rgba(32,184,121,0.75)] transition hover:brightness-110 cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4 text-amber-200" />
+                  <span>Entrer dans SI-Spark</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenSparkMode ? onOpenSparkMode('router') : onNavigate('spark')
+                  }
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/25 bg-black/55 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-emerald-300/70 hover:bg-black/75 cursor-pointer"
+                >
+                  <Database className="h-4 w-4 text-amber-300" />
+                  <span>API Router (14)</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Organized Toolbox Grid — Every single backend/AI/CLI module clickable directly */}
+          <div>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
+                  ACCÈS DIRECT AUX MODULES ACTIFS
+                </div>
+                <h3 className="mt-1 font-display text-xl font-bold text-white">
+                  Outils, Agents, CLI, Copilote &amp; Cloud
+                </h3>
+              </div>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-slate-400">
+                <Workflow className="h-3.5 w-3.5 text-[#00F5D4]" />
+                Express 5 · React Flow · Three.js · LangGraph · Supabase
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {TOOLBOX_SHORTCUTS.map((item) => {
+                const Icon = item.Icon;
+                const handleClick = () => {
+                  if (item.kind === 'workshop') onNavigate(item.target as WorkshopId);
+                  else if (item.kind === 'spark-mode') {
+                    if (onOpenSparkMode) onOpenSparkMode(item.target as SparkStudioMode);
+                    else onNavigate('spark');
+                  } else if (item.kind === 'console') onOpenConsole?.();
+                  else if (item.kind === 'copilot') onOpenCopilot?.();
+                };
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={handleClick}
+                    className="group flex items-start gap-3 rounded-2xl border border-slate-800/90 bg-[#080f1d]/85 p-4 text-left transition hover:-translate-y-0.5 hover:border-cyan-400/45 hover:bg-[#0b1528] cursor-pointer"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-[#00F5D4] transition group-hover:border-cyan-400/40 group-hover:text-white">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold text-white">{item.label}</span>
+                        <span className="shrink-0 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-slate-400 group-hover:text-cyan-300">
+                          {item.badge}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-400">{item.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </footer>
+      </section>
     </div>
   );
 };
