@@ -442,7 +442,9 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
                         active
                           ? 'border-amber-300/65 bg-gradient-to-r from-[#0e6b4a] via-[#13855c] to-[#179668] text-white shadow-[0_0_24px_-6px_rgba(32,184,121,0.75)]'
-                          : 'border-transparent bg-transparent text-slate-200/90 hover:border-emerald-400/25 hover:bg-white/8 hover:text-white'
+                          : item.badge === 'PRO'
+                            ? 'border-amber-300/45 bg-amber-400/12 text-amber-100 hover:border-amber-300/80 hover:bg-amber-400/22 hover:text-white'
+                            : 'border-transparent bg-transparent text-slate-200/90 hover:border-emerald-400/25 hover:bg-white/8 hover:text-white'
                       }`}
                     >
                       <Icon

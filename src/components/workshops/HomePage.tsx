@@ -27,6 +27,8 @@ import {
   Server,
   FileDown,
   Keyboard,
+  Box,
+  Code2,
 } from 'lucide-react';
 import type { JointType, MechaProject, WorkshopId } from '../../types/mecha';
 import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
@@ -126,13 +128,13 @@ const STUDIO_PILLARS: Array<{
     tag: 'FORGE IA MULTIMODALE',
     title: 'SI-Spark Studio',
     desc: 'Décrivez un mécanisme, importez une photo/croquis ou un cahier des charges pour générer un schéma ISO 3952, 7 diagrammes SysML ou un System Design 2D/3D.',
-    styleNote: '12 Agents IA · PySpark & SQL · 14 Providers LLM',
+    styleNote: 'SI-CAD 3D · IDE Pro 3D (C#) · 12 Agents IA · 14 Providers LLM',
     cta: 'Ouvrir SI-Spark',
     accentHex: '#20B879',
     badgeCls: 'border-emerald-400/40 bg-emerald-500/14 text-emerald-200',
     btnCls:
       'border-emerald-400/60 bg-gradient-to-r from-[#0e6b4a] to-[#179668] text-white hover:brightness-110',
-    metrics: ['Vision + Prompt', '12 Agents', 'API Router (14)'],
+    metrics: ['SI-CAD 3D (PRO)', 'IDE Pro 3D (C#)', '14 API Providers'],
     Icon: Sparkles,
     action: 'spark',
   },
@@ -197,6 +199,22 @@ const TOOLBOX_SHORTCUTS: Array<{
     Icon: GitFork,
     kind: 'workshop',
     target: 'joints',
+  },
+  {
+    label: 'SI-CAD (CAO 3D Pro)',
+    sub: 'Three.js PBR, STEP/CadQuery, Cytoscape, IA Copilot',
+    badge: 'PREMIUM',
+    Icon: Box,
+    kind: 'spark-mode',
+    target: 'sicad',
+  },
+  {
+    label: 'IDE Pro 3D (C# / Three.js)',
+    sub: 'Monaco multi-fichiers, AST C#, GLSL, Effect',
+    badge: 'PREMIUM',
+    Icon: Code2,
+    kind: 'spark-mode',
+    target: 'ide3d',
   },
   {
     label: 'Ingestion Média / OCR',
@@ -1153,7 +1171,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => handlePillarAction('spark')}
@@ -1166,9 +1184,35 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() =>
+                    onOpenSparkMode ? onOpenSparkMode('sicad') : onNavigate('spark')
+                  }
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-amber-300/55 bg-amber-500/15 px-4 text-sm font-bold text-amber-100 backdrop-blur-md transition hover:border-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                >
+                  <Box className="h-4 w-4 text-amber-300" />
+                  <span>SI-CAD 3D</span>
+                  <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-1.5 py-0.5 font-mono text-[9px] text-amber-200">
+                    PRO
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenSparkMode ? onOpenSparkMode('ide3d') : onNavigate('spark')
+                  }
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-cyan-300/55 bg-cyan-500/15 px-4 text-sm font-bold text-cyan-100 backdrop-blur-md transition hover:border-cyan-300 hover:bg-cyan-500/25 cursor-pointer"
+                >
+                  <Code2 className="h-4 w-4 text-cyan-300" />
+                  <span>IDE Pro 3D</span>
+                  <span className="rounded-full border border-cyan-300/60 bg-cyan-400/20 px-1.5 py-0.5 font-mono text-[9px] text-cyan-200">
+                    PRO
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
                     onOpenSparkMode ? onOpenSparkMode('router') : onNavigate('spark')
                   }
-                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/25 bg-black/55 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-emerald-300/70 hover:bg-black/75 cursor-pointer"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/25 bg-black/55 px-4 text-sm font-semibold text-white backdrop-blur-md transition hover:border-emerald-300/70 hover:bg-black/75 cursor-pointer"
                 >
                   <Database className="h-4 w-4 text-amber-300" />
                   <span>API Router (14)</span>
