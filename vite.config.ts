@@ -50,6 +50,8 @@ export default defineConfig({
           if (id.includes('/yjs/') || id.includes('/comlink/') || id.includes('/zod/')) return 'vendor-collab';
           if (id.includes('/@google/genai/')) return 'vendor-ai';
           if (id.includes('/@supabase/')) return 'vendor-supabase';
+          if (id.includes('/@monaco-editor/')) return 'vendor-monaco';
+          if (id.includes('/effect/')) return 'vendor-effect';
           if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/lucide-react/')) return 'vendor-react';
           return undefined;
         },

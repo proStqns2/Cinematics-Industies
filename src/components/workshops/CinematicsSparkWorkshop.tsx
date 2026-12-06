@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   KeyRound,
@@ -74,7 +74,26 @@ import type { SiSparkAgentId } from '../../extensions/schemas/siStudioSchemas';
 import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
 import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
 
-export type SparkStudioMode = 'forge' | 'home' | 'console' | 'agents' | 'pyspark' | 'ai' | 'router' | 'live' | 'arcade';
+export type SparkStudioMode =
+  | 'forge'
+  | 'sicad'
+  | 'ide3d'
+  | 'home'
+  | 'console'
+  | 'agents'
+  | 'pyspark'
+  | 'ai'
+  | 'router'
+  | 'live'
+  | 'arcade';
+
+// V10 Premium lazy-loaded modules (strictly isolated in src/premium/)
+const LazySiCadStudio = React.lazy(() =>
+  import('../../premium/si-cad/SiCadStudio').then((m) => ({ default: m.SiCadStudio }))
+);
+const LazyIdePro3DStudio = React.lazy(() =>
+  import('../../premium/ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
+);
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
 
@@ -287,6 +306,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
   const activeToolMeta: Record<SparkStudioMode, { code: string; label: string; group: string }> = {
     forge: { code: 'M01–02', label: 'Forge Multimodale', group: 'SYNTHÈSE' },
+    sicad: { code: 'CAD-3D', label: 'SI-CAD (Premium)', group: 'PREMIUM 3D' },
+    ide3d: { code: 'CS-3D', label: 'IDE Pro 3D (C# / Three.js)', group: 'PREMIUM 3D' },
     ai: { code: 'MECA', label: 'Méca-IA Pro', group: 'SYNTHÈSE' },
     agents: { code: 'AGT-12', label: '12 Agents IA', group: 'AGENTS & DATA' },
     pyspark: { code: 'SQL', label: 'PySpark & SQL', group: 'AGENTS & DATA' },
@@ -312,6 +333,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYNTHÈSE',
       items: [
         { id: 'forge', label: 'Forge (2 Missions)', shortCode: 'FRG', Icon: Wand2 },
+        { id: 'sicad', label: 'SI-CAD', shortCode: 'CAD', badge: 'PRO', Icon: Box },
+        { id: 'ide3d', label: 'IDE Pro 3D', shortCode: 'C#', badge: 'PRO', Icon: Code2 },
         { id: 'ai', label: 'Méca-IA Pro', shortCode: 'MCA', Icon: Sparkles },
       ],
     },
@@ -428,6 +451,11 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                         }`}
                       />
                       <span>{displayLabel}</span>
+                      {item.badge === 'PRO' && (
+                        <span className="rounded-full border border-amber-300/55 bg-amber-400/20 px-1.5 py-[1px] font-mono text-[8px] font-bold tracking-wider text-amber-200">
+                          PRO
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -512,7 +540,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
          * ================================================================ */}
         <div className="relative flex min-h-0 flex-1">
           <div className="min-w-0 flex-1 overflow-x-clip px-3 py-5 sm:px-6 lg:px-8">
-            <div className={`mx-auto space-y-5 pb-10 ${studioMode === 'forge' ? 'max-w-[1120px]' : 'max-w-[1340px]'}`}>
+            <div className={`mx-auto space-y-5 pb-10 ${studioMode === 'forge' ? 'max-w-[1120px]' : studioMode === 'sicad' || studioMode === 'ide3d' ? 'max-w-[1480px]' : 'max-w-[1340px]'}`}>
               {studioMode !== 'forge' && liveWorkersController && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-[#06110e]/78 px-3.5 py-2 backdrop-blur-xl">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -691,6 +719,33 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             onOpenApiModal={onOpenApiModal}
             onNotify={onNotify}
           />
+        ) : studioMode === 'sicad' ? (
+          <Suspense
+            fallback={
+              <div className="flex h-[420px] items-center justify-center gap-2 rounded-2xl border border-emerald-400/25 bg-[#05110e]/85 font-mono text-xs text-emerald-200 backdrop-blur-xl">
+                <Loader2 className="h-4 w-4 animate-spin" /> Chargement du studio SI-CAD 3D…
+              </div>
+            }
+          >
+            <LazySiCadStudio
+              activeProject={activeProject ?? result}
+              geminiConfig={geminiConfig}
+              onSyncToStudioProject={(proj, target) =>
+                onOpenInEditor(proj, target === 'kinematics' ? 'kinematics' : 'sysml-home')
+              }
+              onNotify={onNotify}
+            />
+          </Suspense>
+        ) : studioMode === 'ide3d' ? (
+          <Suspense
+            fallback={
+              <div className="flex h-[420px] items-center justify-center gap-2 rounded-2xl border border-cyan-400/25 bg-[#05110e]/85 font-mono text-xs text-cyan-200 backdrop-blur-xl">
+                <Loader2 className="h-4 w-4 animate-spin" /> Chargement de l’IDE Pro 3D (C# / Three.js)…
+              </div>
+            }
+          >
+            <LazyIdePro3DStudio geminiConfig={geminiConfig} onNotify={onNotify} />
+          </Suspense>
         ) : studioMode === 'pyspark' ? (
           <PySparkStudio
             activeProject={activeProject ?? result}

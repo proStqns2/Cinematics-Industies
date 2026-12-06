@@ -1,8 +1,26 @@
-# SI-STUDIO V9 — Cinematics Industries (ISO 3952 · SYSML STUDIO · SI-Spark · System Design)
+# SI-STUDIO V10 — Cinematics Industries (ISO 3952 · SYSML STUDIO · SI-Spark · SI-CAD · IDE Pro 3D · System Design)
 
-> **Plateforme d’Ingénierie Multimodale : Cinématique ISO 3952 (20 liaisons, feuille vierge `Ctrl+K`, esthétique `schema-cinematique.com`), `SYSML STUDIO — INTELLIGENT SYSTEMS ENGINEERING` + `SYSML COPILOT — POWERED BY GEMINI` (esthétique Wireframe / Atrium Béton `bricelab.dev`, 8 étapes guidées, 10 outils contrôlés Zod v4, approbation humaine, rollback/versioning, 7 diagrammes actifs + `par` extension future), System Design 2D/3D WebGL (10 BDD SQL/NoSQL, Eraser Studio `Document | Both | Canvas`, LangGraph StateGraph), **`SI-Spark`** (forge IA plein écran, 12 Agents IA, PySpark & SQL, `API Router` 14 fournisseurs `freellmapi` `/v1`), Terminal `Muse CLI` & `Google Antigravity IDE` & Multi-Work Cloud (Yjs CRDT + Supabase).**
+> **Plateforme d’Ingénierie Multimodale : Cinématique ISO 3952 (20 liaisons, feuille vierge `Ctrl+K`, esthétique `schema-cinematique.com`), `SYSML STUDIO — INTELLIGENT SYSTEMS ENGINEERING` + `SYSML COPILOT — POWERED BY GEMINI` (esthétique Wireframe / Atrium Béton `bricelab.dev`, 8 étapes guidées, 10 outils contrôlés Zod v4, approbation humaine, rollback/versioning, 7 diagrammes actifs + `par` extension future), System Design 2D/3D WebGL (10 BDD SQL/NoSQL, Eraser Studio `Document | Both | Canvas`, LangGraph StateGraph), **`SI-Spark`** (forge IA plein écran, **nouveaux modules Premium `SI-CAD` & `IDE Pro 3D`**, 12 Agents IA, PySpark & SQL, `API Router` 14 fournisseurs `freellmapi` `/v1`), Terminal `Muse CLI` & `Google Antigravity IDE` & Multi-Work Cloud (Yjs CRDT + Supabase).**
 >
 > **Développement de RYAD YAZIDI** · Déploiement production : [`https://cinematics-industies.vercel.app`](https://cinematics-industies.vercel.app)
+
+### Nouveautés majeures V10 (100 % additif & isolé — 2 onglets Premium dans `SI-Spark`)
+- **`SI-CAD` (`src/premium/si-cad/`, lazy-loaded) — Studio CAO 3D Paramétrique (inspiration SolidWorks / Fusion 360 / CATIA 3D) :**
+  - Viewport **Three.js PBR** (ombres douces, coupe dynamique **X/Y/Z**, **vue éclatée**, repère $(O,\vec{x},\vec{y},\vec{z})$, raycasting/sélection, cotation interactive 2 points en mm, shader **GLSL** de courbure/arêtes heuristique).
+  - Arbre de conception complet (**10 types de pièces** : prisme, bloc chanfreiné percé, équerre L, arbre, tube/alésage, cône, engrenage droit ISO, poulie à gorge par révolution, bride percée, joint torique ; répétitions linéaires/circulaires ; **8 matériaux industriels** ; **8 types de contraintes** reliées aux liaisons ISO 3952).
+  - **Graphe de contraintes Cytoscape.js** reliant pièces CAO ↔ liaisons ISO 3952 ↔ exigences SysML `[REQ]`, avec synchronisation directe vers les ateliers ISO 3952 / SysML.
+  - Calculs **Comlink Web Worker** (`src/workers/cadMetrics.worker.ts`) : volume, masse, centre de gravité, inertie diagonale (Steiner), interférences AABB et mobilité/hyperstaticité de Grübler 3D. Adaptateur **Rapier.js Wasm** optionnel (`window.__SI_RAPIER__`) avec solveur rigide 3D analytique local 60 Hz.
+  - Import **STL / OBJ / `.sicad.json`** et export **GLB / STL / OBJ / STEP AP214 / CadQuery (`.py`) / build123d (`.py`) / OpenSCAD (`.scad`) / JSON**.
+  - **Copilote IA Multimodal (`POST /api/v1/si-cad/copilot`)** : texte + croquis/plan image, validation **Zod v4**, approbation humaine explicite (zéro mutation directe), audit interférences & allègement massique.
+- **`IDE Pro 3D` (`src/premium/ide-pro-3d/`, lazy-loaded) — Studio de Génération 3D en C# & Three.js :**
+  - **Monaco Editor** multi-fichiers (`Generator.cs`, `MeshBuilder.cs`, `SceneViewport.ts`, `Shaders.glsl`, `ModelParams.json`) avec repli instantané hors ligne numéroté, raccourci `Ctrl+Entrée` et menu discret de 5 modèles C# paramétriques (réducteur, bras robotisé 3R, amortisseur à ressort, châssis portique, train épicycloïdal).
+  - **Transpileur/interpréteur AST C# typé 100 % sûr (zéro `eval`)** : attributs `[Param("Label", min, max, step)]` générant des curseurs temps réel, `Math.*`, boucles `for` bornées, `if/else`, arguments nommés, API `MeshBuilder.Add*`, avec proxy optionnel vers un runner `.NET` (`DOTNET_RUNNER_URL`) protégé anti-SSRF.
+  - Viewport **Three.js `BufferGeometry`** (PBR, filaire, **GLSL Custom** éditable en direct, boîtes englobantes, normales, turntable) + export **GLB / STL / OBJ / JSON**.
+  - Orchestration **`Effect`** (timeouts, retries exponentiels, erreurs typées) + journal de workflows compatibles **`Temporal`** (`src/premium/shared/effectPipeline.ts`), console horodatée, télémétrie GPU et **Copilote IA C#** (`POST /api/v1/ide3d/copilot` : génération, ajout `[Param]`, auto-correction).
+- **Couche optionnelle Rust/Wasm & Elixir Phoenix (`repli local automatique`) :**
+  - Crate Rust `wasm-bindgen` prêt à compiler (`wasm/si_cad_kernel/`) + pont navigateur (`src/premium/shared/wasmKernelBridge.ts`).
+  - Adaptateur **Phoenix Channels v2** WebSocket (`src/live/phoenixLiveAdapter.ts`) avec bascule automatique sur `BroadcastChannel` multi-onglets.
+  - Sous-routeur Express 5 dédié (`src/server/routes/premiumCadIdeRouter.mjs`) monté sur `/api/v1` + suite **`npm run test:v10`**.
 
 ### Nouveautés majeures V9 (Refonte UX, Visuelle, Transitions & Création de zéro)
 - **Identité officielle harmonisée :** le site porte le nom **`SI-STUDIO`** et le mode IA premium retrouve son nom **`SI-Spark`** (suppression du style sombre cloisonné et du logo casque `DoomEmblem`), signature **`Développement de RYAD YAZIDI`** conservée partout.

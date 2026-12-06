@@ -17,6 +17,7 @@ import {
 } from '../llmProviderGateway.mjs';
 import { runSysmlCopilotServer } from '../sysmlCopilotEngine.mjs';
 import { createRateLimiter } from '../middleware/security.mjs';
+import { createPremiumCadIdeRouter } from './premiumCadIdeRouter.mjs';
 
 const LlmRouteSchema = z.object({
   systemInstruction: z.string().max(12000).default(''),
@@ -419,6 +420,16 @@ export function createV1ExpressRouter(options = {}) {
     });
     return res.status(out.statusCode).json(out.body);
   });
+
+  /* ── V10 PREMIUM SI-CAD & IDE PRO 3D (lazy isolated sub-router) ───────── */
+  router.use(
+    createPremiumCadIdeRouter({
+      readTransientByokHeaders,
+      aiRateLimit,
+      env: process.env,
+      customFetchImpl: options.customCopilotFetchImpl || null,
+    })
+  );
 
   return router;
 }
