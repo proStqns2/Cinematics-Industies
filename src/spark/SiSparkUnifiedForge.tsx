@@ -54,6 +54,7 @@ import {
 } from '../sysml/sysmlExtendedTypes';
 import { exportUnifiedSysml } from '../sysml/sysmlModelAdapter';
 import { slugify } from '../engine/exportEngine';
+import { LatticeLoader } from '../components/ui/LatticeLoader';
 
 export type SparkForgeMission = 'mech_sysml' | 'system_design';
 
@@ -260,53 +261,136 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
   return (
     <div className="mx-auto max-w-[1120px] space-y-6 pb-12">
       {/* ====================================================================
-       * 1. CENTERED FLOATING EDITORIAL HERO — FULL-BLEED CATHEDRAL VISIBLE BEHIND
+       * 1. SOVEREIGN DOOM CATHEDRAL HERO & EMBLEM CREST — SI-SPARK
        * ================================================================== */}
       <motion.section
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col items-center px-2 pt-4 pb-2 text-center sm:pt-7 sm:pb-3"
+        className="relative overflow-hidden rounded-3xl border border-amber-300/35 bg-[#04110c]/75 px-5 py-7 text-center shadow-[0_32px_90px_-24px_rgba(0,0,0,0.88)] backdrop-blur-xl sm:px-8 sm:py-9"
       >
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/45 bg-[#04140e]/78 px-4 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.22em] text-amber-200 shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-          <span>SANCTUM IA · LATVERIA ENGINE</span>
-          <span
-            className={`h-2 w-2 rounded-full ${
-              activeAiState === 'PROCESSING'
-                ? 'animate-ping bg-amber-300'
-                : activeAiState === 'ERROR'
-                  ? 'bg-rose-400'
-                  : 'bg-[#20B879] shadow-[0_0_8px_#20B879]'
-            }`}
-          />
-        </div>
+        {/* Layered Doom Cathedral Artwork Showcase inside Hero */}
+        <img
+          src="/doom-spark-cathedral.jpg"
+          alt="Doom Sanctum Cathedral"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-50 mix-blend-lighten"
+          style={{ filter: 'brightness(1.12) contrast(1.08) saturate(1.14)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 72% 72% at 50% 35%, rgba(6,32,23,0.34) 0%, rgba(3,11,8,0.86) 82%), linear-gradient(180deg, rgba(4,16,12,0.52) 0%, rgba(4,14,10,0.82) 100%)',
+          }}
+        />
+        {/* Corner Latverian gold precision filigree ticks */}
+        <span aria-hidden="true" className="pointer-events-none absolute left-4 top-4 h-5 w-5 border-l-2 border-t-2 border-amber-300/65" />
+        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-4 h-5 w-5 border-r-2 border-t-2 border-emerald-400/65" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 h-5 w-5 border-b-2 border-l-2 border-emerald-400/65" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-4 h-5 w-5 border-b-2 border-r-2 border-amber-300/65" />
 
-        <h1 className="mt-4 font-display text-5xl font-bold tracking-[0.06em] text-white drop-shadow-[0_8px_36px_rgba(0,0,0,0.88)] sm:text-6xl lg:text-[68px]">
-          SI-
-          <span className="bg-gradient-to-r from-[#2ee59d] via-[#20B879] to-[#6ee7b7] bg-clip-text text-transparent">
-            SPARK
-          </span>
-        </h1>
+        <div className="relative z-10 flex flex-col items-center">
+          {/* Sovereign Dual Emblem Crest (SI-Spark + Gold Seal) */}
+          <div className="mb-4 flex items-center gap-3">
+            <div className="hidden h-px w-14 bg-gradient-to-r from-transparent to-amber-300/70 sm:block" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-[#0c3f2b] via-[#04140e] to-[#231907] p-2.5 shadow-[0_0_50px_-6px_rgba(32,184,121,0.85),inset_0_1px_0_rgba(255,255,255,0.22)]">
+              <img
+                src="/spark-logo.png"
+                alt="Emblème SI-Spark"
+                className="h-full w-full object-contain drop-shadow-[0_0_14px_rgba(46,229,157,0.75)]"
+              />
+              <span className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300/80 bg-[#07110d] p-1 shadow-lg">
+                <img src="/brand-logo-gold.png" alt="Sceau Or SI-STUDIO" className="h-full w-full object-contain" />
+              </span>
+            </div>
+            <div className="hidden h-px w-14 bg-gradient-to-l from-transparent to-emerald-400/70 sm:block" />
+          </div>
 
-        <div className="mt-4 max-w-2xl rounded-2xl border border-emerald-300/20 bg-[#05100d]/72 px-6 py-3.5 text-sm leading-relaxed text-slate-100 shadow-[0_14px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:text-[15px]">
-          Transformez un{' '}
-          <strong className="font-semibold text-white">prompt ou une image</strong> en schéma
-          cinématique{' '}
-          <span className="font-semibold text-emerald-300">ISO 3952 (20 liaisons)</span>, suite{' '}
-          <span className="font-semibold text-white">SysML (7 diagrammes)</span> ou architecture{' '}
-          <span className="font-semibold text-amber-300">System Design 2D &amp; 3D WebGL</span>.
-        </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/50 bg-[#04140e]/85 px-4 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-200 shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span>DOOM SANCTUM IA · LATVERIA FORGE</span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                activeAiState === 'PROCESSING'
+                  ? 'animate-ping bg-amber-300'
+                  : activeAiState === 'ERROR'
+                    ? 'bg-rose-400'
+                    : 'bg-[#20B879] shadow-[0_0_8px_#20B879]'
+              }`}
+            />
+          </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenApiModal}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-mono text-[11px] font-semibold shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition cursor-pointer ${
-              hasKey
-                ? 'border-emerald-400/60 bg-[#052419]/85 text-emerald-200 hover:border-emerald-300'
-                : 'border-amber-300/50 bg-[#05110e]/85 text-amber-200 hover:border-amber-300 hover:bg-[#081a15]/90'
-            }`}
+          <h1 className="mt-3.5 font-display text-5xl font-bold tracking-[0.06em] text-white drop-shadow-[0_8px_36px_rgba(0,0,0,0.92)] sm:text-6xl lg:text-[66px]">
+            SI-
+            <span className="bg-gradient-to-r from-[#2ee59d] via-[#fbbf24] to-[#20B879] bg-clip-text text-transparent">
+              SPARK
+            </span>
+          </h1>
+
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+            Transformez un{' '}
+            <strong className="font-semibold text-white">prompt ou une image</strong> en schéma
+            cinématique{' '}
+            <span className="font-semibold text-emerald-300">ISO 3952 (20 liaisons)</span>, suite{' '}
+            <span className="font-semibold text-white">SysML (7 diagrammes)</span> ou architecture{' '}
+            <span className="font-semibold text-amber-300">System Design 2D &amp; 3D WebGL</span>.
+          </p>
+
+          {/* Compact Dual Doom Visual Cards */}
+          <div className="mt-5 grid w-full max-w-xl grid-cols-2 gap-2.5 text-left font-mono text-[9.5px]">
+            <div className="relative overflow-hidden rounded-xl border border-emerald-400/35 bg-[#04140e]/85 p-2.5">
+              <img
+                src="/doom-spark-bg.jpg"
+                alt="Sanctum Emeraude"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+              />
+              <div className="relative z-10 flex items-center justify-between">
+                <span className="font-bold text-emerald-300">12 AGENTS IA</span>
+                <span className="text-amber-200">LANGGRAPH</span>
+              </div>
+              <div className="relative z-10 mt-0.5 text-[9px] text-slate-300">
+                Synthèse ISO 3952 &amp; audit SysML
+              </div>
+            </div>
+            <div className="relative overflow-hidden rounded-xl border border-amber-300/35 bg-[#04140e]/85 p-2.5">
+              <img
+                src="/doom-spark-cathedral.jpg"
+                alt="Cathédrale Latveria"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+              />
+              <div className="relative z-10 flex items-center justify-between">
+                <span className="font-bold text-amber-300">14 PROVIDERS</span>
+                <span className="text-emerald-300">FREELLM</span>
+              </div>
+              <div className="relative z-10 mt-0.5 text-[9px] text-slate-300">
+                Cascade Gemini · Groq · Mistral
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {activeAiState === 'PROCESSING' && (
+              <div className="rounded-full border border-emerald-400/50 bg-[#041911]/90 px-4 py-1.5 text-emerald-200 backdrop-blur-xl">
+                <LatticeLoader
+                  label="Synthèse SI-Spark"
+                  pattern="ripple"
+                  grid={3}
+                  cellSize={4.5}
+                  fontSize={11}
+                  color="#2ee59d"
+                  glow
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onOpenApiModal}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-mono text-[11px] font-semibold shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition cursor-pointer ${
+                hasKey
+                  ? 'border-emerald-400/60 bg-[#052419]/85 text-emerald-200 hover:border-emerald-300'
+                  : 'border-amber-300/50 bg-[#05110e]/85 text-amber-200 hover:border-amber-300 hover:bg-[#081a15]/90'
+              }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
             {hasKey
@@ -328,6 +412,7 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
             />
             {activeAiState}
           </span>
+          </div>
         </div>
       </motion.section>
 

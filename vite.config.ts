@@ -41,6 +41,7 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('pdfjs-dist')) return 'vendor-pdf';
           if (id.includes('katex')) return 'vendor-katex';
+          if (id.includes('/three-bvh-csg/') || id.includes('/three-mesh-bvh/')) return 'vendor-csg';
           if (id.includes('/three/')) return 'vendor-three';
           if (id.includes('/mathjs/')) return 'vendor-math';
           if (id.includes('/matter-js/')) return 'vendor-physics';

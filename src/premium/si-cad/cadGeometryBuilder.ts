@@ -4,12 +4,101 @@ import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   CAD_MATERIALS,
   type CadFeaturePart,
   type CadImportedMeshSummary,
   type CadRenderMode,
+  type SketchProfile2D,
 } from './siCadSchema';
+
+/**
+ * SolidWorks-style Zebra Stripes reflection shader (surface G1/G2 continuity check).
+ */
+export function createZebraShaderMaterial(
+  clippingPlanes: THREE.Plane[]
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    clipping: true,
+    clippingPlanes,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uSelected: { value: 0 },
+    },
+    vertexShader: `
+      #include <clipping_planes_pars_vertex>
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
+      }
+    `,
+    fragmentShader: `
+      #include <clipping_planes_pars_fragment>
+      uniform float uTime;
+      uniform float uSelected;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        #include <clipping_planes_fragment>
+        vec3 r = reflect(-normalize(vViewDir), normalize(vNormalW));
+        float band = sin((r.y * 16.0 + r.x * 6.0) + uTime * 0.45);
+        float stripe = smoothstep(-0.08, 0.08, band);
+        vec3 col = mix(vec3(0.04, 0.06, 0.10), vec3(0.92, 0.98, 1.0), stripe);
+        if (uSelected > 0.5) col = mix(col, vec3(0.0, 0.94, 1.0), 0.22);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+/**
+ * SolidWorks / Fusion 360 Draft Angle shader (green = positive pull +Y, red = negative, amber = vertical wall).
+ */
+export function createDraftAngleShaderMaterial(
+  clippingPlanes: THREE.Plane[]
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    clipping: true,
+    clippingPlanes,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uSelected: { value: 0 },
+    },
+    vertexShader: `
+      #include <clipping_planes_pars_vertex>
+      varying vec3 vNormalW;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
+      }
+    `,
+    fragmentShader: `
+      #include <clipping_planes_pars_fragment>
+      uniform float uSelected;
+      varying vec3 vNormalW;
+      void main() {
+        #include <clipping_planes_fragment>
+        float d = clamp(normalize(vNormalW).y, -1.0, 1.0);
+        vec3 col = d > 0.055 ? vec3(0.08, 0.80, 0.48) : (d < -0.055 ? vec3(0.92, 0.24, 0.34) : vec3(0.98, 0.72, 0.14));
+        float shade = 0.65 + 0.35 * abs(dot(normalize(vNormalW), normalize(vec3(0.5, 0.8, 0.4))));
+        col *= shade;
+        if (uSelected > 0.5) col = mix(col, vec3(0.0, 0.94, 1.0), 0.25);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
 
 /**
  * Custom GLSL curvature & stress-proxy inspection shader (zebra + Fresnel heatmap).
@@ -278,6 +367,196 @@ function buildBracketLGeometry(w: number, h: number, d: number): THREE.BufferGeo
   return geo;
 }
 
+function buildHexBoltGeometry(shankRadius: number, totalHeight: number, headRadius: number): THREE.BufferGeometry {
+  const sr = Math.max(1.5, shankRadius);
+  const hr = Math.max(sr * 1.55, headRadius);
+  const headH = Math.max(3, Math.min(totalHeight * 0.35, sr * 1.35));
+  const shankH = Math.max(4, totalHeight - headH);
+
+  // Build watertight lathe-like merged head + shank non-indexed triangles
+  const headShape = new THREE.Shape();
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    const x = Math.cos(a) * hr;
+    const y = Math.sin(a) * hr;
+    if (i === 0) headShape.moveTo(x, y);
+    else headShape.lineTo(x, y);
+  }
+  headShape.closePath();
+
+  const head = new THREE.ExtrudeGeometry(headShape, {
+    depth: headH,
+    bevelEnabled: true,
+    bevelThickness: Math.min(0.8, headH * 0.14),
+    bevelSize: Math.min(0.7, hr * 0.08),
+    bevelSegments: 2,
+  });
+  head.rotateX(-Math.PI / 2);
+  head.translate(0, shankH / 2, 0);
+
+  const shank = new THREE.CylinderGeometry(sr, sr * 0.94, shankH, 24);
+  shank.translate(0, -headH / 2, 0);
+
+  const hNon = head.index ? head.toNonIndexed() : head;
+  const sNon = shank.index ? shank.toNonIndexed() : shank;
+  const hp = hNon.getAttribute('position').array as Float32Array;
+  const sp = sNon.getAttribute('position').array as Float32Array;
+  const merged = new Float32Array(hp.length + sp.length);
+  merged.set(hp, 0);
+  merged.set(sp, hp.length);
+
+  head.dispose();
+  shank.dispose();
+  if (hNon !== head) hNon.dispose();
+  if (sNon !== shank) sNon.dispose();
+
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(merged, 3));
+  out.center();
+  out.computeVertexNormals();
+  return out;
+}
+
+function buildBallBearingGeometry(outerR: number, innerR: number, width: number): THREE.BufferGeometry {
+  const ro = Math.max(8, outerR);
+  const ri = Math.max(2.5, Math.min(ro - 4, innerR));
+  const w = Math.max(4, width);
+  const mid = (ro + ri) * 0.5;
+  const raceThick = Math.max(1.5, (ro - ri) * 0.24);
+
+  const parts: THREE.BufferGeometry[] = [];
+  const makeRing = (rOut: number, rIn: number, h: number) => {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(s, {
+      depth: h,
+      bevelEnabled: true,
+      bevelThickness: Math.min(0.6, h * 0.08),
+      bevelSize: Math.min(0.5, (rOut - rIn) * 0.15),
+      bevelSegments: 2,
+      curveSegments: 32,
+    });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, -h / 2, 0);
+    return g;
+  };
+
+  parts.push(makeRing(ro, ro - raceThick, w));
+  parts.push(makeRing(ri + raceThick, ri, w));
+  const ballR = Math.max(1.2, Math.min((ro - ri - raceThick * 2) * 0.48, w * 0.36));
+  const ballCount = Math.max(6, Math.min(14, Math.floor((Math.PI * mid) / Math.max(2, ballR * 1.45))));
+  for (let i = 0; i < ballCount; i += 1) {
+    const a = (i / ballCount) * Math.PI * 2;
+    const b = new THREE.SphereGeometry(ballR, 12, 10);
+    b.translate(Math.cos(a) * mid, 0, Math.sin(a) * mid);
+    parts.push(b);
+  }
+
+  let totalFloats = 0;
+  const nonIndexed = parts.map((g) => {
+    const ni = g.index ? g.toNonIndexed() : g;
+    totalFloats += (ni.getAttribute('position').array as Float32Array).length;
+    return ni;
+  });
+  const merged = new Float32Array(totalFloats);
+  let off = 0;
+  for (let i = 0; i < nonIndexed.length; i += 1) {
+    const arr = nonIndexed[i].getAttribute('position').array as Float32Array;
+    merged.set(arr, off);
+    off += arr.length;
+    if (nonIndexed[i] !== parts[i]) nonIndexed[i].dispose();
+    parts[i].dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(merged, 3));
+  out.center();
+  out.computeVertexNormals();
+  return out;
+}
+
+function buildRibGussetGeometry(w: number, h: number, thickness: number, chamfer: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.lineTo(Math.max(4, w), 0);
+  s.lineTo(0, Math.max(4, h));
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: Math.max(2, thickness),
+    bevelEnabled: chamfer > 0.1,
+    bevelThickness: Math.min(chamfer, thickness * 0.25),
+    bevelSize: Math.min(chamfer, Math.min(w, h) * 0.08),
+    bevelSegments: 2,
+  });
+  geo.center();
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function buildSketchExtrudeGeometry(
+  profile: SketchProfile2D | undefined,
+  depthMm: number,
+  bevelMm: number
+): THREE.BufferGeometry {
+  const pts = profile?.points ?? [
+    [-25, -18],
+    [25, -18],
+    [25, 18],
+    [-25, 18],
+  ];
+  const s = new THREE.Shape();
+  pts.forEach(([x, y], i) => {
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  });
+  s.closePath();
+
+  if (profile?.holeRadiusMm && profile.holeRadiusMm > 0.5) {
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, profile.holeRadiusMm, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+  }
+
+  const d = Math.max(1, depthMm);
+  const bev = Math.max(0, Math.min(bevelMm, d * 0.3));
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: d,
+    bevelEnabled: bev > 0.05,
+    bevelThickness: bev,
+    bevelSize: bev,
+    bevelSegments: 2,
+    curveSegments: 24,
+  });
+  if (profile?.plane === 'xz') geo.rotateX(-Math.PI / 2);
+  else if (profile?.plane === 'yz') geo.rotateY(Math.PI / 2);
+  geo.center();
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildSketchRevolveGeometry(profile: SketchProfile2D | undefined): THREE.BufferGeometry {
+  const rawPts = profile?.points ?? [
+    [8, -16],
+    [24, -16],
+    [24, 0],
+    [16, 16],
+    [8, 16],
+  ];
+  const lathePts = rawPts.map(([x, y]) => new THREE.Vector2(Math.max(0.5, Math.abs(x)), y));
+  if (lathePts.length >= 2) {
+    lathePts.push(lathePts[0].clone());
+  }
+  const phiLength = THREE.MathUtils.degToRad(
+    Math.max(15, Math.min(360, profile?.revolveAngleDeg ?? 360))
+  );
+  const geo = new THREE.LatheGeometry(lathePts, 48, 0, phiLength);
+  geo.center();
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function buildSingleCadGeometry(part: CadFeaturePart): THREE.BufferGeometry {
   const { width, height, depth, radius, innerRadius, teeth, moduleMm, chamferMm, boltCount } =
     part.dimensions;
@@ -309,6 +588,29 @@ export function buildSingleCadGeometry(part: CadFeaturePart): THREE.BufferGeomet
       return buildBracketLGeometry(width, height, depth);
     case 'chamfer_block':
       return buildChamferBlockGeometry(width, height, depth, chamferMm, boltCount);
+    case 'hex_bolt':
+      return buildHexBoltGeometry(radius, height, innerRadius || radius * 1.8);
+    case 'ball_bearing':
+      return buildBallBearingGeometry(radius, innerRadius, height);
+    case 'rib_gusset':
+      return buildRibGussetGeometry(width, height, depth, chamferMm);
+    case 'sketch_extrude':
+      return buildSketchExtrudeGeometry(part.sketchProfile, height, chamferMm);
+    case 'sketch_revolve':
+      return buildSketchRevolveGeometry(part.sketchProfile);
+    case 'csg_result': {
+      const g = new THREE.BufferGeometry();
+      if (part.csgData && part.csgData.positions.length >= 9) {
+        g.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(part.csgData.positions, 3)
+        );
+        g.computeVertexNormals();
+        g.computeBoundingBox();
+        return g;
+      }
+      return new THREE.BoxGeometry(Math.max(1, width), Math.max(1, height), Math.max(1, depth));
+    }
     default:
       return new THREE.BoxGeometry(Math.max(1, width), Math.max(1, height), Math.max(1, depth));
   }
@@ -323,6 +625,16 @@ export function createCadPartMaterial(
 ): THREE.Material {
   if (renderMode === 'glsl_curvature') {
     const sh = createCadInspectionShaderMaterial(clippingPlanes);
+    sh.uniforms.uSelected.value = isSelected ? 1 : 0;
+    return sh;
+  }
+  if (renderMode === 'glsl_zebra') {
+    const sh = createZebraShaderMaterial(clippingPlanes);
+    sh.uniforms.uSelected.value = isSelected ? 1 : 0;
+    return sh;
+  }
+  if (renderMode === 'glsl_draft') {
+    const sh = createDraftAngleShaderMaterial(clippingPlanes);
     sh.uniforms.uSelected.value = isSelected ? 1 : 0;
     return sh;
   }
@@ -496,5 +808,99 @@ export async function importMeshFileToSummary(file: File): Promise<CadImportedMe
       positions,
     };
   }
-  throw new Error(`Format .${ext || '?'} non supporté pour l'import direct (utilisez .stl, .obj ou .json).`);
+  if (ext === 'glb' || ext === 'gltf') {
+    const loader = new GLTFLoader();
+    const buf = await file.arrayBuffer();
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      loader.parse(buf, '', (res) => resolve(res), (err) => reject(err));
+    });
+    const positions: number[] = [];
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        const g = mesh.geometry.clone();
+        g.applyMatrix4(mesh.matrixWorld);
+        const nonIdx = g.index ? g.toNonIndexed() : g;
+        const attr = nonIdx.getAttribute('position');
+        if (attr) {
+          for (let i = 0; i < attr.array.length && positions.length < 240_000; i += 1) {
+            positions.push(attr.array[i]);
+          }
+        }
+        if (nonIdx !== g) nonIdx.dispose();
+        g.dispose();
+      }
+    });
+    if (positions.length < 9) {
+      throw new Error('Fichier GLB/GLTF sans maillage exploitable.');
+    }
+    return {
+      id,
+      name: file.name,
+      format: 'obj',
+      vertices: Math.floor(positions.length / 3),
+      triangles: Math.floor(positions.length / 9),
+      color: '#00F0FF',
+      positions,
+    };
+  }
+  throw new Error(`Format .${ext || '?'} non supporté pour l'import direct (utilisez .stl, .obj, .glb, .gltf ou .json).`);
+}
+
+/**
+ * Generates an industrial Bill of Materials (BOM / Nomenclature) CSV table.
+ */
+export function exportBomToCsv(
+  projectName: string,
+  parts: CadFeaturePart[]
+): string {
+  const header = [
+    'Repere',
+    'Designation',
+    'Type_Feature',
+    'Quantite',
+    'Materiau',
+    'Densite_kg_m3',
+    'Dimensions_mm',
+    'Position_XYZ_mm',
+    'Volume_est_cm3',
+    'Masse_unit_kg',
+    'Masse_tot_kg',
+    'Statut',
+  ].join(';');
+
+  const rows = parts.map((p, idx) => {
+    const mat = CAD_MATERIALS[p.materialId] ?? CAD_MATERIALS.alu_6061;
+    const qty = p.patternMode === 'none' ? 1 : Math.max(1, Math.round(p.patternCount));
+    const d = p.dimensions;
+    const volMm3 = p.csgData?.volumeMm3
+      ? p.csgData.volumeMm3
+      : p.kind === 'cylinder_shaft' || p.kind === 'hex_bolt'
+        ? Math.PI * d.radius * d.radius * d.height
+        : p.kind === 'tube_bore' || p.kind === 'flange_ring' || p.kind === 'ball_bearing'
+          ? Math.PI * Math.max(1, d.radius * d.radius - d.innerRadius * d.innerRadius) * d.height
+          : p.kind === 'spur_gear'
+            ? Math.PI * Math.pow((d.teeth * d.moduleMm) / 2, 2) * d.height * 0.85
+            : d.width * d.height * d.depth;
+    const volCm3 = volMm3 / 1000;
+    const massKg = (volMm3 * 1e-9) * mat.densityKgM3;
+    const dimSummary = `${d.width}x${d.height}x${d.depth} (R${d.radius})`;
+    return [
+      `REP-${String(idx + 1).padStart(2, '0')}`,
+      `"${p.name.replace(/"/g, '""')}"`,
+      p.kind,
+      qty,
+      `"${mat.label}"`,
+      mat.densityKgM3,
+      `"${dimSummary}"`,
+      `"${p.position.map((v) => v.toFixed(1)).join(', ')}"`,
+      volCm3.toFixed(2),
+      massKg.toFixed(4),
+      (massKg * qty).toFixed(4),
+      p.suppressed ? 'SUPPRIME' : 'ACTIF',
+    ].join(';');
+  });
+
+  return `# NOMENCLATURE (BOM) — ${projectName}\n${header}\n${rows.join('\n')}\n`;
 }

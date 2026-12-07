@@ -38,6 +38,7 @@ import { IdeCodeEditor } from './IdeCodeEditor';
 import {
   IdeViewport3D,
   buildIdeExportGroup,
+  resolveIdeSolidsWithCsg,
   type IdeShaderMode,
   type IdeViewportMetrics,
 } from './IdeViewport3D';
@@ -47,6 +48,9 @@ import {
   exportGroupToStl,
   triggerFileDownload,
 } from '../si-cad/cadGeometryBuilder';
+import { computeExactMeshMassProps } from '../si-cad/csgBooleanEngine';
+import { createCadPart, type CadFeaturePart } from '../si-cad/siCadSchema';
+import { LatticeLoader } from '../../components/ui/LatticeLoader';
 import {
   executeTrackedWorkflow,
   runWithEffectPipeline,
@@ -56,8 +60,30 @@ import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
 
 interface IdePro3DStudioProps {
   geminiConfig: GeminiConfig;
+  onSendToSiCad?: (parts: CadFeaturePart[], label: string) => void;
   onNotify: (msg: string) => void;
 }
+
+const CSHARP_API_SNIPPETS: Array<{ id: string; label: string; tag: string; snippet: string }> = [
+  { id: 'box', label: 'AddBox (Prisme)', tag: 'Mesh', snippet: '        mb.AddBox(60, 14, 40, 0, 7, 0, "#38bdf8", "Plaque");' },
+  { id: 'cyl', label: 'AddCylinder (Arbre)', tag: 'Mesh', snippet: '        mb.AddCylinder(14, 52, 0, 26, 0, "#94a3b8", "Arbre");' },
+  { id: 'gear', label: 'AddGear (Engrenage)', tag: 'ISO', snippet: '        mb.AddGear(22, 2.5, 14, 7, 0, 18, 0, "#f59e0b", "Pignon");' },
+  { id: 'flange', label: 'AddFlange (Bride)', tag: 'ISO', snippet: '        mb.AddFlange(40, 14, 10, 6, 0, 5, 0, "#cbd5e1", "Bride");' },
+  { id: 'bolt', label: 'AddHexBolt (Vis H)', tag: 'ISO', snippet: '        mb.AddHexBolt(10, 38, 22, 19, 0, "#e2e8f0", "Vis_M10");' },
+  { id: 'bearing', label: 'AddBearing (Roulement)', tag: 'ISO', snippet: '        mb.AddBearing(26, 12, 14, 0, 20, 0, "#94a3b8", "Roulement");' },
+  { id: 'spring', label: 'AddSpring (Ressort)', tag: 'Mesh', snippet: '        mb.AddSpring(20, 3.0, 6, 68, 0, 34, 0, "#00f0ff", "Ressort");' },
+  { id: 'poly', label: 'AddPolygon (Prisme N)', tag: 'Mesh', snippet: '        mb.AddPolygon(6, 22, 16, 0, 8, 0, "#818cf8", "EcrouHex");' },
+  { id: 'csg_sub', label: 'BooleanSubtract (A − B)', tag: 'CSG', snippet: '        mb.BooleanSubtract("Plaque", "Arbre", "Plaque_Percee", "#00f0ff");' },
+  { id: 'csg_uni', label: 'BooleanUnion (A ∪ B)', tag: 'CSG', snippet: '        mb.BooleanUnion("Plaque", "Bride", "Corps_Fusion", "#22d3ee");' },
+  { id: 'csg_int', label: 'BooleanIntersect (A ∩ B)', tag: 'CSG', snippet: '        mb.BooleanIntersect("Plaque", "Arbre", "Intersection", "#a78bfa");' },
+  {
+    id: 'loop',
+    label: 'Boucle circulaire (for)',
+    tag: 'C#',
+    snippet:
+      '        for (int i = 0; i < 6; i++) {\n            double a = i * Math.PI * 2.0 / 6.0;\n            mb.AddHexBolt(6, 24, Math.Cos(a) * 28, 12, Math.Sin(a) * 28, "#cbd5e1", "B_" + i);\n        }',
+  },
+];
 
 type BottomTab = 'console' | 'workflows' | 'params' | 'copilot';
 
@@ -75,6 +101,7 @@ function nowStamp(): string {
 
 export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   geminiConfig,
+  onSendToSiCad,
   onNotify,
 }) => {
   const initialFiles = useMemo(() => {
@@ -214,10 +241,40 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
           },
           {
             stepId: 'execute-csharp',
-            label: dotnetConfigured ? '2. Runner .NET / Fallback AST' : '2. Transpileur AST C# (local)',
-            timeoutMs: 8000,
+            label: dotnetConfigured ? '2. Runner .NET / Fallback AST' : '2. Transpileur AST C# + BVH-CSG',
+            timeoutMs: 9000,
             retries: 0,
             run: async (c) => {
+              if (dotnetConfigured) {
+                try {
+                  const resp = await fetch('/api/v1/ide3d/execute-csharp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: sourceCs, params: overrides }),
+                  });
+                  if (resp.ok) {
+                    const data = (await resp.json()) as {
+                      mode?: string;
+                      commands?: IdePrimitiveCommand[];
+                      logs?: string[];
+                    };
+                    if (data.mode === 'remote-dotnet' && Array.isArray(data.commands)) {
+                      c.compiled = {
+                        ok: true,
+                        params: transpileAndExecuteCsharp(sourceCs, overrides).params,
+                        commands: data.commands,
+                        diagnostics: [],
+                        logs: Array.isArray(data.logs) ? data.logs : ['Exécuté via runner .NET externe.'],
+                        compileMs: 0,
+                        iterationsExecuted: data.commands.length,
+                      };
+                      return { summary: `${data.commands.length} solide(s) (.NET)`, fallback: false };
+                    }
+                  }
+                } catch {
+                  // Graceful fallback to local typed AST transpiler
+                }
+              }
               c.compiled = transpileAndExecuteCsharp(sourceCs, overrides);
               return {
                 summary: `${c.compiled.commands.length} solide(s), ${c.compiled.diagnostics.length} diag.`,
@@ -492,7 +549,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
               <span>Auto</span>
             </label>
 
-            {/* Discrete starter template dropdown (creation-first UX) */}
+            {/* Real C# MeshBuilder + CSG API Snippet Palette (inserts directly into Build()) */}
             <div className="relative">
               <button
                 type="button"
@@ -500,30 +557,100 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                   setTemplateMenuOpen((v) => !v);
                   setExportMenuOpen(false);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-slate-200 hover:border-amber-300/55 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#00F0FF]/35 bg-[#00F0FF]/10 px-2.5 py-1.5 font-semibold text-[#00F0FF] hover:bg-[#00F0FF]/20 cursor-pointer"
+                title="Insérer un appel C# MeshBuilder ou booléen CSG dans Generator.cs"
               >
-                <FileCode2 className="h-3.5 w-3.5 text-amber-300" />
-                <span>Modèles C# ▾</span>
+                <FileCode2 className="h-3.5 w-3.5" />
+                <span>+ API C# / CSG ▾</span>
               </button>
               {templateMenuOpen && (
-                <div className="absolute right-0 top-10 z-40 w-72 space-y-1 rounded-2xl border border-emerald-400/35 bg-[#061410]/96 p-2 shadow-2xl backdrop-blur-2xl">
-                  {IDE_CSHARP_TEMPLATES.map((tpl) => (
+                <div className="absolute right-0 top-10 z-40 max-h-80 w-72 space-y-1 overflow-y-auto rounded-2xl border border-[#00F0FF]/35 bg-[#050812]/96 p-2 shadow-2xl backdrop-blur-2xl">
+                  <div className="px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                    Insérer dans Build(mb)
+                  </div>
+                  {CSHARP_API_SNIPPETS.map((item) => (
                     <button
-                      key={tpl.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => handleLoadTemplate(tpl.id)}
-                      className="block w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-left transition hover:border-emerald-400/60 hover:bg-emerald-500/15 cursor-pointer"
+                      onClick={() => {
+                        const src = files['Generator.cs'].content;
+                        const lastBrace = src.lastIndexOf('}');
+                        const buildClose = lastBrace > 0 ? src.lastIndexOf('}', lastBrace - 1) : -1;
+                        const insertAt = buildClose > 0 ? buildClose : src.length;
+                        const nextCode = `${src.slice(0, insertAt)}${item.snippet}\n${src.slice(insertAt)}`;
+                        setFiles((prev) => ({
+                          ...prev,
+                          'Generator.cs': { ...prev['Generator.cs'], content: nextCode },
+                        }));
+                        setActiveFile('Generator.cs');
+                        setTemplateMenuOpen(false);
+                        void runBuild(nextCode, paramValues, 'manual');
+                        onNotify(`Instruction ${item.label} insérée & compilée.`);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-[#00F0FF]/50 hover:bg-[#00F0FF]/10 cursor-pointer"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-white">{tpl.label}</span>
-                        <span className="text-[8.5px] text-amber-300">{tpl.category}</span>
-                      </div>
-                      <div className="mt-0.5 text-[9.5px] text-slate-400">{tpl.description}</div>
+                      <span className="text-[10.5px] font-semibold text-white">{item.label}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${
+                          item.tag === 'CSG'
+                            ? 'bg-violet-500/25 text-violet-200'
+                            : item.tag === 'ISO'
+                              ? 'bg-amber-500/20 text-amber-200'
+                              : 'bg-cyan-500/20 text-cyan-200'
+                        }`}
+                      >
+                        {item.tag}
+                      </span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
+
+            {/* Direct 3D Handoff: IDE Pro 3D → SI-CAD */}
+            {onSendToSiCad && (
+              <button
+                type="button"
+                disabled={commands.length === 0}
+                onClick={() => {
+                  const solids = resolveIdeSolidsWithCsg(commands);
+                  const cadParts: CadFeaturePart[] = solids.map((s, idx) => {
+                    const ni = s.geometry.index ? s.geometry.toNonIndexed() : s.geometry;
+                    const posArr = Array.from(ni.getAttribute('position').array as Float32Array);
+                    const stats = computeExactMeshMassProps(ni);
+                    if (ni !== s.geometry) ni.dispose();
+                    s.geometry.dispose();
+                    const base = createCadPart('extrude_box', {
+                      name: s.name || `IDE_Solid_${idx + 1}`,
+                      position: s.position,
+                    });
+                    return {
+                      ...base,
+                      kind: 'csg_result',
+                      rotationDeg: s.rotationDeg,
+                      customColor: s.color,
+                      featureOrigin: 'ide3d',
+                      csgData: {
+                        op: 'union',
+                        sourceAName: 'IDE Pro 3D',
+                        sourceBName: s.name,
+                        positions: posArr,
+                        triangles: stats.triangles,
+                        volumeMm3: Math.round(stats.volumeMm3 * 10) / 10,
+                        surfaceAreaMm2: Math.round(stats.surfaceAreaMm2 * 10) / 10,
+                      },
+                      notes: `Importé depuis IDE Pro 3D (${stats.triangles} tris)`,
+                    };
+                  });
+                  onSendToSiCad(cadParts, 'Generator.cs');
+                }}
+                className="inline-flex items-center gap-1 rounded-xl border border-violet-400/45 bg-violet-500/15 px-2.5 py-1.5 font-semibold text-violet-200 hover:bg-violet-500/25 disabled:opacity-35 cursor-pointer"
+                title="Transférer la géométrie générée (CSG inclus) vers SI-CAD"
+              >
+                <Box className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">→ SI-CAD</span>
+              </button>
+            )}
 
             {/* Export 3D dropdown */}
             <div className="relative">
@@ -632,6 +759,11 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
               language={currentFile.language}
               value={currentFile.content}
               readOnly={currentFile.readOnly}
+              errorLines={
+                currentFile.name === 'Generator.cs'
+                  ? diagnostics.filter((d) => d.severity === 'error').map((d) => d.line)
+                  : []
+              }
               onChange={handleFileChange}
               onRunShortcut={() =>
                 void runBuild(files['Generator.cs'].content, paramValues, 'manual')
@@ -639,9 +771,19 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
             />
           </div>
           {/* Editor Telemetry Status Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#040a0e] px-3 py-1 font-mono text-[9.5px] text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#04070e] px-3 py-1 font-mono text-[9.5px] text-slate-400">
             <div className="flex items-center gap-3">
-              {errorCount === 0 ? (
+              {building ? (
+                <LatticeLoader
+                  label="Compilation C#"
+                  pattern="orbit"
+                  cellSize={3.5}
+                  gap={1.5}
+                  fontSize={10}
+                  color="#00F0FF"
+                  glow
+                />
+              ) : errorCount === 0 ? (
                 <span className="inline-flex items-center gap-1 text-emerald-300">
                   <CheckCircle2 className="h-3 w-3" /> 0 erreur
                 </span>
@@ -717,6 +859,9 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
               showNormals={showNormals}
               onSceneGroupReady={handleSceneReady}
               onMetricsChange={setViewportMetrics}
+              onGlslError={(err) => {
+                if (err) appendLog('error', 'Three.js', `GLSL: ${err.split('\n')[0] || err}`);
+              }}
             />
           </div>
         </div>

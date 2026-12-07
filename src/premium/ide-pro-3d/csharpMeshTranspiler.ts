@@ -347,6 +347,17 @@ function evalExpression(src: string, env: Record<string, EnvValue>): EnvValue {
           case 'Round': return Math.round(args[0] ?? 0);
           case 'Floor': return Math.floor(args[0] ?? 0);
           case 'Ceiling': return Math.ceil(args[0] ?? 0);
+          case 'Sign': return Math.sign(args[0] ?? 0);
+          case 'Log': return Math.log(Math.max(1e-9, args[0] ?? 1));
+          case 'Exp': return Math.exp(args[0] ?? 0);
+          case 'DegToRad': return ((args[0] ?? 0) * Math.PI) / 180;
+          case 'RadToDeg': return ((args[0] ?? 0) * 180) / Math.PI;
+          case 'Lerp': {
+            const a = args[0] ?? 0;
+            const b = args[1] ?? 0;
+            const t = args[2] ?? 0;
+            return a + (b - a) * t;
+          }
           case 'Clamp': return Math.min(args[2] ?? 1, Math.max(args[1] ?? 0, args[0] ?? 0));
           default:
             throw new Error(`Fonction C# non supportée : ${id}()`);
@@ -604,6 +615,76 @@ function buildPrimitiveFromCall(
         position: [num(4, ['x'], 0), num(5, ['y'], h / 2), num(6, ['z'], 0)],
         rotationDeg: [0, 0, 0],
         params: { rOut, rIn, h, bolts },
+      };
+    }
+    case 'AddHexBolt': {
+      const mDia = Math.max(3, num(0, ['dia', 'm', 'diameter'], 10));
+      const len = Math.max(6, num(1, ['len', 'length', 'h'], 38));
+      return {
+        ...base,
+        kind: 'hex_bolt',
+        name: str(6, ['name'], `Bolt_M${Math.round(mDia)}_${index}`),
+        color: str(5, ['color'], '#cbd5e1'),
+        position: [num(2, ['x'], 0), num(3, ['y'], len / 2), num(4, ['z'], 0)],
+        rotationDeg: [0, 0, 0],
+        metalness: 0.85,
+        roughness: 0.24,
+        params: { r: mDia / 2, h: len, headR: mDia * 0.9 },
+      };
+    }
+    case 'AddBearing': {
+      const rOut = Math.max(8, num(0, ['rout', 'radius'], 26));
+      const rIn = Math.max(2, Math.min(rOut - 4, num(1, ['rin', 'bore'], 12)));
+      const w = Math.max(4, num(2, ['w', 'width', 'h'], 14));
+      return {
+        ...base,
+        kind: 'bearing',
+        name: str(7, ['name'], `Bearing_${index}`),
+        color: str(6, ['color'], '#94a3b8'),
+        position: [num(3, ['x'], 0), num(4, ['y'], w / 2), num(5, ['z'], 0)],
+        rotationDeg: [0, 0, 0],
+        metalness: 0.9,
+        roughness: 0.18,
+        params: { rOut, rIn, w },
+      };
+    }
+    case 'AddPolygon': {
+      const sides = Math.max(3, Math.min(16, Math.round(num(0, ['sides', 'n'], 6))));
+      const r = Math.max(2, num(1, ['r', 'radius'], 20));
+      const h = Math.max(1, num(2, ['h', 'height'], 14));
+      return {
+        ...base,
+        kind: 'polygon',
+        name: str(7, ['name'], `Poly${sides}_${index}`),
+        color: str(6, ['color'], '#38bdf8'),
+        position: [num(3, ['x'], 0), num(4, ['y'], h / 2), num(5, ['z'], 0)],
+        rotationDeg: [0, 0, 0],
+        params: { sides, r, h },
+      };
+    }
+    case 'BooleanSubtract':
+    case 'BooleanUnion':
+    case 'BooleanIntersect': {
+      const targetName = str(0, ['target', 'a'], '');
+      const toolName = str(1, ['tool', 'b'], '');
+      const resultName = str(2, ['name', 'result'], targetName || `Csg_${index}`);
+      const color = str(3, ['color'], '#00f0ff');
+      const kind =
+        method === 'BooleanUnion'
+          ? 'csg_union'
+          : method === 'BooleanIntersect'
+            ? 'csg_intersect'
+            : 'csg_subtract';
+      return {
+        ...base,
+        kind,
+        name: resultName,
+        targetName,
+        toolName,
+        color,
+        position: [0, 0, 0],
+        rotationDeg: [0, 0, 0],
+        params: {},
       };
     }
     default:

@@ -53,6 +53,17 @@ export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = 
     isSpark: true,
     workshopId: 'spark',
   },
+  modeling: {
+    code: '02 // PRO SUITE',
+    eyebrow: 'ADVANCED MODELING · NOYAU BVH-CSG · SOLIDWORKS / FUSION WORKFLOW',
+    titleLead: 'ADVANCED ',
+    titleAccent: 'MODELING',
+    subtitle: 'SI-CAD Paramétrique 3D (Esquisse, CSG, STEP) · IDE Pro 3D (C# / Three.js / GLSL)',
+    accentHex: '#00F0FF',
+    secondaryHex: '#7000FF',
+    isSpark: false,
+    workshopId: 'modeling',
+  },
   kinematics: {
     code: '02 // DRAFTING ISO 3952',
     eyebrow: 'ATELIER DE CONCEPTION CINÉMATIQUE · STYLE SCHEMA-CINEMATIQUE',

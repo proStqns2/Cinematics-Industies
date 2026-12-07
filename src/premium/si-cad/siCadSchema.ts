@@ -10,7 +10,53 @@ export type CadPartKind =
   | 'torus_seal'
   | 'chamfer_block'
   | 'cone_taper'
-  | 'bracket_l';
+  | 'bracket_l'
+  | 'hex_bolt'
+  | 'ball_bearing'
+  | 'rib_gusset'
+  | 'sketch_extrude'
+  | 'sketch_revolve'
+  | 'csg_result';
+
+export type SketchPlane = 'xy' | 'xz' | 'yz';
+
+export interface SketchProfile2D {
+  plane: SketchPlane;
+  points: Array<[number, number]>;
+  holeRadiusMm?: number;
+  revolveAngleDeg?: number;
+  shapeLabel?: string;
+}
+
+export interface CsgBakedData {
+  op: 'union' | 'subtract' | 'intersect';
+  sourceAName: string;
+  sourceBName: string;
+  positions: number[];
+  triangles: number;
+  volumeMm3: number;
+  surfaceAreaMm2: number;
+}
+
+export const ISO_METRIC_HOLES: Array<{
+  code: string;
+  nominalMm: number;
+  clearanceMm: number;
+  tapDrillMm: number;
+  counterboreDiaMm: number;
+  counterboreDepthMm: number;
+}> = [
+  { code: 'M3', nominalMm: 3, clearanceMm: 3.4, tapDrillMm: 2.5, counterboreDiaMm: 6.5, counterboreDepthMm: 3.3 },
+  { code: 'M4', nominalMm: 4, clearanceMm: 4.5, tapDrillMm: 3.3, counterboreDiaMm: 8.0, counterboreDepthMm: 4.4 },
+  { code: 'M5', nominalMm: 5, clearanceMm: 5.5, tapDrillMm: 4.2, counterboreDiaMm: 10.0, counterboreDepthMm: 5.4 },
+  { code: 'M6', nominalMm: 6, clearanceMm: 6.6, tapDrillMm: 5.0, counterboreDiaMm: 11.0, counterboreDepthMm: 6.4 },
+  { code: 'M8', nominalMm: 8, clearanceMm: 9.0, tapDrillMm: 6.8, counterboreDiaMm: 15.0, counterboreDepthMm: 8.6 },
+  { code: 'M10', nominalMm: 10, clearanceMm: 11.0, tapDrillMm: 8.5, counterboreDiaMm: 18.0, counterboreDepthMm: 10.6 },
+  { code: 'M12', nominalMm: 12, clearanceMm: 13.5, tapDrillMm: 10.2, counterboreDiaMm: 20.0, counterboreDepthMm: 12.6 },
+  { code: 'M16', nominalMm: 16, clearanceMm: 17.5, tapDrillMm: 14.0, counterboreDiaMm: 26.0, counterboreDepthMm: 16.6 },
+  { code: 'M20', nominalMm: 20, clearanceMm: 22.0, tapDrillMm: 17.5, counterboreDiaMm: 33.0, counterboreDepthMm: 20.6 },
+  { code: 'M24', nominalMm: 24, clearanceMm: 26.0, tapDrillMm: 21.0, counterboreDiaMm: 40.0, counterboreDepthMm: 24.6 },
+];
 
 export type CadMateType =
   | 'coaxial'
@@ -22,7 +68,7 @@ export type CadMateType =
   | 'iso_encastrement'
   | 'iso_engrenage';
 
-export type CadRenderMode = 'pbr' | 'wireframe' | 'xray' | 'glsl_curvature';
+export type CadRenderMode = 'pbr' | 'wireframe' | 'xray' | 'glsl_curvature' | 'glsl_zebra' | 'glsl_draft';
 export type CadSectionAxis = 'none' | 'x' | 'y' | 'z';
 
 export interface CadMaterialSpec {
@@ -229,6 +275,27 @@ export const CAD_PART_CATALOG: CadPartKindMeta[] = [
     category: 'Assemblage',
     defaultDims: { width: 46, height: 10, depth: 12, radius: 23, innerRadius: 17, teeth: 20, moduleMm: 2, chamferMm: 0, boltCount: 0 },
   },
+  {
+    kind: 'hex_bolt',
+    label: 'Vis H ISO (tête hexa)',
+    short: 'Vis H ISO',
+    category: 'Assemblage',
+    defaultDims: { width: 16, height: 42, depth: 16, radius: 5, innerRadius: 9, teeth: 20, moduleMm: 2, chamferMm: 1, boltCount: 6 },
+  },
+  {
+    kind: 'ball_bearing',
+    label: 'Roulement à billes',
+    short: 'Roulement',
+    category: 'Transmission',
+    defaultDims: { width: 52, height: 15, depth: 52, radius: 26, innerRadius: 12, teeth: 20, moduleMm: 2, chamferMm: 1, boltCount: 8 },
+  },
+  {
+    kind: 'rib_gusset',
+    label: 'Nervure / Gousset',
+    short: 'Nervure',
+    category: 'Prisme',
+    defaultDims: { width: 42, height: 42, depth: 8, radius: 20, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 1, boltCount: 0 },
+  },
 ];
 
 export const CAD_MATE_META: Record<
@@ -262,7 +329,55 @@ export interface CadFeaturePart {
   patternCount: number;
   patternRadius: number;
   patternStep: number;
+  /** Optional parametric 2D sketch for sketch_extrude / sketch_revolve */
+  sketchProfile?: SketchProfile2D;
+  /** Optional baked watertight CSG triangle soup from three-bvh-csg */
+  csgData?: CsgBakedData;
+  /** Optional timeline feature tag */
+  featureOrigin?: 'primitive' | 'sketch' | 'revolve' | 'csg_union' | 'csg_cut' | 'csg_intersect' | 'hole_iso' | 'mirror' | 'shell' | 'ide3d';
   notes?: string;
+}
+
+/**
+ * Real SolidWorks-style geometric snap solver: repositions Part B relative to Part A
+ * to satisfy the selected assembly mate (`coaxial`, `coplanar`, `distance`, `iso_pivot`, `iso_engrenage`).
+ */
+export function solveMatePositionSnap(
+  partA: CadFeaturePart,
+  partB: CadFeaturePart,
+  type: CadMateType,
+  value = 0
+): [number, number, number] {
+  const [ax, ay, az] = partA.position;
+  const [bx, by, bz] = partB.position;
+  const halfHA = (partA.dimensions.height || 12) / 2;
+  const halfHB = (partB.dimensions.height || 12) / 2;
+  switch (type) {
+    case 'coaxial':
+    case 'iso_pivot':
+    case 'iso_glissiere':
+      return [ax, Math.max(halfHB, ay + halfHA + halfHB + value), az];
+    case 'coplanar':
+      return [bx, ay + halfHA + halfHB, bz];
+    case 'distance':
+      return [ax + value, by, az];
+    case 'iso_encastrement':
+      return [ax, ay + halfHA + halfHB, az];
+    case 'iso_engrenage': {
+      const rA =
+        partA.kind === 'spur_gear'
+          ? (partA.dimensions.teeth * partA.dimensions.moduleMm) / 2
+          : partA.dimensions.radius;
+      const rB =
+        partB.kind === 'spur_gear'
+          ? (partB.dimensions.teeth * partB.dimensions.moduleMm) / 2
+          : partB.dimensions.radius;
+      const entraxe = Number((rA + rB + value).toFixed(2));
+      return [ax + entraxe, ay, az];
+    }
+    default:
+      return [bx, by, bz];
+  }
 }
 
 export interface CadAssemblyMate {

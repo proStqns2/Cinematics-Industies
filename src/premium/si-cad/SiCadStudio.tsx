@@ -5,20 +5,26 @@ import {
   Box,
   Check,
   CheckCircle2,
+  CircleDot,
+  Combine,
   Copy,
   Cpu,
   Download,
   Eye,
   EyeOff,
   FileCode2,
+  FileSpreadsheet,
+  FlipHorizontal2,
   GitBranch,
   ImagePlus,
   Layers,
   Link2,
   Loader2,
   Lock,
+  PenTool,
   Plus,
   Radio,
+  Redo2,
   RotateCcw,
   Scale,
   Scissors,
@@ -26,10 +32,12 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  Undo2,
   Unlock,
   Upload,
   X,
 } from 'lucide-react';
+import * as THREE from 'three';
 import type { GeminiConfig, JointType, MechaProject } from '../../types/mecha';
 import type { WorkerCadMetricsOutput } from '../../workers/cadMetrics.worker';
 import {
@@ -37,9 +45,11 @@ import {
   CAD_MATE_META,
   CAD_PART_CATALOG,
   CadCopilotApiResponseZod,
+  ISO_METRIC_HOLES,
   SI_CAD_STORAGE_KEY,
   createBlankCadAssembly,
   createCadPart,
+  solveMatePositionSnap,
   type CadAssemblyMate,
   type CadCopilotApiResponse,
   type CadCopilotOperation,
@@ -50,18 +60,25 @@ import {
   type CadPartKind,
   type CadRenderMode,
   type CadSectionAxis,
+  type SketchProfile2D,
 } from './siCadSchema';
 import { computeCadMetricsAsync, getCadWorkerDiagnostics } from './cadMetricsClient';
 import {
   buildExportGroupFromParts,
+  buildSingleCadGeometry,
+  buildSketchExtrudeGeometry,
+  exportBomToCsv,
   exportGroupToGlb,
   exportGroupToObj,
   exportGroupToStl,
   importMeshFileToSummary,
   triggerFileDownload,
 } from './cadGeometryBuilder';
+import { evaluateCsgBoolean, type CsgOpKind } from './csgBooleanEngine';
 import { SiCadViewport3D, type SiCadViewportStats } from './SiCadViewport3D';
 import { SiCadConstraintGraph } from './SiCadConstraintGraph';
+import { SiCadSketcher2D } from './SiCadSketcher2D';
+import { LatticeLoader } from '../../components/ui/LatticeLoader';
 import type { PhysicsStepTelemetry } from './rapierPhysicsAdapter';
 import {
   probeRustWasmKernel,
@@ -78,17 +95,19 @@ import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
 interface SiCadStudioProps {
   activeProject: MechaProject;
   geminiConfig: GeminiConfig;
+  incomingHandoff?: { token: number; name: string; parts: CadFeaturePart[] } | null;
   onSyncToStudioProject?: (project: MechaProject, target: 'kinematics' | 'sysml-bdd') => void;
   onNotify: (msg: string) => void;
 }
 
-type CenterView = 'viewport' | 'graph' | 'script';
+type CenterView = 'viewport' | 'sketch' | 'graph' | 'script';
 type RightTab = 'props' | 'mass' | 'copilot';
 type ScriptFormat = 'step_ap214' | 'cadquery_py' | 'build123d_py' | 'openscad';
 
 export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   activeProject,
   geminiConfig,
+  incomingHandoff,
   onSyncToStudioProject,
   onNotify,
 }) => {
@@ -140,6 +159,89 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
     triangles: 0,
     drawCalls: 0,
   });
+
+  // V11 SolidWorks / Fusion 360: Undo/Redo, Timeline Rollback, Real CSG Booleans, ISO Hole Wizard
+  const [undoStack, setUndoStack] = useState<Array<{ parts: CadFeaturePart[]; mates: CadAssemblyMate[] }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ parts: CadFeaturePart[]; mates: CadAssemblyMate[] }>>([]);
+  const [timelineLimit, setTimelineLimit] = useState<number | null>(null);
+  const [csgPanelOpen, setCsgPanelOpen] = useState(false);
+  const [csgToolPartId, setCsgToolPartId] = useState<string>('');
+  const [csgKeepOriginals, setCsgKeepOriginals] = useState(false);
+  const [csgBusy, setCsgBusy] = useState(false);
+  const [holePanelOpen, setHolePanelOpen] = useState(false);
+  const [holeIsoCode, setHoleIsoCode] = useState('M8');
+  const [holeFit, setHoleFit] = useState<'clearance' | 'tap'>('clearance');
+  const [holeAxis, setHoleAxis] = useState<'y' | 'x' | 'z'>('y');
+  const lastHandoffTokenRef = useRef<number>(0);
+
+  const pushHistory = useCallback(
+    (snapParts: CadFeaturePart[], snapMates: CadAssemblyMate[]) => {
+      setUndoStack((prev) => [...prev.slice(-24), { parts: snapParts, mates: snapMates }]);
+      setRedoStack([]);
+    },
+    []
+  );
+
+  const visibleTimelineParts = useMemo(() => {
+    if (timelineLimit === null || timelineLimit >= parts.length) return parts;
+    return parts.slice(0, Math.max(0, timelineLimit));
+  }, [parts, timelineLimit]);
+
+  useEffect(() => {
+    if (!incomingHandoff || incomingHandoff.token === lastHandoffTokenRef.current) return;
+    if (incomingHandoff.parts.length === 0) return;
+    lastHandoffTokenRef.current = incomingHandoff.token;
+    pushHistory(parts, mates);
+    setParts((prev) => [...prev, ...incomingHandoff.parts]);
+    setSelectedPartId(incomingHandoff.parts[0].id);
+    setTimelineLimit(null);
+    onNotify(
+      `IDE Pro 3D → SI-CAD : ${incomingHandoff.parts.length} corps importé(s) depuis « ${incomingHandoff.name} ».`
+    );
+  }, [incomingHandoff, mates, onNotify, parts, pushHistory]);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack((r) => [...r.slice(-24), { parts, mates }]);
+      setParts(last.parts);
+      setMates(last.mates);
+      setTimelineLimit(null);
+      onNotify('Annulation (Undo) appliquée.');
+      return prev.slice(0, -1);
+    });
+  }, [mates, onNotify, parts]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev[prev.length - 1];
+      setUndoStack((u) => [...u.slice(-24), { parts, mates }]);
+      setParts(next.parts);
+      setMates(next.mates);
+      setTimelineLimit(null);
+      onNotify('Rétablissement (Redo) appliqué.');
+      return prev.slice(0, -1);
+    });
+  }, [mates, onNotify, parts]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleRedo, handleUndo]);
 
   // Modals / Popovers
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -327,11 +429,320 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
       value: 0,
       dof: meta.dof,
     };
+    pushHistory(parts, mates);
+    // SolidWorks real snap solver: align Part B geometrically onto Part A!
+    const pA = parts.find((p) => p.id === matePartA);
+    const pB = parts.find((p) => p.id === matePartB);
+    const snappedParts =
+      pA && pB && !pB.locked
+        ? parts.map((p) =>
+            p.id === pB.id
+              ? { ...p, position: solveMatePositionSnap(pA, pB, mateType, 0) }
+              : p
+          )
+        : parts;
     const nextMates = [...mates, nextMate];
+    setParts(snappedParts);
     setMates(nextMates);
     setNewMateOpen(false);
-    broadcastIfLive(parts, nextMates);
-    onNotify(`Contrainte « ${nextMate.name} » créée (${meta.dof} DDL).`);
+    broadcastIfLive(snappedParts, nextMates);
+    onNotify(`Contrainte « ${nextMate.name} » résolue & alignée 3D (${meta.dof} DDL).`);
+  };
+
+  // Real 3D CSG Boolean operation via three-bvh-csg (Union / Subtract / Intersect)
+  const handleRunCsgBoolean = (op: CsgOpKind) => {
+    const target = parts.find((p) => p.id === selectedPartId);
+    const tool = parts.find((p) => p.id === csgToolPartId && p.id !== selectedPartId);
+    if (!target || !tool) {
+      onNotify('Sélectionnez une pièce cible et une pièce outil distincte.');
+      return;
+    }
+    setCsgBusy(true);
+    try {
+      const geoA = buildSingleCadGeometry(target);
+      const geoB = buildSingleCadGeometry(tool);
+      const res = evaluateCsgBoolean(
+        geoA,
+        target.position,
+        target.rotationDeg,
+        geoB,
+        tool.position,
+        tool.rotationDeg,
+        op
+      );
+      geoA.dispose();
+      geoB.dispose();
+      res.geometry.dispose();
+
+      const labelMap: Record<CsgOpKind, string> = {
+        union: 'Union',
+        subtract: 'Coupe',
+        intersect: 'Inter',
+      };
+      const originMap: Record<CsgOpKind, CadFeaturePart['featureOrigin']> = {
+        union: 'csg_union',
+        subtract: 'csg_cut',
+        intersect: 'csg_intersect',
+      };
+      const newPart: CadFeaturePart = {
+        ...target,
+        id: `csg-${Date.now().toString(36)}`,
+        name: `${labelMap[op]}_${target.name.slice(0, 12)}`,
+        kind: 'csg_result',
+        position: res.centerOffset,
+        rotationDeg: [0, 0, 0],
+        patternMode: 'none',
+        patternCount: 1,
+        featureOrigin: originMap[op],
+        csgData: {
+          op,
+          sourceAName: target.name,
+          sourceBName: tool.name,
+          positions: res.positions,
+          triangles: res.triangles,
+          volumeMm3: res.volumeMm3,
+          surfaceAreaMm2: res.surfaceAreaMm2,
+        },
+        notes: `CSG ${op.toUpperCase()} (${target.name}, ${tool.name}) · ${res.triangles} tris · ${(res.volumeMm3 / 1000).toFixed(2)} cm³ (${res.durationMs} ms)`,
+      };
+      pushHistory(parts, mates);
+      const nextParts = csgKeepOriginals
+        ? [...parts, newPart]
+        : parts
+            .filter((p) => p.id !== target.id && p.id !== tool.id)
+            .concat(newPart);
+      setParts(nextParts);
+      setSelectedPartId(newPart.id);
+      setCsgPanelOpen(false);
+      setTimelineLimit(null);
+      broadcastIfLive(nextParts, mates);
+      onNotify(
+        `Booléen CSG ${labelMap[op]} terminé en ${res.durationMs} ms (${res.triangles.toLocaleString()} tris, ${(res.volumeMm3 / 1000).toFixed(2)} cm³).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Échec de l’opération booléenne CSG.');
+    } finally {
+      setCsgBusy(false);
+    }
+  };
+
+  // SolidWorks ISO Hole Wizard — real three-bvh-csg bore subtraction (M3..M24)
+  const handleApplyIsoHole = () => {
+    const target = parts.find((p) => p.id === selectedPartId);
+    if (!target) {
+      onNotify('Sélectionnez une pièce cible pour percer un trou ISO.');
+      return;
+    }
+    const spec = ISO_METRIC_HOLES.find((h) => h.code === holeIsoCode) ?? ISO_METRIC_HOLES[4];
+    const dia = holeFit === 'clearance' ? spec.clearanceMm : spec.tapDrillMm;
+    setCsgBusy(true);
+    try {
+      const geoA = buildSingleCadGeometry(target);
+      const drillLen = Math.max(target.dimensions.width, target.dimensions.height, target.dimensions.depth, 80) * 2.5;
+      const drill = new THREE.CylinderGeometry(dia / 2, dia / 2, drillLen, 32);
+      const rotB: [number, number, number] =
+        holeAxis === 'x' ? [0, 0, 90] : holeAxis === 'z' ? [90, 0, 0] : [0, 0, 0];
+      const res = evaluateCsgBoolean(
+        geoA,
+        target.position,
+        target.rotationDeg,
+        drill,
+        target.position,
+        rotB,
+        'subtract'
+      );
+      geoA.dispose();
+      drill.dispose();
+      res.geometry.dispose();
+
+      const drilled: CadFeaturePart = {
+        ...target,
+        id: `hole-${Date.now().toString(36)}`,
+        name: `${target.name}_${spec.code}`,
+        kind: 'csg_result',
+        position: res.centerOffset,
+        rotationDeg: [0, 0, 0],
+        featureOrigin: 'hole_iso',
+        csgData: {
+          op: 'subtract',
+          sourceAName: target.name,
+          sourceBName: `Perçage ISO ${spec.code} Ø${dia}mm`,
+          positions: res.positions,
+          triangles: res.triangles,
+          volumeMm3: res.volumeMm3,
+          surfaceAreaMm2: res.surfaceAreaMm2,
+        },
+        notes: `Perçage ISO ${spec.code} (${holeFit === 'clearance' ? 'Passage' : 'Avant-trou taraudé'} Ø${dia} mm, axe ${holeAxis.toUpperCase()})`,
+      };
+      pushHistory(parts, mates);
+      const nextParts = parts.map((p) => (p.id === target.id ? drilled : p));
+      setParts(nextParts);
+      setSelectedPartId(drilled.id);
+      setHolePanelOpen(false);
+      broadcastIfLive(nextParts, mates);
+      onNotify(`Perçage ISO ${spec.code} (Ø${dia} mm) usiné via CSG en ${res.durationMs} ms.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Échec du perçage ISO.');
+    } finally {
+      setCsgBusy(false);
+    }
+  };
+
+  // SolidWorks Mirror (Symétrie par rapport à un plan XY / YZ / XZ)
+  const handleMirrorSelected = (axis: 'x' | 'z') => {
+    const src = parts.find((p) => p.id === selectedPartId);
+    if (!src) {
+      onNotify('Sélectionnez une pièce à symétriser.');
+      return;
+    }
+    pushHistory(parts, mates);
+    const mirrored: CadFeaturePart = {
+      ...src,
+      id: `mir-${Date.now().toString(36)}`,
+      name: `${src.name}_Sym${axis.toUpperCase()}`,
+      position: [
+        axis === 'x' ? -src.position[0] : src.position[0],
+        src.position[1],
+        axis === 'z' ? -src.position[2] : src.position[2],
+      ],
+      rotationDeg: [
+        src.rotationDeg[0],
+        axis === 'x' ? -src.rotationDeg[1] : 180 - src.rotationDeg[1],
+        src.rotationDeg[2],
+      ],
+      featureOrigin: 'mirror',
+    };
+    const next = [...parts, mirrored];
+    setParts(next);
+    setSelectedPartId(mirrored.id);
+    broadcastIfLive(next, mates);
+    onNotify(`Symétrie « ${mirrored.name} » créée (plan orthogonal ${axis.toUpperCase()}).`);
+  };
+
+  // 2D Sketcher → Boss Extrude / Cut-Extrude (CSG) / Revolve
+  const handleSketchExtrudeBoss = (
+    profile: SketchProfile2D,
+    depthMm: number,
+    bevelMm: number,
+    name: string
+  ) => {
+    pushHistory(parts, mates);
+    const created = createCadPart('extrude_box', {
+      name: name || `Bossage_${parts.length + 1}`,
+      position: [0, depthMm / 2, 0],
+    });
+    const sketched: CadFeaturePart = {
+      ...created,
+      kind: 'sketch_extrude',
+      dimensions: { ...created.dimensions, height: depthMm, chamferMm: bevelMm },
+      sketchProfile: profile,
+      featureOrigin: 'sketch',
+      notes: `Esquisse ${profile.shapeLabel ?? '2D'} (plan ${profile.plane.toUpperCase()}) · Extrusion ${depthMm} mm`,
+    };
+    const next = [...parts, sketched];
+    setParts(next);
+    setSelectedPartId(sketched.id);
+    setCenterView('viewport');
+    setTimelineLimit(null);
+    broadcastIfLive(next, mates);
+    onNotify(`Bossage 3D « ${sketched.name} » extrudé (${depthMm} mm).`);
+  };
+
+  const handleSketchCutExtrude = (profile: SketchProfile2D, depthMm: number) => {
+    const target = parts.find((p) => p.id === selectedPartId);
+    if (!target) {
+      onNotify('Sélectionnez une pièce cible avant d’effectuer un enlèvement de matière.');
+      return;
+    }
+    setCsgBusy(true);
+    try {
+      const geoA = buildSingleCadGeometry(target);
+      const geoCut = buildSketchExtrudeGeometry(profile, Math.max(depthMm, target.dimensions.height * 2.2), 0);
+      const res = evaluateCsgBoolean(
+        geoA,
+        target.position,
+        target.rotationDeg,
+        geoCut,
+        target.position,
+        [0, 0, 0],
+        'subtract'
+      );
+      geoA.dispose();
+      geoCut.dispose();
+      res.geometry.dispose();
+      pushHistory(parts, mates);
+      const updated: CadFeaturePart = {
+        ...target,
+        id: `cut-${Date.now().toString(36)}`,
+        name: `${target.name}_Cut`,
+        kind: 'csg_result',
+        position: res.centerOffset,
+        rotationDeg: [0, 0, 0],
+        featureOrigin: 'csg_cut',
+        csgData: {
+          op: 'subtract',
+          sourceAName: target.name,
+          sourceBName: `Esquisse ${profile.plane.toUpperCase()}`,
+          positions: res.positions,
+          triangles: res.triangles,
+          volumeMm3: res.volumeMm3,
+          surfaceAreaMm2: res.surfaceAreaMm2,
+        },
+        notes: `Enlèvement matière esquisse ${profile.plane.toUpperCase()} · ${res.triangles} tris`,
+      };
+      const next = parts.map((p) => (p.id === target.id ? updated : p));
+      setParts(next);
+      setSelectedPartId(updated.id);
+      setCenterView('viewport');
+      broadcastIfLive(next, mates);
+      onNotify(`Enlèvement de matière CSG exécuté en ${res.durationMs} ms.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Échec de l’enlèvement de matière CSG.');
+    } finally {
+      setCsgBusy(false);
+    }
+  };
+
+  const handleSketchRevolve = (profile: SketchProfile2D, angleDeg: number, name: string) => {
+    pushHistory(parts, mates);
+    const created = createCadPart('revolve_pulley', {
+      name: name || `Revolution_${parts.length + 1}`,
+      position: [0, 26, 0],
+    });
+    const rev: CadFeaturePart = {
+      ...created,
+      kind: 'sketch_revolve',
+      sketchProfile: { ...profile, revolveAngleDeg: angleDeg },
+      featureOrigin: 'revolve',
+      notes: `Révolution ${angleDeg}° autour de l'axe Y`,
+    };
+    const next = [...parts, rev];
+    setParts(next);
+    setSelectedPartId(rev.id);
+    setCenterView('viewport');
+    setTimelineLimit(null);
+    broadcastIfLive(next, mates);
+    onNotify(`Révolution « ${rev.name} » (${angleDeg}°) générée.`);
+  };
+
+  const handleGizmoTransform = useCallback(
+    (id: string, position: [number, number, number], rotationDeg: [number, number, number]) => {
+      setParts((prev) => {
+        pushHistory(prev, mates);
+        const next = prev.map((p) => (p.id === id ? { ...p, position, rotationDeg } : p));
+        broadcastIfLive(next, mates);
+        return next;
+      });
+    },
+    [broadcastIfLive, mates, pushHistory]
+  );
+
+  const handleExportBomCsv = () => {
+    const csv = exportBomToCsv(assemblyName, parts);
+    const safe = assemblyName.toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'si_cad';
+    triggerFileDownload(csv, `${safe}_nomenclature_bom.csv`, 'text/csv;charset=utf-8');
+    setExportMenuOpen(false);
+    onNotify(`Nomenclature BOM CSV exportée (${parts.length} repères).`);
   };
 
   const handleVariableChange = (varId: string, nextVal: number) => {
@@ -717,11 +1128,11 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
               <span>Contrainte</span>
             </button>
 
-            {/* Import STL / OBJ / JSON */}
+            {/* Import STL / OBJ / GLB / GLTF / JSON */}
             <input
               ref={importInputRef}
               type="file"
-              accept=".stl,.obj,.json"
+              accept=".stl,.obj,.glb,.gltf,.json"
               className="hidden"
               onChange={(e) => {
                 void handleImportMesh(e.target.files?.[0]);
@@ -731,8 +1142,8 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-semibold text-slate-100 hover:border-amber-300/55 cursor-pointer"
-              title="Importer un fichier STL, OBJ ou .sicad.json"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-semibold text-slate-100 hover:border-[#00F0FF]/55 cursor-pointer"
+              title="Importer un fichier STL, OBJ, GLB/GLTF ou .sicad.json"
             >
               <Upload className="h-3.5 w-3.5 text-amber-300" />
               <span>Importer</span>
@@ -813,6 +1224,16 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={handleExportBomCsv}
+                    className="flex w-full justify-between rounded-lg px-2.5 py-1.5 text-left text-cyan-200 hover:bg-cyan-500/20 cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileSpreadsheet className="h-3.5 w-3.5" /> Nomenclature BOM (.csv)
+                    </span>
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void handleClientExport('json')}
                     className="flex w-full justify-between rounded-lg px-2.5 py-1.5 text-left text-slate-300 hover:bg-white/10 cursor-pointer"
                   >
@@ -871,41 +1292,240 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
           </div>
         </div>
 
-        {/* Sub-ribbon: Center Mode + Render Mode + Section Cut + Explode */}
+        {/* Sub-ribbon: Center Mode + SolidWorks / Fusion 360 Tools (Sketch, CSG, Hole ISO, Mirror, Undo/Redo) */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 pt-2.5 font-mono text-[10px]">
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-0.5">
-            {(
-              [
-                ['viewport', 'Viewport 3D', Box],
-                ['graph', 'Graphe Contraintes', GitBranch],
-                ['script', 'STEP / CadQuery', FileCode2],
-              ] as const
-            ).map(([id, lbl, Icon]) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/50 p-0.5">
+              {(
+                [
+                  ['viewport', 'Viewport 3D', Box],
+                  ['sketch', 'Esquisse 2D', PenTool],
+                  ['graph', 'Contraintes', GitBranch],
+                  ['script', 'STEP / CadQuery', FileCode2],
+                ] as const
+              ).map(([id, lbl, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setCenterView(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                    centerView === id
+                      ? 'bg-[#00F0FF]/20 text-[#00F0FF] ring-1 ring-[#00F0FF]/40'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            {/* Real SolidWorks / Fusion 360 feature tools */}
+            <div className="relative flex flex-wrap items-center gap-1">
               <button
-                key={id}
                 type="button"
-                onClick={() => setCenterView(id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
-                  centerView === id
-                    ? 'bg-emerald-500/30 text-white'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+                onClick={() => {
+                  setCsgPanelOpen((v) => !v);
+                  setHolePanelOpen(false);
+                  const other = parts.find((p) => p.id !== selectedPartId);
+                  if (other && !csgToolPartId) setCsgToolPartId(other.id);
+                }}
+                disabled={parts.length < 2 || !selectedPartId}
+                className="inline-flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-500/12 px-2 py-1 font-semibold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-35 cursor-pointer"
+                title="Opérations booléennes CSG réelles (three-bvh-csg)"
               >
-                <Icon className="h-3 w-3" />
-                {lbl}
+                <Combine className="h-3 w-3" /> Booléen CSG
               </button>
-            ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setHolePanelOpen((v) => !v);
+                  setCsgPanelOpen(false);
+                }}
+                disabled={!selectedPartId}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/12 px-2 py-1 font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-35 cursor-pointer"
+                title="Assistant Perçage ISO M3–M24 (coupe CSG réelle)"
+              >
+                <CircleDot className="h-3 w-3" /> Perçage ISO
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleMirrorSelected('x')}
+                disabled={!selectedPartId}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1 text-slate-200 transition hover:border-[#00F0FF]/40 hover:text-white disabled:opacity-35 cursor-pointer"
+                title="Symétrie miroir par rapport au plan YZ"
+              >
+                <FlipHorizontal2 className="h-3 w-3" /> Symétrie
+              </button>
+
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                className="rounded-lg border border-white/12 bg-white/[0.04] p-1 text-slate-300 transition hover:text-white disabled:opacity-30 cursor-pointer"
+                title="Annuler (Ctrl+Z)"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                className="rounded-lg border border-white/12 bg-white/[0.04] p-1 text-slate-300 transition hover:text-white disabled:opacity-30 cursor-pointer"
+                title="Rétablir (Ctrl+Y)"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+              </button>
+
+              {/* Real CSG Boolean Popover */}
+              {csgPanelOpen && (
+                <div className="absolute left-0 top-9 z-40 w-72 space-y-2.5 rounded-2xl border border-violet-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-200">
+                    <span>Booléen CSG (three-bvh-csg)</span>
+                    <button type="button" onClick={() => setCsgPanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="text-[9.5px] text-slate-400">
+                    Cible (A) : <strong className="text-white">{parts.find((p) => p.id === selectedPartId)?.name ?? '—'}</strong>
+                  </div>
+                  <label className="block text-[9.5px] text-slate-400">
+                    Outil (B) :
+                    <select
+                      value={csgToolPartId}
+                      onChange={(e) => setCsgToolPartId(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-white outline-none cursor-pointer"
+                    >
+                      <option value="">— Choisir un corps —</option>
+                      {parts
+                        .filter((p) => p.id !== selectedPartId)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 text-[9.5px] text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={csgKeepOriginals}
+                      onChange={(e) => setCsgKeepOriginals(e.target.checked)}
+                      className="accent-violet-500"
+                    />
+                    Conserver les corps originaux
+                  </label>
+                  {csgBusy ? (
+                    <div className="py-1 text-violet-200">
+                      <LatticeLoader label="Calcul BVH-CSG" pattern="pulse" grid={4} cellSize={4} fontSize={11} color="#00F0FF" glow />
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleRunCsgBoolean('union')}
+                        className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-bold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 cursor-pointer"
+                      >
+                        A ∪ B
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRunCsgBoolean('subtract')}
+                        className="rounded-lg bg-rose-500/20 px-2 py-1.5 font-bold text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/30 cursor-pointer"
+                      >
+                        A − B
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRunCsgBoolean('intersect')}
+                        className="rounded-lg bg-cyan-500/20 px-2 py-1.5 font-bold text-cyan-200 ring-1 ring-cyan-400/40 hover:bg-cyan-500/30 cursor-pointer"
+                      >
+                        A ∩ B
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ISO Metric Hole Wizard Popover */}
+              {holePanelOpen && (
+                <div className="absolute left-20 top-9 z-40 w-64 space-y-2.5 rounded-2xl border border-amber-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                    <span>Assistant Perçage ISO</span>
+                    <button type="button" onClick={() => setHolePanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-[9.5px] text-slate-400">
+                      Norme ISO
+                      <select
+                        value={holeIsoCode}
+                        onChange={(e) => setHoleIsoCode(e.target.value)}
+                        className="mt-0.5 w-full rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-white cursor-pointer"
+                      >
+                        {ISO_METRIC_HOLES.map((h) => (
+                          <option key={h.code} value={h.code}>
+                            {h.code} (Ø{holeFit === 'clearance' ? h.clearanceMm : h.tapDrillMm} mm)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-[9.5px] text-slate-400">
+                      Axe perçage
+                      <select
+                        value={holeAxis}
+                        onChange={(e) => setHoleAxis(e.target.value as 'x' | 'y' | 'z')}
+                        className="mt-0.5 w-full rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-white cursor-pointer"
+                      >
+                        <option value="y">Axe Y (vertical)</option>
+                        <option value="x">Axe X</option>
+                        <option value="z">Axe Z</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/40 p-0.5 text-[9.5px]">
+                    <button
+                      type="button"
+                      onClick={() => setHoleFit('clearance')}
+                      className={`rounded py-1 cursor-pointer ${holeFit === 'clearance' ? 'bg-amber-400/25 font-bold text-amber-200' : 'text-slate-400'}`}
+                    >
+                      Passage libre
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHoleFit('tap')}
+                      className={`rounded py-1 cursor-pointer ${holeFit === 'tap' ? 'bg-amber-400/25 font-bold text-amber-200' : 'text-slate-400'}`}
+                    >
+                      Avant-trou
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={csgBusy}
+                    onClick={handleApplyIsoHole}
+                    className="w-full rounded-xl bg-amber-400 px-3 py-1.5 font-bold text-[#030508] hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                  >
+                    Percer {holeIsoCode} (CSG)
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {centerView === 'viewport' && (
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Render shader selector */}
-              <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 p-0.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Render shader selector (SolidWorks Zebra & Draft included!) */}
+              <div className="flex items-center gap-0.5 rounded-lg border border-white/10 bg-black/50 p-0.5">
                 {(
                   [
                     ['pbr', 'PBR'],
-                    ['wireframe', 'Filaire'],
-                    ['xray', 'Rayons X'],
+                    ['wireframe', 'Fil'],
+                    ['xray', 'X-Ray'],
+                    ['glsl_zebra', 'Zebra'],
+                    ['glsl_draft', 'Dépouille'],
                     ['glsl_curvature', 'GLSL'],
                   ] as const
                 ).map(([m, lbl]) => (
@@ -913,9 +1533,9 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     key={m}
                     type="button"
                     onClick={() => setRenderMode(m)}
-                    className={`rounded px-2 py-0.5 transition cursor-pointer ${
+                    className={`rounded px-1.5 py-0.5 transition cursor-pointer ${
                       renderMode === m
-                        ? 'bg-amber-400/25 font-bold text-amber-200'
+                        ? 'bg-[#00F0FF]/20 font-bold text-[#00F0FF]'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
@@ -1209,11 +1829,11 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
           </div>
         </aside>
 
-        {/* CENTER: 3D PBR VIEWPORT / CYTOSCAPE CONSTRAINT GRAPH / STEP & CADQUERY */}
+        {/* CENTER: 3D PBR VIEWPORT / 2D SKETCHER / CYTOSCAPE CONSTRAINT GRAPH / STEP & CADQUERY */}
         <div className="space-y-2.5 lg:col-span-6">
           {centerView === 'viewport' ? (
             <SiCadViewport3D
-              parts={parts}
+              parts={visibleTimelineParts}
               importedMeshes={importedMeshes}
               selectedPartId={selectedPartId}
               collidingPartIds={collidingPartIds}
@@ -1227,6 +1847,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                 setSelectedPartId(id);
                 if (id) setRightTab('props');
               }}
+              onTransformPart={handleGizmoTransform}
               onTogglePhysics={() => setPhysicsRunning((v) => !v)}
               onResetPhysics={() => {
                 setPhysicsRunning(false);
@@ -1234,6 +1855,14 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
               }}
               onPhysicsTelemetry={setPhysicsTelemetry}
               onStatsChange={setViewportStats}
+            />
+          ) : centerView === 'sketch' ? (
+            <SiCadSketcher2D
+              targetPartName={parts.find((p) => p.id === selectedPartId)?.name ?? null}
+              onExtrudeBoss={handleSketchExtrudeBoss}
+              onCutExtrude={selectedPartId ? handleSketchCutExtrude : undefined}
+              onRevolve={handleSketchRevolve}
+              onClose={() => setCenterView('viewport')}
             />
           ) : centerView === 'graph' ? (
             <SiCadConstraintGraph
@@ -1286,29 +1915,107 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
             </div>
           )}
 
+          {/* Fusion 360-Style Parametric Feature Timeline with Rollback Marker */}
+          {parts.length > 0 && (
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050811]/90 px-3 py-2 font-mono text-[9.5px] backdrop-blur-xl">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-slate-400">
+                <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#00F0FF]">
+                  <Layers className="h-3 w-3" /> Timeline Paramétrique ({visibleTimelineParts.length}/{parts.length})
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[8.5px]">Rollback</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={parts.length}
+                    value={timelineLimit === null ? parts.length : timelineLimit}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setTimelineLimit(v >= parts.length ? null : v);
+                    }}
+                    className="h-1 w-24 accent-[#00F0FF] cursor-pointer"
+                  />
+                  {timelineLimit !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setTimelineLimit(null)}
+                      className="rounded border border-[#00F0FF]/40 px-1.5 py-0.5 text-[8.5px] text-[#00F0FF] hover:bg-[#00F0FF]/15 cursor-pointer"
+                    >
+                      Fin
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {parts.map((p, idx) => {
+                  const rolledBack = timelineLimit !== null && idx >= timelineLimit;
+                  const tag =
+                    p.featureOrigin === 'csg_cut'
+                      ? '−'
+                      : p.featureOrigin === 'csg_union'
+                        ? '∪'
+                        : p.featureOrigin === 'csg_intersect'
+                          ? '∩'
+                          : p.featureOrigin === 'hole_iso'
+                            ? 'Ø'
+                            : p.featureOrigin === 'sketch'
+                              ? '✎'
+                              : p.featureOrigin === 'revolve'
+                                ? '↻'
+                                : p.featureOrigin === 'mirror'
+                                  ? '⇄'
+                                  : p.featureOrigin === 'ide3d'
+                                    ? 'C#'
+                                    : '■';
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPartId(p.id);
+                        if (rolledBack) setTimelineLimit(idx + 1);
+                      }}
+                      title={`${idx + 1}. ${p.name} (${p.kind})`}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] transition cursor-pointer ${
+                        rolledBack
+                          ? 'border-white/5 bg-white/[0.02] text-slate-600 opacity-50'
+                          : selectedPartId === p.id
+                            ? 'border-[#00F0FF]/60 bg-[#00F0FF]/15 font-bold text-white'
+                            : 'border-white/10 bg-black/45 text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="text-[#00F0FF]">{tag}</span>
+                      <span className="max-w-[78px] truncate">{p.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Compact Real-Time KPI Strip underneath viewport */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#05110e]/82 p-2.5 font-mono text-[10px] backdrop-blur-xl sm:grid-cols-4">
-            <div className="rounded-xl bg-black/35 px-3 py-1.5">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/[0.08] bg-[#050811]/90 p-2.5 font-mono text-[10px] backdrop-blur-xl sm:grid-cols-4">
+            <div className="rounded-xl bg-black/45 px-3 py-1.5">
               <div className="text-[8.5px] text-slate-400">MASSE TOTALE</div>
               <div className="font-bold text-white">
                 {metrics ? `${metrics.totalMassKg.toFixed(3)} kg` : '…'}
               </div>
             </div>
-            <div className="rounded-xl bg-black/35 px-3 py-1.5">
+            <div className="rounded-xl bg-black/45 px-3 py-1.5">
               <div className="text-[8.5px] text-slate-400">VOLUME</div>
-              <div className="font-bold text-emerald-300">
+              <div className="font-bold text-[#00F0FF]">
                 {metrics ? `${metrics.totalVolumeCm3} cm³` : '…'}
               </div>
             </div>
-            <div className="rounded-xl bg-black/35 px-3 py-1.5">
+            <div className="rounded-xl bg-black/45 px-3 py-1.5">
               <div className="text-[8.5px] text-slate-400">GRÜBLER 3D</div>
-              <div className="font-bold text-cyan-300">
+              <div className="font-bold text-violet-300">
                 {metrics
                   ? `m=${metrics.grubler.estimatedMobility} · h=${metrics.grubler.hyperstatism3D}`
                   : '…'}
               </div>
             </div>
-            <div className="rounded-xl bg-black/35 px-3 py-1.5">
+            <div className="rounded-xl bg-black/45 px-3 py-1.5">
               <div className="text-[8.5px] text-slate-400">INTERFÉRENCES</div>
               <div
                 className={`font-bold ${

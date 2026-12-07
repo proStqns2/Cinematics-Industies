@@ -28,6 +28,8 @@ import {
   ArrowRightLeft,
   UserCheck,
   Activity,
+  Box,
+  Code2,
   Layers,
   Sparkles,
 } from 'lucide-react';
@@ -68,6 +70,7 @@ interface TopNavHeaderProps {
   backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
+  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
@@ -118,7 +121,7 @@ const PROJECT_ITEMS: Array<{
   { id: 'export', code: 'PDF', label: 'Dossier & Exports', desc: 'Rapport technique, SVG, JSON, STEP', Icon: FileDown },
 ];
 
-type OpenMenu = 'kin' | 'sysml' | 'proj' | null;
+type OpenMenu = 'kin' | 'sysml' | 'proj' | 'modeling' | null;
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   activeWorkshop,
@@ -137,6 +140,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   backendHealth,
   isSparkTheme = false,
   onActivateSpark,
+  onOpenAdvancedModeling,
   onToggleTheme,
   onOpenLiveCommandDeck,
   onSelectWorkshop,
@@ -443,7 +447,84 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             aria-hidden="true"
           />
 
-          {/* 6. PREMIUM CTA: SI-Spark */}
+          {/* 6. DEDICATED PRO WORKSPACE: Advanced Modeling (separate from SI-Spark) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'modeling' ? null : 'modeling'))}
+              title="Advanced Modeling PRO — SI-CAD 3D & IDE Pro 3D (espace séparé de SI-Spark)"
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
+                activeWorkshop === 'modeling'
+                  ? 'border-[#00F0FF]/70 bg-gradient-to-r from-[#00F0FF]/20 via-[#0A1128] to-[#7000FF]/25 text-white shadow-[0_0_22px_-6px_rgba(0,240,255,0.75)]'
+                  : 'border-[#00F0FF]/35 bg-[#050b18]/90 text-cyan-100 hover:border-[#00F0FF]/70 hover:bg-[#00F0FF]/10 hover:text-white'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 shrink-0 text-[#00F0FF]" />
+              <span className="font-display text-[11px] font-bold">
+                Advanced <span className="text-[#00F0FF]">Modeling</span>
+              </span>
+              <span className="hidden rounded border border-[#7000FF]/50 bg-[#7000FF]/20 px-1 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-widest text-violet-200 2xl:inline">
+                PRO
+              </span>
+              <ChevronDown
+                className={`h-3 w-3 opacity-75 transition-transform ${
+                  openMenu === 'modeling' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <AnimatePresence>
+              {openMenu === 'modeling' && (
+                <DropdownPanel widthClass="w-80" doom={false} title="ADVANCED MODELING · PRO SUITE">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
+                      else navClick('modeling');
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 transition hover:bg-[#00F0FF]/10 hover:text-white cursor-pointer"
+                  >
+                    <Box className="mt-0.5 h-4 w-4 shrink-0 text-[#00F0FF]" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                        <span>01 · SI-CAD 3D</span>
+                        <span className="rounded bg-[#00F0FF]/15 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-[#00F0FF]">
+                          CSG
+                        </span>
+                      </div>
+                      <div className="text-[9.5px] text-slate-400">
+                        Esquisse 2D, Extrude/Revolve, Booléens BVH-CSG, Perçage ISO, Gizmo 3D, STEP
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('ide3d');
+                      else navClick('modeling');
+                    }}
+                    className="mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 transition hover:bg-[#7000FF]/15 hover:text-white cursor-pointer"
+                  >
+                    <Code2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                        <span>02 · IDE Pro 3D</span>
+                        <span className="rounded bg-violet-500/20 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-violet-200">
+                          C# / GLSL
+                        </span>
+                      </div>
+                      <div className="text-[9.5px] text-slate-400">
+                        Éditeur 0ms + Monaco, AST C# zéro-eval, CSG en code, shaders GLSL, → SI-CAD
+                      </div>
+                    </div>
+                  </button>
+                </DropdownPanel>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* 7. PREMIUM CTA: SI-Spark */}
           <motion.button
             type="button"
             whileHover={{ scale: 1.025 }}
@@ -669,6 +750,33 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 lg:hidden"
           >
             <div className="mb-2.5 flex items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
+              <span>Développement de RYAD YAZIDI</span>
+            </div>
+            <div className="mb-2.5 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
+                  else navClick('modeling');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#00F0FF]/45 bg-[#00F0FF]/12 px-3 py-2 font-mono text-[10.5px] font-bold text-[#00F0FF]"
+              >
+                <Box className="h-3.5 w-3.5" /> SI-CAD 3D
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (onOpenAdvancedModeling) onOpenAdvancedModeling('ide3d');
+                  else navClick('modeling');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 font-mono text-[10.5px] font-bold text-violet-200"
+              >
+                <Code2 className="h-3.5 w-3.5" /> IDE Pro 3D
+              </button>
+            </div>
+            <div className="hidden items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
               <span>SI-STUDIO · ISO 3952 · SysML</span>
               <strong className="font-semibold">Développement de RYAD YAZIDI</strong>
             </div>

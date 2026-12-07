@@ -115,6 +115,7 @@ interface CinematicsSparkWorkshopProps {
     openBuilder?: boolean
   ) => void;
   onOpenSystemDesign?: (blueprint: SystemDesignBlueprint, dim: 'flow2d' | 'live3d') => void;
+  onOpenAdvancedModeling?: (tab: 'sicad' | 'ide3d') => void;
   onSaveToCloud: (project: MechaProject, isSpark: boolean) => Promise<void>;
   onLog: TelemetryEmitter;
   onNotify: (msg: string) => void;
@@ -134,6 +135,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   onOpenAuthModal,
   onOpenInEditor,
   onOpenSystemDesign,
+  onOpenAdvancedModeling,
   onSaveToCloud,
   onLog,
   onNotify,
@@ -333,8 +335,6 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYNTHÈSE',
       items: [
         { id: 'forge', label: 'Forge (2 Missions)', shortCode: 'FRG', Icon: Wand2 },
-        { id: 'sicad', label: 'SI-CAD', shortCode: 'CAD', badge: 'PRO', Icon: Box },
-        { id: 'ide3d', label: 'IDE Pro 3D', shortCode: 'C#', badge: 'PRO', Icon: Code2 },
         { id: 'ai', label: 'Méca-IA Pro', shortCode: 'MCA', Icon: Sparkles },
       ],
     },
@@ -414,7 +414,20 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
          * ================================================================ */}
         <div className="sticky top-0 z-20 mx-auto w-full max-w-[1380px] px-3 pt-3 sm:px-5 sm:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-[#06110e]/78 px-2.5 py-2 shadow-[0_14px_44px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-            {/* Scrollable module pills */}
+            {/* Brand Mini Crest + Scrollable module pills (SI-CAD & IDE Pro 3D moved to dedicated Advanced Modeling space) */}
+            <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">
+              <div className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-br from-[#082c1f] via-[#04140e] to-[#1a1408] p-1 shadow-[0_0_20px_-4px_rgba(32,184,121,0.75)]">
+                <img src="/spark-logo.png" alt="SI-Spark Crest" className="h-full w-full object-contain" />
+              </div>
+              <div className="leading-none">
+                <div className="font-display text-[11px] font-bold tracking-wider text-white">
+                  SI-<span className="text-[#2ee59d]">SPARK</span>
+                </div>
+                <div className="font-mono text-[8px] uppercase tracking-[0.18em] text-amber-200/80">
+                  SANCTUM
+                </div>
+              </div>
+            </div>
             <nav
               aria-label="Modules SI-Spark"
               className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5"
@@ -463,8 +476,19 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 })}
             </nav>
 
-            {/* Right compact backdrop & inspector controls (matching floating pill style) */}
+            {/* Right compact backdrop & external PRO workspace bridge */}
             <div className="flex shrink-0 items-center gap-1.5 pl-1">
+              {onOpenAdvancedModeling && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAdvancedModeling('sicad')}
+                  title="Ouvrir l'espace dédié Advanced Modeling PRO (SI-CAD & IDE Pro 3D)"
+                  className="hidden items-center gap-1.5 rounded-xl border border-[#00F0FF]/40 bg-[#04141d]/85 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#00F0FF] transition hover:border-[#00F0FF]/80 hover:bg-[#00F0FF]/15 md:inline-flex cursor-pointer"
+                >
+                  <Box className="h-3 w-3" />
+                  <span>Advanced Modeling</span>
+                </button>
+              )}
               <select
                 aria-label="Ambiance du fond SI-Spark"
                 value={doomBgPreset}

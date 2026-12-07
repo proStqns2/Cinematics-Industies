@@ -1,0 +1,292 @@
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Box,
+  Code2,
+  Cpu,
+  Grid,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import type { GeminiConfig, MechaProject } from '../types/mecha';
+import type { CadFeaturePart } from './si-cad/siCadSchema';
+import { LatticeLoader } from '../components/ui/LatticeLoader';
+
+const SiCadStudio = lazy(() =>
+  import('./si-cad/SiCadStudio').then((m) => ({ default: m.SiCadStudio }))
+);
+const IdePro3DStudio = lazy(() =>
+  import('./ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
+);
+
+export type AdvancedModelingTab = 'sicad' | 'ide3d';
+
+interface AdvancedModelingWorkshopProps {
+  activeProject: MechaProject;
+  geminiConfig: GeminiConfig;
+  requestedTab?: AdvancedModelingTab;
+  requestedTabToken?: number;
+  onSyncToStudioProject: (project: MechaProject, target: 'kinematics' | 'sysml-bdd') => void;
+  onOpenSpark: () => void;
+  onGoHome: () => void;
+  onNotify: (msg: string) => void;
+}
+
+interface PremiumStatusSnap {
+  service?: string;
+  dotnetRunnerConfigured?: boolean;
+  rustCadConfigured?: boolean;
+  phoenixWsConfigured?: boolean;
+  configuredProviders?: number;
+  totalProviders?: number;
+}
+
+/**
+ * Dedicated top-level PRO Workspace: ADVANCED MODELING
+ * Completely separated from SI-Spark — linear/bricelab.dev obsidian architectural framing
+ * housing SI-CAD (Parametric 3D + 2D Sketcher + BVH-CSG + ISO Hole Wizard)
+ * and IDE Pro 3D (C# AST + BVH-CSG + Three.js + GLSL).
+ */
+export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> = ({
+  activeProject,
+  geminiConfig,
+  requestedTab = 'sicad',
+  requestedTabToken = 0,
+  onSyncToStudioProject,
+  onOpenSpark,
+  onGoHome,
+  onNotify,
+}) => {
+  const [tab, setTab] = useState<AdvancedModelingTab>(requestedTab);
+  const [wireframeGrid, setWireframeGrid] = useState(true);
+  const [status, setStatus] = useState<PremiumStatusSnap | null>(null);
+  const [handoff, setHandoff] = useState<{
+    token: number;
+    name: string;
+    parts: CadFeaturePart[];
+  } | null>(null);
+
+  useEffect(() => {
+    setTab(requestedTab);
+  }, [requestedTab, requestedTabToken]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/premium/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setStatus(data as PremiumStatusSnap);
+      })
+      .catch(() => {
+        // Offline local analytical mode remains active
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSendFromIdeToCad = useCallback(
+    (parts: CadFeaturePart[], label: string) => {
+      if (parts.length === 0) {
+        onNotify('Compilez au moins un solide 3D avant le transfert vers SI-CAD.');
+        return;
+      }
+      setHandoff({ token: Date.now(), name: label, parts });
+      setTab('sicad');
+    },
+    [onNotify]
+  );
+
+  return (
+    <div className="relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100">
+      {/* Subtle architectural deep-tech radial halo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 70% 42% at 50% -6%, rgba(10, 17, 40, 0.92), transparent 72%), radial-gradient(circle 420px at 88% 12%, rgba(0, 240, 255, 0.06), transparent 70%), radial-gradient(circle 380px at 12% 20%, rgba(112, 0, 255, 0.06), transparent 70%)',
+        }}
+      />
+
+      {/* Toggleable bricelab.dev wireframe drafting grid */}
+      {wireframeGrid && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 opacity-[0.18]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+      )}
+
+      <div className="relative z-10 mx-auto max-w-[1620px] space-y-4 px-3.5 py-4 sm:px-6 lg:px-8">
+        {/* ═══ SURGICAL ARCHITECTURAL HEADER BAR ═══ */}
+        <header className="rounded-2xl border border-white/[0.08] bg-[#060912]/88 px-4 py-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Brand & Breadcrumb */}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.03] text-slate-300 transition hover:border-[#00F0FF]/45 hover:text-white cursor-pointer"
+                title="Retour à l'accueil SI-STUDIO"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#00F0FF]/35 bg-gradient-to-br from-[#00F0FF]/18 via-[#0A1128] to-[#7000FF]/25 text-[#00F0FF] shadow-[0_0_24px_-8px_rgba(0,240,255,0.65)]">
+                  <Layers className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+                      Advanced <span className="bg-gradient-to-r from-[#00F0FF] to-[#a78bfa] bg-clip-text text-transparent">Modeling</span>
+                    </h1>
+                    <span className="rounded-md border border-[#00F0FF]/40 bg-[#00F0FF]/10 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#00F0FF]">
+                      PRO SUITE
+                    </span>
+                  </div>
+                  <p className="font-mono text-[10px] text-slate-400">
+                    CAO Paramétrique 3D · Esquisse 2D · Booléens BVH-CSG · IDE C# / GLSL / Three.js
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Dual Workspace Switcher */}
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-black/55 p-1 font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={() => setTab('sicad')}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                  tab === 'sicad'
+                    ? 'bg-gradient-to-r from-[#00F0FF]/22 to-[#00b4d8]/15 text-white ring-1 ring-[#00F0FF]/55 shadow-[0_0_20px_-8px_rgba(0,240,255,0.75)]'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Box className={`h-3.5 w-3.5 ${tab === 'sicad' ? 'text-[#00F0FF]' : ''}`} />
+                <span>01 · SI-CAD</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('ide3d')}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                  tab === 'ide3d'
+                    ? 'bg-gradient-to-r from-[#7000FF]/30 to-[#00F0FF]/15 text-white ring-1 ring-violet-400/55 shadow-[0_0_20px_-8px_rgba(112,0,255,0.75)]'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Code2 className={`h-3.5 w-3.5 ${tab === 'ide3d' ? 'text-violet-300' : ''}`} />
+                <span>02 · IDE Pro 3D</span>
+              </button>
+            </div>
+
+            {/* Right Telemetry & Controls */}
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px]">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-black/45 px-2.5 py-1.5 text-slate-300 xl:inline-flex">
+                <Cpu className="h-3 w-3 text-[#00F0FF]" />
+                <span>BVH-CSG</span>
+                <span className="text-slate-600">·</span>
+                <span className={status ? 'text-emerald-300' : 'text-amber-300'}>
+                  {status ? 'API v1 OK' : 'Local'}
+                </span>
+                {status?.dotnetRunnerConfigured && (
+                  <>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-violet-300">.NET ON</span>
+                  </>
+                )}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setWireframeGrid((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 transition cursor-pointer ${
+                  wireframeGrid
+                    ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-[#00F0FF]'
+                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-white'
+                }`}
+                title="Basculer la grille architecturale (Obsidian / Wireframe)"
+              >
+                <Grid className="h-3 w-3" />
+                <span className="hidden sm:inline">{wireframeGrid ? 'GRILLE' : 'SOLIDE'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenSpark}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-500/20 cursor-pointer"
+                title="Ouvrir la Forge IA SI-Spark (espace séparé)"
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>SI-Spark</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Discrete capability micro-bar */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 font-mono text-[9.5px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1 text-slate-300">
+                <ShieldCheck className="h-3 w-3 text-[#00F0FF]" />
+                {tab === 'sicad'
+                  ? 'Mode SolidWorks / Fusion 360 — Esquisse 2D, Extrusion, Révolution, Booléens CSG (∪ / − / ∩), Perçage ISO M3–M24, Gizmo 3D (W/E), Timeline Rollback, BOM CSV, STEP AP214'
+                  : 'Mode IDE Procédural 3D — Éditeur natif 0ms + Monaco, AST C# zéro-eval, Booléens CSG en code, Validation GLSL WebGL, GLB/STL/OBJ, transfert direct → SI-CAD'}
+              </span>
+            </div>
+            <span className="hidden text-slate-500 md:inline">
+              SI-STUDIO · Développement de RYAD YAZIDI
+            </span>
+          </div>
+        </header>
+
+        {/* ═══ ACTIVE ENGINE CANVAS ═══ */}
+        <main>
+          <Suspense
+            fallback={
+              <div className="flex min-h-[540px] flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-[#050811]/90 p-10 text-[#00F0FF]">
+                <LatticeLoader
+                  label={
+                    tab === 'sicad'
+                      ? 'Initialisation noyau SI-CAD & BVH-CSG'
+                      : 'Initialisation IDE Pro 3D & shaders GLSL'
+                  }
+                  pattern={tab === 'sicad' ? 'sweep' : 'orbit'}
+                  grid={4}
+                  cellSize={6}
+                  gap={3}
+                  fontSize={14}
+                  color="#00F0FF"
+                  glow
+                />
+              </div>
+            }
+          >
+            {tab === 'sicad' ? (
+              <SiCadStudio
+                activeProject={activeProject}
+                geminiConfig={geminiConfig}
+                incomingHandoff={handoff}
+                onSyncToStudioProject={onSyncToStudioProject}
+                onNotify={onNotify}
+              />
+            ) : (
+              <IdePro3DStudio
+                geminiConfig={geminiConfig}
+                onSendToSiCad={handleSendFromIdeToCad}
+                onNotify={onNotify}
+              />
+            )}
+          </Suspense>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default AdvancedModelingWorkshop;

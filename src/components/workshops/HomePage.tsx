@@ -33,6 +33,8 @@ import {
 import type { JointType, MechaProject, WorkshopId } from '../../types/mecha';
 import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
+import { NeuralMeshCanvas } from '../ui/NeuralMeshCanvas';
+import { BentoSpotlightCard } from '../ui/BentoSpotlightCard';
 import {
   DEFAULT_WIZARD_PARAMS,
   buildMechanismFromWizard,
@@ -318,8 +320,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   const smoothY = useSpring(rawY, { stiffness: 70, damping: 20, mass: 0.5 });
   const bgX = useTransform(smoothX, [-1, 1], [14, -14]);
   const bgY = useTransform(smoothY, [-1, 1], [9, -9]);
-  const hudX = useTransform(smoothX, [-1, 1], [-18, 18]);
-  const hudY = useTransform(smoothY, [-1, 1], [-12, 12]);
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = heroRef.current?.getBoundingClientRect();
@@ -367,158 +367,119 @@ export const HomePage: React.FC<HomePageProps> = ({
   const configuredProviders = backendHealth?.configuredProviders ?? 0;
 
   return (
-    <div className="min-h-full bg-[#04070f] text-slate-100">
+    <div className="min-h-full bg-[#030508] text-slate-100">
       {/* ====================================================================
-       * 1. ANIMATED INTERACTIVE HERO — IRON MAN BACKGROUND WITH PARALLAX & HUD
+       * 1. BRIGHT HOMOGENIZED IRON MAN HERO + 60 FPS INTERACTIVE NEURAL MESH
+       *    (Obsidian #030508 · Radial #0A1128 · #00F0FF · #7000FF · Zero HUD rings)
        * ================================================================== */}
       <section
         ref={heroRef}
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative flex min-h-[calc(100vh-3.5rem)] w-full items-center overflow-hidden border-b border-slate-800/80"
+        className="relative flex min-h-[calc(100vh-3.5rem)] w-full items-center overflow-hidden border-b border-white/[0.08] bg-[#030508]"
       >
-        {/* Parallax Iron Man Artwork */}
+        {/* Deep obsidian radial atmosphere underneath artwork */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 65% at 72% 42%, rgba(10,17,40,0.95) 0%, #030508 72%)',
+          }}
+        />
+
+        {/* Brightened, Crystal-Clear Parallax Iron Man Artwork (seamlessly blended) */}
         <motion.div
           style={{ x: bgX, y: bgY }}
-          className="pointer-events-none absolute -inset-6 select-none"
+          className="pointer-events-none absolute -inset-5 select-none"
           aria-hidden="true"
         >
           <motion.img
             src="/hero-bg.jpg"
             alt="SI-STUDIO Iron Man Engineering Hero"
-            initial={{ scale: 1.07, opacity: 0.7 }}
-            animate={{ scale: 1.03, opacity: 1 }}
-            transition={{ duration: 1.25, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full object-cover object-[78%_center] sm:object-[73%_center]"
+            initial={{ scale: 1.05, opacity: 0.82 }}
+            animate={{ scale: 1.02, opacity: 1 }}
+            transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full w-full object-cover object-[78%_center] sm:object-[72%_center]"
+            style={{
+              filter: 'brightness(1.22) contrast(1.06) saturate(1.1)',
+            }}
           />
         </motion.div>
 
-        {/* Asymmetrical luxury editorial vignette preserving the glowing helmet on the right */}
+        {/* Soft asymmetrical blend preserving a bright, crisp Iron Man right half & legible obsidian left */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(95deg, rgba(4,7,15,0.96) 0%, rgba(5,10,20,0.88) 38%, rgba(5,10,20,0.44) 64%, rgba(4,7,15,0.22) 100%)',
+              'linear-gradient(96deg, rgba(3,5,8,0.95) 0%, rgba(5,9,19,0.82) 34%, rgba(6,12,26,0.30) 58%, rgba(3,5,8,0.04) 84%, rgba(3,5,8,0.18) 100%)',
           }}
         />
+        {/* Seamless vertical dissolve into obsidian #030508 navbar & sections below */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(4,7,15,0.52) 0%, transparent 24%, transparent 72%, rgba(4,7,15,0.98) 100%)',
+              'linear-gradient(180deg, rgba(3,5,8,0.42) 0%, transparent 18%, transparent 72%, rgba(3,5,8,0.99) 100%)',
           }}
         />
 
-        {/* Animated subtle arc-cyan & warm gold ambient aura */}
-        <motion.div
-          aria-hidden="true"
-          animate={{ opacity: [0.35, 0.62, 0.35], scale: [1, 1.06, 1] }}
-          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute right-[10%] top-[18%] h-[420px] w-[420px] rounded-full blur-[110px]"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(0,245,212,0.20) 0%, rgba(245,158,11,0.12) 55%, transparent 75%)',
-          }}
-        />
-
-        {/* Subtle drifting blueprint grid on the editorial left half */}
+        {/* Interactive 60 FPS HTML5 Canvas Neural Network (magnetic cursor repulsion/cut + click shockwave) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-2/3 opacity-30"
+          className="pointer-events-none absolute inset-0 z-[2]"
           style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(0,245,212,0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,245,212,0.09) 1px, transparent 1px)',
-            backgroundSize: '52px 52px',
-            maskImage: 'linear-gradient(to right, black 20%, transparent 92%)',
-            WebkitMaskImage: 'linear-gradient(to right, black 20%, transparent 92%)',
+            maskImage:
+              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 46%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0.18) 100%)',
+            WebkitMaskImage:
+              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 46%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0.18) 100%)',
           }}
-        />
-
-        {/* Vertical slow precision HUD shimmer sweep */}
-        <motion.div
-          aria-hidden="true"
-          animate={{ y: ['-15%', '115%'] }}
-          transition={{ duration: 9, repeat: Infinity, ease: 'linear' }}
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-transparent via-[#00F5D4]/[0.06] to-transparent"
-        />
-
-        {/* Interactive orbiting geometric HUD ring flanking the right focal point (xl+) */}
-        <motion.div
-          aria-hidden="true"
-          style={{ x: hudX, y: hudY }}
-          className="pointer-events-none absolute right-[7%] top-1/2 hidden -translate-y-1/2 xl:block"
         >
-          <motion.svg
-            width="430"
-            height="430"
-            viewBox="0 0 430 430"
-            fill="none"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 48, repeat: Infinity, ease: 'linear' }}
-            className="opacity-35"
-          >
-            <circle
-              cx="215"
-              cy="215"
-              r="198"
-              stroke="url(#hudCyan)"
-              strokeWidth="1"
-              strokeDasharray="10 14 42 14"
-            />
-            <circle
-              cx="215"
-              cy="215"
-              r="164"
-              stroke="rgba(245,158,11,0.45)"
-              strokeWidth="0.9"
-              strokeDasharray="4 10"
-            />
-            <defs>
-              <linearGradient id="hudCyan" x1="0" y1="0" x2="430" y2="430">
-                <stop stopColor="#00F5D4" />
-                <stop offset="0.5" stopColor="#38BDF8" stopOpacity="0.25" />
-                <stop offset="1" stopColor="#F59E0B" />
-              </linearGradient>
-            </defs>
-          </motion.svg>
-          <motion.svg
-            width="290"
-            height="290"
-            viewBox="0 0 290 290"
-            fill="none"
-            animate={{ rotate: -360 }}
-            transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-25"
-          >
-            <circle
-              cx="145"
-              cy="145"
-              r="134"
-              stroke="#00F5D4"
-              strokeWidth="1"
-              strokeDasharray="24 18 6 18"
-            />
-          </motion.svg>
-        </motion.div>
+          <NeuralMeshCanvas
+            density={1.0}
+            cutRadius={142}
+            primaryHex="#00F0FF"
+            secondaryHex="#7000FF"
+            opacity={0.86}
+          />
+        </div>
 
-        {/* Precision Corner Frame Ticks */}
+        {/* Subtle ambient cyan / violet atmospheric depth glow (no heavy dashed circles over Iron Man!) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[-6%] top-[10%] h-[420px] w-[420px] rounded-full blur-[120px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(112,0,255,0.16) 0%, rgba(0,240,255,0.08) 55%, transparent 75%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[8%] top-[16%] h-[360px] w-[360px] rounded-full blur-[110px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(0,240,255,0.16) 0%, rgba(251,191,36,0.09) 60%, transparent 78%)',
+          }}
+        />
+
+        {/* Subtle surgical hairline corner frame ticks */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-5 top-5 hidden h-6 w-6 border-l-2 border-t-2 border-[#00F5D4]/45 lg:block"
+          className="pointer-events-none absolute left-5 top-5 hidden h-5 w-5 border-l border-t border-white/25 lg:block"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-5 top-5 hidden h-6 w-6 border-r-2 border-t-2 border-amber-400/45 lg:block"
+          className="pointer-events-none absolute right-5 top-5 hidden h-5 w-5 border-r border-t border-[#00F0FF]/40 lg:block"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-5 left-5 hidden h-6 w-6 border-b-2 border-l-2 border-amber-400/45 lg:block"
+          className="pointer-events-none absolute bottom-5 left-5 hidden h-5 w-5 border-b border-l border-[#7000FF]/45 lg:block"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-5 right-5 hidden h-6 w-6 border-b-2 border-r-2 border-[#00F5D4]/45 lg:block"
+          className="pointer-events-none absolute bottom-5 right-5 hidden h-5 w-5 border-b border-r border-white/25 lg:block"
         />
 
         {/* Real Live Telemetry Floating Pill (Bottom-Right, xl+) */}
@@ -639,11 +600,25 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="button"
                 whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.985 }}
+                onClick={() => onNavigate('modeling')}
+                className="inline-flex h-12 items-center gap-2 rounded-xl border border-[#00F0FF]/55 bg-gradient-to-r from-[#06182c]/92 via-[#0A1128]/92 to-[#190a36]/92 px-5 text-sm font-bold text-white shadow-[0_12px_34px_-10px_rgba(0,240,255,0.55)] backdrop-blur-md transition hover:border-[#00F0FF] cursor-pointer"
+              >
+                <Layers className="h-4 w-4 shrink-0 text-[#00F0FF]" />
+                <span>Advanced Modeling</span>
+                <span className="rounded border border-[#7000FF]/60 bg-[#7000FF]/25 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase text-violet-200">
+                  PRO
+                </span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => handlePillarAction('spark')}
                 className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-[#0a3c2a]/92 via-[#0f5b40]/92 to-[#147452]/92 px-5 text-sm font-bold text-white shadow-[0_12px_34px_-10px_rgba(32,184,121,0.65)] backdrop-blur-md transition hover:border-amber-300/75 cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-amber-200" />
-                <span>Ouvrir SI-Spark</span>
+                <span>SI-Spark IA</span>
               </motion.button>
 
               <motion.button
@@ -714,6 +689,203 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </button>
               )}
             </motion.div>
+
+            {/* Subtle Neural Mesh Interaction Hint */}
+            <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-slate-400/90">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#00F0FF] shadow-[0_0_8px_#00F0FF]" />
+              <span>Déplacez le curseur pour interagir avec le maillage · Clic = onde cinétique</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * 1B. DEEP-TECH 4-KPI REAL-TIME STRIP + ASYMMETRIC BENTO GRID (bricelab / Linear style)
+       * ================================================================== */}
+      <section className="relative border-b border-white/[0.08] bg-[#030508] py-12">
+        <div className="mx-auto max-w-[1440px] space-y-10 px-5 sm:px-8 lg:px-12">
+          {/* 4-KPI Architectural Metric Strip */}
+          <div className="grid grid-cols-2 divide-y divide-white/[0.07] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060912]/90 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            {[
+              { val: '20', unit: 'ISO 3952', sub: 'Liaisons normalisées & Grübler 3D', accent: 'text-[#00F0FF]' },
+              { val: 'BVH-CSG', unit: '3D PRO', sub: 'Esquisse 2D, ∪ / − / ∩ & Perçage ISO', accent: 'text-violet-300' },
+              { val: '7', unit: 'SYSML', sub: 'BDD, IBD, REQ, STM, SEQ, UC, ACT', accent: 'text-emerald-300' },
+              { val: `${totalProviders}`, unit: 'PROVIDERS IA', sub: apiOnline ? `API Express 5 · ${backendHealth?.latencyMs ?? 0} ms` : 'Mode analytique local 0 ms', accent: 'text-amber-300' },
+            ].map((k) => (
+              <div key={k.unit} className="px-5 py-4">
+                <div className="flex items-baseline gap-2">
+                  <span className={`font-display text-2xl font-bold tracking-tight sm:text-3xl ${k.accent}`}>
+                    {k.val}
+                  </span>
+                  <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {k.unit}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[10.5px] text-slate-400">{k.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Asymmetric 4-Card Bento Grid with Mouse-Following Border Spotlight */}
+          <div>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-[#00F0FF]">
+                  ARCHITECTURE MODULAIRE · ZÉRO DÉMO IMPOSÉE
+                </div>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  Espaces dédiés de modélisation &amp; synthèse
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] text-slate-500">
+                100% outils réels · Three.js · three-bvh-csg · React Flow · Express 5
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {/* Featured Large Card: Dedicated ADVANCED MODELING PRO Workspace (7 cols) */}
+              <BentoSpotlightCard
+                className="lg:col-span-7"
+                spotlightColor="rgba(0, 240, 255, 0.24)"
+              >
+                <div className="flex h-full flex-col justify-between gap-5 p-6">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00F0FF]/40 bg-[#00F0FF]/10 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#00F0FF]">
+                        <Layers className="h-3 w-3" /> ESPACE SÉPARÉ · PRO SUITE
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-500">01 // MODELING</span>
+                    </div>
+                    <h3 className="mt-4 font-display text-2xl font-bold tracking-tight text-white">
+                      Advanced Modeling —{' '}
+                      <span className="bg-gradient-to-r from-[#00F0FF] to-violet-300 bg-clip-text text-transparent">
+                        SI-CAD &amp; IDE Pro 3D
+                      </span>
+                    </h3>
+                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">
+                      Environnement CAO/Code 3D autonome inspiré de SolidWorks &amp; Fusion 360 :{' '}
+                      <strong className="text-white">esquisse 2D paramétrique</strong>, extrusion/révolution,{' '}
+                      <strong className="text-[#00F0FF]">booléens BVH-CSG réels (∪ / − / ∩)</strong>, perçage ISO M3–M24,
+                      gizmo 3D (W/E), timeline avec rollback, et{' '}
+                      <strong className="text-violet-300">IDE C# / GLSL / Three.js</strong> avec transfert direct vers SI-CAD.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenSparkMode ? onOpenSparkMode('sicad') : onNavigate('modeling')
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#00F0FF] px-4 py-2 font-mono text-xs font-bold text-[#030508] transition hover:brightness-110 cursor-pointer"
+                    >
+                      <Box className="h-3.5 w-3.5" /> Ouvrir SI-CAD 3D
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenSparkMode ? onOpenSparkMode('ide3d') : onNavigate('modeling')
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/15 px-4 py-2 font-mono text-xs font-bold text-violet-200 transition hover:bg-violet-500/25 cursor-pointer"
+                    >
+                      <Code2 className="h-3.5 w-3.5" /> Ouvrir IDE Pro 3D
+                    </button>
+                  </div>
+                </div>
+              </BentoSpotlightCard>
+
+              {/* Card 2: SI-Spark Doom Sanctum AI Forge (5 cols) */}
+              <BentoSpotlightCard
+                className="lg:col-span-5"
+                spotlightColor="rgba(32, 184, 121, 0.28)"
+                onClick={() => handlePillarAction('spark')}
+              >
+                <div className="relative flex h-full flex-col justify-between gap-4 p-6">
+                  <img
+                    src="/doom-spark-cathedral.jpg"
+                    alt="SI-Spark Cathedral"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 transition duration-500 group-hover:scale-105 group-hover:opacity-40"
+                  />
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <img src="/spark-logo.png" alt="Logo SI-Spark" className="h-7 w-7 rounded-lg border border-amber-300/50 bg-[#051a12] p-0.5 object-contain" />
+                        <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-amber-200">
+                          DOOM SANCTUM · IA
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] text-emerald-300">02 // SPARK</span>
+                    </div>
+                    <h3 className="mt-3.5 font-display text-xl font-bold text-white">
+                      SI-Spark Forge Multimodale
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200/90">
+                      Prompt ou croquis → ISO 3952, 7 diagrammes SysML &amp; architectures cloud 2D/3D orchestrés par 12 agents et 14 providers.
+                    </p>
+                  </div>
+                  <div className="relative z-10 inline-flex items-center gap-1.5 font-mono text-xs font-bold text-emerald-300">
+                    <span>Entrer dans le Sanctum</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </div>
+              </BentoSpotlightCard>
+
+              {/* Card 3: Cinématique ISO 3952 & SysML (5 cols) */}
+              <BentoSpotlightCard
+                className="lg:col-span-5"
+                spotlightColor="rgba(112, 0, 255, 0.25)"
+                onClick={() => onNavigate('kinematics')}
+              >
+                <div className="flex h-full flex-col justify-between gap-4 p-6">
+                  <div>
+                    <div className="flex items-center justify-between font-mono text-[9.5px]">
+                      <span className="font-bold uppercase tracking-[0.18em] text-sky-300">
+                        MÉCANIQUE &amp; MBSE
+                      </span>
+                      <span className="text-slate-500">03 // ISO &amp; SYSML</span>
+                    </div>
+                    <h3 className="mt-3 font-display text-xl font-bold text-white">
+                      Cinématique ISO 3952 + Suite SysML
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+                      Traceur libre de liaisons normalisées, solveur hyperstatisme Grübler, éditeur SysML 7 vues, audit qualité et export PDF/Mermaid/SVG.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-sky-300">
+                    <span>Ouvrir l’atelier ISO</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </div>
+              </BentoSpotlightCard>
+
+              {/* Card 4: System Design 2D & 3D WebGL (7 cols) */}
+              <BentoSpotlightCard
+                className="lg:col-span-7"
+                spotlightColor="rgba(56, 189, 248, 0.22)"
+                onClick={() => onNavigate('system-design')}
+              >
+                <div className="flex h-full flex-col justify-between gap-4 p-6">
+                  <div>
+                    <div className="flex items-center justify-between font-mono text-[9.5px]">
+                      <span className="font-bold uppercase tracking-[0.18em] text-cyan-300">
+                        ARCHITECTURES DISTRIBUÉES
+                      </span>
+                      <span className="text-slate-500">04 // CLOUD 2D/3D</span>
+                    </div>
+                    <h3 className="mt-3 font-display text-xl font-bold text-white">
+                      System Design Interactif 2D (React Flow) &amp; 3D WebGL
+                    </h3>
+                    <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-slate-400">
+                      Dimensionnement QPS, latence, stockage, catalogue 10 moteurs de bases de données, simulation de charge et inspection temps réel en 3D.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-cyan-300">
+                    <span>Concevoir une architecture</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </div>
+              </BentoSpotlightCard>
+            </div>
           </div>
         </div>
       </section>
@@ -721,7 +893,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* ====================================================================
        * 2. COMMENT TRAVAILLER — 3 ÉTAPES CLAIRES POUR CRÉER IMMÉDIATEMENT
        * ================================================================== */}
-      <section className="relative border-b border-slate-800/80 bg-gradient-to-b from-[#04070f] via-[#070d19] to-[#050a14] py-14">
+      <section className="relative border-b border-white/[0.08] bg-gradient-to-b from-[#030508] via-[#060a14] to-[#030508] py-14">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -897,7 +1069,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Configurez vos propres cotes
               </h3>
               <p className="mt-1.5 text-sm text-slate-400">
-                Saisissez le nom, la géométrie et la vitesse angulaire — SI-STUDIO construit votre schéma éditable instantanément.
+                Saisissez le nom, le type de chaîne et les longueurs L₁, L₂, L₃ — SI-STUDIO construit votre schéma éditable instantanément.
               </p>
 
               <form onSubmit={handleCreateCustomParametric} className="mt-5 space-y-4">
@@ -1275,6 +1447,89 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       </section>
+
+      {/* ====================================================================
+       * TECHNICAL 4-COLUMN FOOTER (Linear / Vercel / bricelab.dev finish)
+       * ================================================================== */}
+      <footer className="border-t border-white/[0.08] bg-[#030508] py-12 text-xs text-slate-400">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/brand-logo-gold.png"
+                  alt="SI-STUDIO"
+                  className="h-8 w-8 rounded-xl border border-white/12 bg-[#060912] p-1 object-contain"
+                />
+                <div>
+                  <div className="font-display text-sm font-bold tracking-wider text-white">
+                    SI-<span className="text-[#00F0FF]">STUDIO</span>
+                  </div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-500">
+                    RYAD YAZIDI
+                  </div>
+                </div>
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-slate-500">
+                Suite d’ingénierie unifiée : Cinématique ISO 3952, MBSE SysML, System Design 2D/3D, Advanced Modeling (SI-CAD &amp; IDE Pro 3D) et SI-Spark IA.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-slate-300">
+                Advanced Modeling
+              </div>
+              <button type="button" onClick={() => onOpenSparkMode ? onOpenSparkMode('sicad') : onNavigate('modeling')} className="block hover:text-[#00F0FF] cursor-pointer">
+                SI-CAD 3D (Esquisse &amp; BVH-CSG)
+              </button>
+              <button type="button" onClick={() => onOpenSparkMode ? onOpenSparkMode('ide3d') : onNavigate('modeling')} className="block hover:text-violet-300 cursor-pointer">
+                IDE Pro 3D (C# / GLSL / Three.js)
+              </button>
+              <button type="button" onClick={() => onNavigate('export')} className="block hover:text-white cursor-pointer">
+                Export STEP, GLB, STL, OBJ, BOM
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-slate-300">
+                Ingénierie &amp; Forge IA
+              </div>
+              <button type="button" onClick={() => onNavigate('kinematics')} className="block hover:text-white cursor-pointer">
+                Schéma Cinématique ISO 3952
+              </button>
+              <button type="button" onClick={() => onNavigate('sysml-home')} className="block hover:text-white cursor-pointer">
+                Suite SysML (7 diagrammes)
+              </button>
+              <button type="button" onClick={() => onNavigate('system-design')} className="block hover:text-white cursor-pointer">
+                System Design 2D &amp; 3D WebGL
+              </button>
+              <button type="button" onClick={() => handlePillarAction('spark')} className="block hover:text-emerald-300 cursor-pointer">
+                SI-Spark · Doom Sanctum IA
+              </button>
+            </div>
+
+            <div className="space-y-2 font-mono text-[10.5px]">
+              <div className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-slate-300">
+                Télémétrie Noyau
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`h-2 w-2 rounded-full ${apiOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                <span className={apiOnline ? 'text-emerald-300' : 'text-amber-300'}>
+                  {apiOnline ? `Express 5 · ${backendHealth?.latencyMs ?? 0} ms` : 'Moteur local actif'}
+                </span>
+              </div>
+              <div className="text-slate-500">React 19 · Vite 6 · Three.js 0.187</div>
+              <div className="text-slate-500">three-bvh-csg · Zod 4 · Effect 4</div>
+              <div className="text-slate-500">Providers LLM : {configuredProviders}/{totalProviders}</div>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-5 font-mono text-[10px] text-slate-500">
+            <span>© {new Date().getFullYear()} SI-STUDIO · Développement de RYAD YAZIDI</span>
+            <span>Création directe · Zéro démo imposée · 60 FPS</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

@@ -76,6 +76,13 @@ import { GeminiCommandModal } from './components/GeminiCommandModal';
 import { CopilotDrawer, type CopilotDrawerTab } from './components/CopilotDrawer';
 
 import { HomePage } from './components/workshops/HomePage';
+import type { AdvancedModelingTab } from './premium/AdvancedModelingWorkshop';
+
+const AdvancedModelingWorkshop = lazy(() =>
+  import('./premium/AdvancedModelingWorkshop').then((m) => ({
+    default: m.AdvancedModelingWorkshop,
+  }))
+);
 
 // Route-level Code Splitting (V5 §10) — décharge les ateliers lourds du bundle initial
 const CinematicsSparkWorkshop = lazy(() =>
@@ -871,6 +878,8 @@ export const App: React.FC = () => {
   const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('forge');
   const [sparkModeToken, setSparkModeToken] = useState(0);
   const [sparkCliPrompt, setSparkCliPrompt] = useState('');
+  const [modelingTab, setModelingTab] = useState<AdvancedModelingTab>('sicad');
+  const [modelingTabToken, setModelingTabToken] = useState(0);
   const {
     isSparkTheme,
     transition: sparkTransition,
@@ -902,14 +911,29 @@ export const App: React.FC = () => {
     [activeWorkshop, triggerPageTransition]
   );
 
+  const handleOpenAdvancedModeling = useCallback(
+    (tab: AdvancedModelingTab = 'sicad') => {
+      restoreStudioTheme(false, 'modeling');
+      triggerPageTransition('modeling', activeWorkshop);
+      setModelingTab(tab);
+      setModelingTabToken((n) => n + 1);
+      setActiveWorkshop('modeling');
+    },
+    [activeWorkshop, restoreStudioTheme, triggerPageTransition]
+  );
+
   const handleOpenSparkMode = useCallback(
     (mode: SparkStudioMode) => {
+      if (mode === 'sicad' || mode === 'ide3d') {
+        handleOpenAdvancedModeling(mode);
+        return;
+      }
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);
       setActiveWorkshop('spark');
     },
-    [activeWorkshop, triggerPageTransition]
+    [activeWorkshop, handleOpenAdvancedModeling, triggerPageTransition]
   );
 
   const handleActivateSpark = useCallback(() => {
@@ -953,6 +977,7 @@ export const App: React.FC = () => {
   const showMultiWorkBar =
     activeWorkshop !== 'home' &&
     activeWorkshop !== 'spark' &&
+    activeWorkshop !== 'modeling' &&
     activeWorkshop !== 'workspace' &&
     activeWorkshop !== 'sysml-home';
 
@@ -968,6 +993,7 @@ export const App: React.FC = () => {
         backendHealth={backendHealth}
         isSparkTheme={isSparkTheme}
         onActivateSpark={handleActivateSpark}
+        onOpenAdvancedModeling={handleOpenAdvancedModeling}
         onToggleTheme={toggleTheme}
         onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
         geminiConfig={geminiConfig}
@@ -1174,6 +1200,26 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {activeWorkshop === 'modeling' && (
+            <div className="h-full overflow-y-auto si-stage-reveal">
+              <AdvancedModelingWorkshop
+                activeProject={project}
+                geminiConfig={geminiConfig}
+                requestedTab={modelingTab}
+                requestedTabToken={modelingTabToken}
+                onSyncToStudioProject={(proj, target) =>
+                  openProjectInTab(proj, {
+                    targetWorkshop: target,
+                    openBuilder: false,
+                  })
+                }
+                onOpenSpark={handleActivateSpark}
+                onGoHome={() => handleSelectWorkshop('home')}
+                onNotify={notify}
+              />
+            </div>
+          )}
+
           {activeWorkshop === 'spark' && (
             <div className="h-full overflow-y-auto si-stage-reveal">
               <CinematicsSparkWorkshop
@@ -1198,6 +1244,7 @@ export const App: React.FC = () => {
                   restoreStudioTheme();
                   setActiveWorkshop('system-design');
                 }}
+                onOpenAdvancedModeling={(tab) => handleOpenAdvancedModeling(tab)}
                 onSaveToCloud={(proj, isSpark) => handleSaveProjectToCloud(proj, isSpark)}
                 onLog={pushLog}
                 onNotify={notify}

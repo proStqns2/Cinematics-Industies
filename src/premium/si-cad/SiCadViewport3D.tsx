@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import {
   Camera,
   Crosshair,
   Grid3X3,
+  Magnet,
+  Move,
   Pause,
   Play,
   RotateCcw,
+  RotateCw,
   Ruler,
   Scissors,
 } from 'lucide-react';
@@ -44,6 +48,11 @@ interface SiCadViewport3DProps {
   physicsRunning: boolean;
   physicsResetToken: number;
   onSelectPart: (id: string | null) => void;
+  onTransformPart?: (
+    id: string,
+    position: [number, number, number],
+    rotationDeg: [number, number, number]
+  ) => void;
   onTogglePhysics: () => void;
   onResetPhysics: () => void;
   onPhysicsTelemetry?: (t: PhysicsStepTelemetry) => void;
@@ -62,6 +71,7 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
   physicsRunning,
   physicsResetToken,
   onSelectPart,
+  onTransformPart,
   onTogglePhysics,
   onResetPhysics,
   onPhysicsTelemetry,
@@ -72,6 +82,7 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const transformRef = useRef<TransformControls | null>(null);
   const partsGroupRef = useRef<THREE.Group | null>(null);
   const partAnchorMapRef = useRef<Map<string, THREE.Group>>(new Map());
   const shaderMatsRef = useRef<THREE.ShaderMaterial[]>([]);
@@ -81,10 +92,15 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
   const physicsRef = useRef<SiCadPhysicsEngine>(new SiCadPhysicsEngine());
   const physicsRunningRef = useRef(physicsRunning);
   physicsRunningRef.current = physicsRunning;
+  const onTransformPartRef = useRef(onTransformPart);
+  onTransformPartRef.current = onTransformPart;
+  const gizmoDraggingRef = useRef(false);
 
   const [showGrid, setShowGrid] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [measureMode, setMeasureMode] = useState(false);
+  const [gizmoMode, setGizmoMode] = useState<'none' | 'translate' | 'rotate'>('translate');
+  const [gizmoSnap, setGizmoSnap] = useState(true);
   const measureModeRef = useRef(false);
   measureModeRef.current = measureMode;
   const measurePointsRef = useRef<THREE.Vector3[]>([]);
@@ -165,25 +181,25 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
     key.shadow.bias = -0.0005;
     scene.add(key);
 
-    const rimEmerald = new THREE.DirectionalLight('#20b879', 0.85);
+    const rimEmerald = new THREE.DirectionalLight('#00f0ff', 0.9);
     rimEmerald.position.set(-180, 90, -140);
     scene.add(rimEmerald);
 
-    const fillGold = new THREE.DirectionalLight('#f5d08a', 0.45);
+    const fillGold = new THREE.DirectionalLight('#8b5cf6', 0.55);
     fillGold.position.set(-60, 140, 200);
     scene.add(fillGold);
 
     // Subtle shadow-receiving CAD floor plane
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(800, 800),
-      new THREE.ShadowMaterial({ opacity: 0.34 })
+      new THREE.ShadowMaterial({ opacity: 0.36 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.15;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(360, 36, '#1f6f58', '#15252d');
+    const grid = new THREE.GridHelper(360, 36, '#0d4e5a', '#111827');
     grid.position.y = 0;
     scene.add(grid);
     gridRef.current = grid;
@@ -201,6 +217,36 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
     scene.add(measureGroup);
     measureGroupRef.current = measureGroup;
 
+    // Interactive SolidWorks / Fusion 360 3D TransformControls gizmo
+    const transform = new TransformControls(camera, renderer.domElement);
+    transform.setSize(0.8);
+    transform.setTranslationSnap(5);
+    transform.setRotationSnap(THREE.MathUtils.degToRad(15));
+    transform.addEventListener('dragging-changed', (ev) => {
+      const dragging = Boolean(ev.value);
+      gizmoDraggingRef.current = dragging;
+      controls.enabled = !dragging;
+      if (!dragging && transform.object?.userData?.cadPartId) {
+        const obj = transform.object;
+        const pid = String(obj.userData.cadPartId);
+        onTransformPartRef.current?.(
+          pid,
+          [
+            Number(obj.position.x.toFixed(1)),
+            Number(obj.position.y.toFixed(1)),
+            Number(obj.position.z.toFixed(1)),
+          ],
+          [
+            Math.round(THREE.MathUtils.radToDeg(obj.rotation.x)),
+            Math.round(THREE.MathUtils.radToDeg(obj.rotation.y)),
+            Math.round(THREE.MathUtils.radToDeg(obj.rotation.z)),
+          ]
+        );
+      }
+    });
+    scene.add(transform.getHelper());
+    transformRef.current = transform;
+
     // Raycasting for selection & interactive caliper distance measurement
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -210,6 +256,7 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
       downPos = { x: e.clientX, y: e.clientY };
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (gizmoDraggingRef.current) return;
       const distMoved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
       if (distMoved > 5) return;
       const rect = renderer.domElement.getBoundingClientRect();
@@ -279,6 +326,10 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
 
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
+      if (document.hidden) {
+        lastT = now;
+        return;
+      }
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
 
@@ -308,9 +359,40 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      transform.detach();
+      transform.dispose();
       controls.dispose();
       renderer.dispose();
     };
+  }, []);
+
+  // Sync TransformControls gizmo mode & snapping
+  useEffect(() => {
+    const t = transformRef.current;
+    if (!t) return;
+    t.setTranslationSnap(gizmoSnap ? 5 : null);
+    t.setRotationSnap(gizmoSnap ? THREE.MathUtils.degToRad(15) : null);
+    if (gizmoMode === 'none' || physicsRunning || explodeFactor > 0.01 || measureMode) {
+      t.detach();
+      return;
+    }
+    t.setMode(gizmoMode);
+    const anchor = selectedPartId ? partAnchorMapRef.current.get(selectedPartId) : null;
+    if (anchor) t.attach(anchor);
+    else t.detach();
+  }, [gizmoMode, gizmoSnap, selectedPartId, physicsRunning, explodeFactor, measureMode, parts]);
+
+  // Dispose ALL GPU buffers cleanly (Mesh, LineSegments, Line, Box3Helper)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'w' || e.key === 'W') setGizmoMode('translate');
+      else if (e.key === 'e' || e.key === 'E') setGizmoMode('rotate');
+      else if (e.key === 'q' || e.key === 'Q' || e.key === 'Escape') setGizmoMode('none');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -343,13 +425,19 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
     const group = partsGroupRef.current;
     if (!group) return;
 
-    // Dispose old geometries & materials
+    // Detach gizmo before disposing meshes, then dispose ALL GPU buffers (Mesh + Line/Edges + Box3Helper)
+    transformRef.current?.detach();
     group.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const m = obj as THREE.Mesh;
-        m.geometry?.dispose();
-        if (Array.isArray(m.material)) m.material.forEach((x) => x.dispose());
-        else m.material?.dispose();
+      const maybeMeshOrLine = obj as THREE.Mesh | THREE.Line | THREE.LineSegments;
+      if (maybeMeshOrLine.geometry) {
+        maybeMeshOrLine.geometry.dispose();
+      }
+      if (maybeMeshOrLine.material) {
+        if (Array.isArray(maybeMeshOrLine.material)) {
+          maybeMeshOrLine.material.forEach((x) => x.dispose());
+        } else {
+          maybeMeshOrLine.material.dispose();
+        }
       }
     });
     while (group.children.length > 0) group.remove(group.children[0]);
@@ -522,12 +610,12 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
   }
 
   return (
-    <div className="relative h-[520px] w-full overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#060d12] shadow-inner xl:h-[580px]">
+    <div className="relative h-[540px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#030508] shadow-inner xl:h-[600px]">
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
-      {/* Top-Left Camera & View Presets (SolidWorks style) */}
-      <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-1 rounded-xl border border-white/12 bg-[#040d0b]/82 p-1 font-mono text-[10px] backdrop-blur-md">
-        <Camera className="mx-1.5 h-3.5 w-3.5 text-emerald-300" />
+      {/* Top-Left Camera & View Presets (SolidWorks / Fusion 360 style) */}
+      <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-1 rounded-xl border border-white/12 bg-[#040812]/88 p-1 font-mono text-[10px] backdrop-blur-md">
+        <Camera className="mx-1.5 h-3.5 w-3.5 text-[#00F0FF]" />
         {(
           [
             ['iso', 'ISO'],
@@ -579,10 +667,47 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
           <Ruler className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Coter</span>
         </button>
+
+        {/* Interactive 3D TransformControls Gizmo buttons (W/E/Snap) */}
+        <span className="mx-0.5 h-4 w-px bg-white/10" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => setGizmoMode((m) => (m === 'translate' ? 'none' : 'translate'))}
+          title="Gizmo Déplacer 3D (touche W)"
+          className={`rounded-lg p-1 transition cursor-pointer ${
+            gizmoMode === 'translate'
+              ? 'bg-[#00F0FF]/25 text-[#00F0FF] ring-1 ring-[#00F0FF]/50'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Move className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setGizmoMode((m) => (m === 'rotate' ? 'none' : 'rotate'))}
+          title="Gizmo Pivoter 3D (touche E)"
+          className={`rounded-lg p-1 transition cursor-pointer ${
+            gizmoMode === 'rotate'
+              ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/50'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <RotateCw className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setGizmoSnap((s) => !s)}
+          title="Aimantation grille (5 mm / 15°)"
+          className={`rounded-lg p-1 transition cursor-pointer ${
+            gizmoSnap ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-500 hover:text-white'
+          }`}
+        >
+          <Magnet className="h-3.5 w-3.5" />
+        </button>
       </div>
 
       {/* Top-Right Physics Control Pill */}
-      <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-1 rounded-xl border border-white/12 bg-[#040d0b]/82 p-1 font-mono text-[10px] backdrop-blur-md">
+      <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-1 rounded-xl border border-white/12 bg-[#040812]/88 p-1 font-mono text-[10px] backdrop-blur-md">
         <button
           type="button"
           onClick={onTogglePhysics}
@@ -629,7 +754,29 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
         )}
       </div>
 
-      {/* GLSL Shader legend when inspection shader is active */}
+      {/* GLSL Shader legends when SolidWorks inspection shaders are active */}
+      {renderMode === 'glsl_zebra' && (
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-white/15 bg-black/80 px-3 py-2 font-mono text-[9.5px] text-slate-200 backdrop-blur-md">
+          <div className="uppercase tracking-wider text-[#00F0FF]">
+            Analyse Zébrures (Zebra G1/G2)
+          </div>
+          <div className="mt-0.5 text-[8.5px] text-slate-400">
+            Continuité de tangence & courbure surfacique
+          </div>
+        </div>
+      )}
+      {renderMode === 'glsl_draft' && (
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-white/15 bg-black/80 px-3 py-2 font-mono text-[9.5px] text-slate-200 backdrop-blur-md">
+          <div className="mb-1 uppercase tracking-wider text-emerald-300">
+            Analyse Dépouille (+Y moulage)
+          </div>
+          <div className="flex items-center gap-2 text-[8.5px]">
+            <span className="text-emerald-400">■ Positive</span>
+            <span className="text-amber-300">■ Verticale 0°</span>
+            <span className="text-rose-400">■ Contre-dépouille</span>
+          </div>
+        </div>
+      )}
       {renderMode === 'glsl_curvature' && (
         <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-white/15 bg-black/75 px-3 py-2 font-mono text-[9.5px] text-slate-200 backdrop-blur-md">
           <div className="mb-1 uppercase tracking-wider text-amber-200">

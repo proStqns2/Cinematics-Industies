@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, Camera, Grid3X3, Layers, Sparkles } from 'lucide-react';
 import type { IdePrimitiveCommand } from './ideProSchema';
+import { evaluateCsgBoolean } from '../si-cad/csgBooleanEngine';
 
 export type IdeShaderMode = 'pbr' | 'wireframe' | 'custom_glsl';
 
@@ -21,6 +22,7 @@ interface IdeViewport3DProps {
   showNormals: boolean;
   onSceneGroupReady?: (group: THREE.Group | null) => void;
   onMetricsChange?: (m: IdeViewportMetrics) => void;
+  onGlslError?: (err: string | null) => void;
 }
 
 function createSpringGeometry(
@@ -144,28 +146,142 @@ export function buildIdePrimitiveGeometry(cmd: IdePrimitiveCommand): THREE.Buffe
       return createSpringGeometry(p.coilR || 24, p.wireR || 3.5, p.turns || 7, p.height || 90);
     case 'flange':
       return createFlangeOrTubeGeo(p.rOut || 38, p.rIn || 12, p.h || 10, p.bolts || 6);
+    case 'polygon':
+      return new THREE.CylinderGeometry(
+        Math.max(2, p.r || 20),
+        Math.max(2, p.r || 20),
+        Math.max(1, p.h || 14),
+        Math.max(3, Math.round(p.sides || 6))
+      );
+    case 'hex_bolt': {
+      const r = Math.max(1.5, p.r || 5);
+      const h = Math.max(6, p.h || 38);
+      const headR = Math.max(r * 1.6, p.headR || r * 1.8);
+      const headH = Math.max(3, r * 1.3);
+      const shankH = Math.max(4, h - headH);
+      const head = new THREE.CylinderGeometry(headR, headR, headH, 6);
+      head.translate(0, shankH / 2, 0);
+      const shank = new THREE.CylinderGeometry(r, r * 0.94, shankH, 24);
+      shank.translate(0, -headH / 2, 0);
+      const hn = head.index ? head.toNonIndexed() : head;
+      const sn = shank.index ? shank.toNonIndexed() : shank;
+      const ha = hn.getAttribute('position').array as Float32Array;
+      const sa = sn.getAttribute('position').array as Float32Array;
+      const merged = new Float32Array(ha.length + sa.length);
+      merged.set(ha, 0);
+      merged.set(sa, ha.length);
+      head.dispose();
+      shank.dispose();
+      if (hn !== head) hn.dispose();
+      if (sn !== shank) sn.dispose();
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(merged, 3));
+      out.computeVertexNormals();
+      return out;
+    }
+    case 'bearing': {
+      const ro = Math.max(8, p.rOut || 26);
+      const ri = Math.max(2, Math.min(ro - 4, p.rIn || 12));
+      const w = Math.max(4, p.w || 14);
+      return createFlangeOrTubeGeo(ro, ri, w, 0);
+    }
     default:
       return new THREE.BoxGeometry(p.w || 40, p.h || 12, p.d || 40);
   }
 }
 
-export function buildIdeExportGroup(commands: IdePrimitiveCommand[]): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'IDE_Pro_3D_Model';
+export interface ResolvedIdeSolid {
+  name: string;
+  geometry: THREE.BufferGeometry;
+  position: [number, number, number];
+  rotationDeg: [number, number, number];
+  color: string;
+  metalness: number;
+  roughness: number;
+  isCsg?: boolean;
+}
+
+/**
+ * Resolves all C# commands including real three-bvh-csg BooleanSubtract / BooleanUnion / BooleanIntersect!
+ */
+export function resolveIdeSolidsWithCsg(commands: IdePrimitiveCommand[]): ResolvedIdeSolid[] {
+  const solids: ResolvedIdeSolid[] = [];
   for (const cmd of commands) {
-    const geo = buildIdePrimitiveGeometry(cmd);
-    const mat = new THREE.MeshStandardMaterial({
+    if (cmd.kind === 'csg_subtract' || cmd.kind === 'csg_union' || cmd.kind === 'csg_intersect') {
+      const idxA = solids.findIndex((s) => s.name === cmd.targetName);
+      const idxB = solids.findIndex((s) => s.name === cmd.toolName);
+      if (idxA >= 0 && idxB >= 0 && idxA !== idxB) {
+        const sA = solids[idxA];
+        const sB = solids[idxB];
+        const op =
+          cmd.kind === 'csg_union'
+            ? 'union'
+            : cmd.kind === 'csg_intersect'
+              ? 'intersect'
+              : 'subtract';
+        try {
+          const res = evaluateCsgBoolean(
+            sA.geometry,
+            sA.position,
+            sA.rotationDeg,
+            sB.geometry,
+            sB.position,
+            sB.rotationDeg,
+            op
+          );
+          sA.geometry.dispose();
+          sB.geometry.dispose();
+          const removeHigh = Math.max(idxA, idxB);
+          const removeLow = Math.min(idxA, idxB);
+          solids.splice(removeHigh, 1);
+          solids.splice(removeLow, 1);
+          solids.push({
+            name: cmd.name || sA.name,
+            geometry: res.geometry,
+            position: res.centerOffset,
+            rotationDeg: [0, 0, 0],
+            color: cmd.color || sA.color,
+            metalness: sA.metalness,
+            roughness: sA.roughness,
+            isCsg: true,
+          });
+        } catch {
+          // Leave original solids intact if boolean produces empty intersection
+        }
+      }
+      continue;
+    }
+
+    solids.push({
+      name: cmd.name,
+      geometry: buildIdePrimitiveGeometry(cmd),
+      position: [...cmd.position],
+      rotationDeg: [...cmd.rotationDeg],
       color: cmd.color,
       metalness: cmd.metalness,
       roughness: cmd.roughness,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = cmd.name;
-    mesh.position.set(cmd.position[0], cmd.position[1], cmd.position[2]);
+  }
+  return solids;
+}
+
+export function buildIdeExportGroup(commands: IdePrimitiveCommand[]): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'IDE_Pro_3D_Model';
+  const solids = resolveIdeSolidsWithCsg(commands);
+  for (const s of solids) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: s.color,
+      metalness: s.metalness,
+      roughness: s.roughness,
+    });
+    const mesh = new THREE.Mesh(s.geometry, mat);
+    mesh.name = s.name;
+    mesh.position.set(s.position[0], s.position[1], s.position[2]);
     mesh.rotation.set(
-      THREE.MathUtils.degToRad(cmd.rotationDeg[0]),
-      THREE.MathUtils.degToRad(cmd.rotationDeg[1]),
-      THREE.MathUtils.degToRad(cmd.rotationDeg[2])
+      THREE.MathUtils.degToRad(s.rotationDeg[0]),
+      THREE.MathUtils.degToRad(s.rotationDeg[1]),
+      THREE.MathUtils.degToRad(s.rotationDeg[2])
     );
     group.add(mesh);
   }
@@ -180,7 +296,9 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
   showNormals,
   onSceneGroupReady,
   onMetricsChange,
+  onGlslError,
 }) => {
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<THREE.Group | null>(null);
   const helpersRef = useRef<THREE.Group | null>(null);
@@ -272,6 +390,7 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
     let raf = 0;
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
+      if (document.hidden) return;
       controls.autoRotate = autoRotateRef.current;
       controls.autoRotateSpeed = 1.6;
       for (const sh of shaderMatsRef.current) {
@@ -280,6 +399,7 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
       controls.update();
       renderer.render(scene, camera);
     };
+    rendererRef.current = renderer;
     raf = requestAnimationFrame(animate);
 
     return () => {
@@ -288,6 +408,7 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
       onSceneGroupReady?.(null);
       controls.dispose();
       renderer.dispose();
+      rendererRef.current = null;
     };
   }, [onSceneGroupReady]);
 
@@ -300,14 +421,18 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
     const helpers = helpersRef.current;
     if (!group || !helpers) return;
 
-    group.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const m = obj as THREE.Mesh;
-        m.geometry?.dispose();
-        if (Array.isArray(m.material)) m.material.forEach((x) => x.dispose());
-        else m.material?.dispose();
-      }
-    });
+    const disposeSubtree = (root: THREE.Object3D) => {
+      root.traverse((obj) => {
+        const ml = obj as THREE.Mesh | THREE.Line | THREE.LineSegments;
+        if (ml.geometry) ml.geometry.dispose();
+        if (ml.material) {
+          if (Array.isArray(ml.material)) ml.material.forEach((x) => x.dispose());
+          else ml.material.dispose();
+        }
+      });
+    };
+    disposeSubtree(group);
+    disposeSubtree(helpers);
     while (group.children.length > 0) group.remove(group.children[0]);
     while (helpers.children.length > 0) helpers.remove(helpers.children[0]);
     shaderMatsRef.current = [];
@@ -324,14 +449,35 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
       ${fragBody}
     `;
 
+    // Real WebGL GLSL compilation diagnostic check (never fail silently!)
+    let glslValid = true;
+    if (shaderMode === 'custom_glsl' && rendererRef.current) {
+      const gl = rendererRef.current.getContext();
+      const testShader = gl.createShader(gl.FRAGMENT_SHADER);
+      if (testShader) {
+        gl.shaderSource(testShader, `precision mediump float;\n${wrappedFrag}`);
+        gl.compileShader(testShader);
+        if (!gl.getShaderParameter(testShader, gl.COMPILE_STATUS)) {
+          glslValid = false;
+          onGlslError?.(gl.getShaderInfoLog(testShader) || 'Erreur de compilation GLSL.');
+        } else {
+          onGlslError?.(null);
+        }
+        gl.deleteShader(testShader);
+      }
+    } else {
+      onGlslError?.(null);
+    }
+
     let verts = 0;
     let tris = 0;
     let dcs = 0;
 
-    for (const cmd of commands) {
-      const geo = buildIdePrimitiveGeometry(cmd);
+    const resolvedSolids = resolveIdeSolidsWithCsg(commands);
+    for (const cmd of resolvedSolids) {
+      const geo = cmd.geometry;
       let mat: THREE.Material;
-      if (shaderMode === 'custom_glsl') {
+      if (shaderMode === 'custom_glsl' && glslValid) {
         const sh = new THREE.ShaderMaterial({
           uniforms: {
             uTime: { value: 0 },

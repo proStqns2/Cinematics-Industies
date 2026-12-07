@@ -33,7 +33,13 @@ export type IdePrimitiveKind =
   | 'torus'
   | 'gear'
   | 'spring'
-  | 'flange';
+  | 'flange'
+  | 'hex_bolt'
+  | 'bearing'
+  | 'polygon'
+  | 'csg_subtract'
+  | 'csg_union'
+  | 'csg_intersect';
 
 export interface IdePrimitiveCommand {
   id: string;
@@ -43,6 +49,8 @@ export interface IdePrimitiveCommand {
   rotationDeg: [number, number, number];
   color: string;
   metalness: number;
+  targetName?: string;
+  toolName?: string;
   roughness: number;
   params: Record<string, number>;
   sourceLine: number;

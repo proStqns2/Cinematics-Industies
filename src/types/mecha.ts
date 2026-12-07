@@ -3,6 +3,7 @@ export type WorkshopId =
   | 'ingestion'
   | 'kinematics'
   | 'spark'
+  | 'modeling'
   | 'joints'
   | 'sysml-home'
   | 'sysml-req'

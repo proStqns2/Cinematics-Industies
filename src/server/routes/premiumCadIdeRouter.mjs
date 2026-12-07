@@ -56,6 +56,12 @@ const CadPartKindEnum = z.enum([
   'chamfer_block',
   'cone_taper',
   'bracket_l',
+  'hex_bolt',
+  'ball_bearing',
+  'rib_gusset',
+  'sketch_extrude',
+  'sketch_revolve',
+  'csg_result',
 ]);
 
 const CadPartSchema = z.object({
@@ -83,6 +89,15 @@ const CadPartSchema = z.object({
   patternCount: z.number().int().min(1).max(16).default(1),
   patternRadius: z.number().min(0).max(1000).default(45),
   patternStep: z.number().min(0).max(1000).default(35),
+  csgData: z
+    .object({
+      op: z.enum(['union', 'subtract', 'intersect']).optional(),
+      volumeMm3: z.number().min(0).optional(),
+      surfaceAreaMm2: z.number().min(0).optional(),
+      triangles: z.number().int().min(0).optional(),
+    })
+    .passthrough()
+    .optional(),
 });
 
 const CadMateSchema = z.object({
@@ -202,6 +217,20 @@ function singlePartVolumeMm3(p) {
       return width * height * depth * 0.48;
     case 'chamfer_block':
       return width * height * depth * 0.92;
+    case 'rib_gusset':
+      return width * height * depth * 0.5;
+    case 'hex_bolt': {
+      const hr = Math.max(radius * 1.6, p.dimensions.innerRadius || radius * 1.8);
+      const hh = Math.min(height * 0.35, radius * 1.35);
+      return 2.598 * hr * hr * hh + Math.PI * radius * radius * Math.max(1, height - hh);
+    }
+    case 'ball_bearing':
+      return Math.PI * Math.max(1, radius * radius - (p.dimensions.innerRadius || 0) ** 2) * height * 0.68;
+    case 'csg_result':
+      if (p.csgData && typeof p.csgData.volumeMm3 === 'number' && p.csgData.volumeMm3 > 0) {
+        return p.csgData.volumeMm3;
+      }
+      return width * height * depth;
     default:
       return width * height * depth;
   }
