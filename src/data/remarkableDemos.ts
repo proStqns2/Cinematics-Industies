@@ -327,12 +327,9 @@ export function createBlankKinematicProject(title = 'Nouveau Schéma ISO 3952'):
       segments: [],
       description: 'Placez des symboles de liaisons ISO 3952 sur la grille ou glissez les points O, A pour construire votre mécanisme.',
     },
-    requirements: [
-      { id: 'REQ-1.0', title: 'Fonction principale', text: 'Assurer la transmission de mouvement définie par le schéma cinématique.', type: 'Fonctionnelle', criterion: 'm_u ≥ 1', targetValue: 1, unit: 'ddl', comparator: '>=', status: 'À vérifier', satisfiedBy: ['BLK-SYS'], verifiedBy: 'Analyse de mobilité' },
-    ],
-    bddBlocks: [
-      { id: 'BLK-SYS', name: title, stereotype: 'system', solidIds: ['S0', 'S1', 'S2'], values: [], operations: [], parts: ['S0', 'S1', 'S2'] },
-    ],
+    // ZERO FORCED DEMO: SysML workspace starts completely empty and ready to model from scratch
+    requirements: [],
+    bddBlocks: [],
     bddRelations: [],
     ibd: { systemFrameName: title, externalInputs: [], externalOutputs: [], parts: [], connectors: [] },
     ambiguities: [],

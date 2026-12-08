@@ -6,16 +6,18 @@ import type { MechaProject } from '../types/mecha';
  * ACT (Activité) — Zod v4 validated, exportable to Mermaid, PlantUML & JSON.
  * ========================================================================== */
 
-export type StmNodeKind = 'initial' | 'state' | 'composite' | 'choice' | 'final';
+export type StmNodeKind = 'initial' | 'state' | 'composite' | 'choice' | 'fork' | 'final';
 
 export const StmNodeSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(['initial', 'state', 'composite', 'choice', 'final']),
+  kind: z.enum(['initial', 'state', 'composite', 'choice', 'fork', 'final']),
   label: z.string(),
   entryAction: z.string().optional(),
   doActivity: z.string().optional(),
   exitAction: z.string().optional(),
   color: z.string().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
   x: z.number(),
   y: z.number(),
 });
@@ -92,6 +94,9 @@ export const UcNodeSchema = z.object({
   priority: z.enum(['Haute', 'Moyenne', 'Basse']).optional(),
   precondition: z.string().optional(),
   nominalFlow: z.string().optional(),
+  color: z.string().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
   x: z.number(),
   y: z.number(),
 });
@@ -115,14 +120,17 @@ export type UcNodeData = z.infer<typeof UcNodeSchema>;
 export type UcRelationData = z.infer<typeof UcRelationSchema>;
 export type UcDiagramModel = z.infer<typeof UcDiagramSchema>;
 
-export type ActNodeKind = 'initial' | 'action' | 'decision' | 'fork' | 'object' | 'final';
+export type ActNodeKind = 'initial' | 'action' | 'decision' | 'fork' | 'swimlane' | 'object' | 'final';
 
 export const ActNodeSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(['initial', 'action', 'decision', 'fork', 'object', 'final']),
+  kind: z.enum(['initial', 'action', 'decision', 'fork', 'swimlane', 'object', 'final']),
   label: z.string(),
   swimlane: z.string().default('Système'),
   durationHint: z.string().optional(),
+  color: z.string().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
   x: z.number(),
   y: z.number(),
 });
@@ -416,6 +424,16 @@ export function deriveExtendedSysmlFromProject(project: MechaProject): SysMLExte
 
 const storageKey = (projectId: string) => `si_sysml_ext_v1:${projectId || 'default'}`;
 
+export function createEmptyExtendedSysml(systemName = 'Nouveau Système'): SysMLExtendedBundle {
+  return {
+    version: '1.0',
+    stm: { title: `stm [stateMachine] ${systemName}`, nodes: [], transitions: [] },
+    seq: { title: `sd [interaction] ${systemName}`, lifelines: [], messages: [], fragments: [] },
+    uc: { title: `uc [model] ${systemName}`, systemName, nodes: [], relations: [] },
+    act: { title: `act [activity] ${systemName}`, nodes: [], flows: [] },
+  };
+}
+
 export function loadExtendedSysml(project: MechaProject): SysMLExtendedBundle {
   if (typeof window !== 'undefined') {
     try {
@@ -428,7 +446,8 @@ export function loadExtendedSysml(project: MechaProject): SysMLExtendedBundle {
       // ignore corrupted storage
     }
   }
-  return deriveExtendedSysmlFromProject(project);
+  // ZERO FORCED DEMO: always start blank unless the user explicitly loads a template or derives from ISO
+  return createEmptyExtendedSysml(project.name || 'Nouveau Système');
 }
 
 export function saveExtendedSysml(projectId: string, bundle: SysMLExtendedBundle): void {
