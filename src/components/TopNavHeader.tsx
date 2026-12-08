@@ -224,7 +224,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     <header
       className={`sticky top-0 z-40 shrink-0 border-b backdrop-blur-xl transition-colors duration-300 no-print ${
         isDoomActive
-          ? 'border-[#303943]/80 bg-[#080A0D]/92 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.9)]'
+          ? 'border-[#D4AF37]/20 bg-[#020a06]/65 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
           : 'top-nav-glass border-slate-800/80'
       }`}
     >

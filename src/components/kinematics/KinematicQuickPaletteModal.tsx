@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Search, X, CornerDownLeft, Keyboard } from 'lucide-react';
 import type { JointType } from '../../types/mecha';
 import { JOINT_TYPE_LIST, type JointCatalogEntry } from '../../utils/mechanicalCalc';
+import { EXTENDED_36_SCHEMA_ELEMENTS } from '../../resources/kinematics-library';
 
 /** Keyboard shortcut hints directly inspired by schema-cinematique.com */
 export const JOINT_SHORTCUT_MAP: Partial<Record<JointType, string>> = {
@@ -61,8 +62,20 @@ export const KinematicQuickPaletteModal: React.FC<KinematicQuickPaletteModalProp
   const filtered = useMemo<JointCatalogEntry[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return JOINT_TYPE_LIST;
+    // Also match aliases from the 36 schema-cinematique.com elements (redex, cardan, frein, came, rochet, vis sans fin...)
+    const matchedTypesFrom36 = new Set<JointType>();
+    for (const el of EXTENDED_36_SCHEMA_ELEMENTS) {
+      if (
+        el.label.toLowerCase().includes(q) ||
+        el.group.toLowerCase().includes(q) ||
+        (el.shortcut && el.shortcut.toLowerCase() === q)
+      ) {
+        matchedTypesFrom36.add(el.mappedJointType);
+      }
+    }
     return JOINT_TYPE_LIST.filter(
       (j) =>
+        matchedTypesFrom36.has(j.type) ||
         j.label.toLowerCase().includes(q) ||
         j.shortLabel.toLowerCase().includes(q) ||
         j.type.toLowerCase().includes(q) ||

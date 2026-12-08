@@ -1225,12 +1225,20 @@ export const PRESET_DATA_WAREHOUSE: SystemDesignBlueprint = {
   notes: 'Fidèle au schéma « Data Warehouse Operational System Architecture » — basculez sur l’option 3D (Sim 5) pour explorer les 15 nœuds animés dans Three.js.',
 };
 
+import {
+  IT_COMPONENTS_24,
+  REFERENCE_SYSTEM_DESIGN_BLUEPRINTS,
+} from '../resources/system-design-blueprints';
+
+export { IT_COMPONENTS_24 };
+
 export const SYSTEM_DESIGN_PRESETS: SystemDesignBlueprint[] = [
   PRESET_SPOTIFY,
   PRESET_BOOKING,
   PRESET_WHATSAPP,
   PRESET_WEB_FOUNDATIONS,
   PRESET_DATA_WAREHOUSE,
+  ...REFERENCE_SYSTEM_DESIGN_BLUEPRINTS,
   PRESET_BLANK_STARTER,
 ];
 

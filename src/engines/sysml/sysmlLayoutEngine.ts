@@ -494,3 +494,94 @@ export function exportSysmlDiagramSvg(
     '</svg>',
   ].join('\n');
 }
+
+/* ============================================================================
+ * 5. REAL KIELER ELK.JS ORTHOGONAL / LAYERED LAYOUT (LAZY-LOADED CHUNK)
+ * ========================================================================== */
+
+export interface ElkLayoutInputNode {
+  id: string;
+  width: number;
+  height: number;
+}
+
+export interface ElkLayoutInputEdge {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface ElkLayoutResult {
+  positions: Record<string, { x: number; y: number }>;
+  engine: 'elkjs-layered-orthogonal' | 'deterministic-fallback';
+  durationMs: number;
+}
+
+/**
+ * Exécute un routage hiérarchique orthogonal via `elkjs` chargé dynamiquement
+ * (évite d'alourdir le bundle initial `index.html`).
+ */
+export async function autoLayoutWithElk(
+  nodes: ElkLayoutInputNode[],
+  edges: ElkLayoutInputEdge[],
+  direction: 'DOWN' | 'RIGHT' = 'DOWN'
+): Promise<ElkLayoutResult> {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (nodes.length === 0) {
+    return { positions: {}, engine: 'elkjs-layered-orthogonal', durationMs: 0 };
+  }
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const validEdges = edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target) && e.source !== e.target);
+
+  try {
+    const elkMod = await import('elkjs/lib/elk.bundled.js');
+    const ELKCtor = (elkMod.default ?? elkMod) as unknown as new () => {
+      layout: (graph: Record<string, unknown>) => Promise<{
+        children?: Array<{ id: string; x?: number; y?: number }>;
+      }>;
+    };
+    const elk = new ELKCtor();
+    const res = await elk.layout({
+      id: 'root',
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': direction,
+        'elk.edgeRouting': 'ORTHOGONAL',
+        'elk.spacing.nodeNode': '48',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '74',
+        'elk.padding': '[top=40,left=40,bottom=40,right=40]',
+      },
+      children: nodes.map((n) => ({ id: n.id, width: Math.max(120, n.width), height: Math.max(64, n.height) })),
+      edges: validEdges.map((e) => ({ id: e.id, sources: [e.source], targets: [e.target] })),
+    });
+    const positions: Record<string, { x: number; y: number }> = {};
+    for (const ch of res.children ?? []) {
+      positions[ch.id] = {
+        x: Math.round((ch.x ?? 40) / 16) * 16,
+        y: Math.round((ch.y ?? 40) / 16) * 16,
+      };
+    }
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      positions,
+      engine: 'elkjs-layered-orthogonal',
+      durationMs: Math.max(0.1, Number((t1 - t0).toFixed(1))),
+    };
+  } catch {
+    // Graceful grid fallback
+    const positions: Record<string, { x: number; y: number }> = {};
+    const cols = Math.max(1, Math.ceil(Math.sqrt(nodes.length)));
+    nodes.forEach((n, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      positions[n.id] = { x: 48 + col * (n.width + 64), y: 48 + row * (n.height + 64) };
+    });
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      positions,
+      engine: 'deterministic-fallback',
+      durationMs: Math.max(0.1, Number((t1 - t0).toFixed(1))),
+    };
+  }
+}
+

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { GeminiConfig } from '../../types/mecha';
 import {
-  IDE_CSHARP_TEMPLATES,
+  ALL_IDE_CSHARP_TEMPLATES as IDE_CSHARP_TEMPLATES,
   IDE_PRO_STORAGE_KEY,
   IdeCopilotResponseZod,
   createInitialIdeFiles,

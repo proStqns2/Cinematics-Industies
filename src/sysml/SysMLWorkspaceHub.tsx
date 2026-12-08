@@ -18,21 +18,41 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
+  Code2,
+  Copy,
   Database,
   Download,
   GitBranch,
   LayoutGrid,
+  Link2,
   Loader2,
+  Moon,
   MoreHorizontal,
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
+  Share2,
+  Shapes,
+  Sigma,
   Sparkles,
+  Sun,
   Trash2,
   Wand2,
   X,
 } from 'lucide-react';
-import type { MechaProject, WorkshopId } from '../types/mecha';
+import type { MechaProject, SysMLBddBlock, WorkshopId } from '../types/mecha';
+import { computeMechanicalAnalysis } from '../utils/mechanicalCalc';
+import {
+  DEFAULT_PARAMETRIC_CONSTRAINTS,
+  SYSML_INDUSTRIAL_TEMPLATES,
+  type SysMLParametricConstraint,
+} from '../resources/sysml-templates';
+import {
+  exportProjectToSysMLv2,
+  parseSysMLv2Text,
+} from '../engines/sysml/sysmlV2Engine';
+import { SysMLParametricCanvas } from '../engines/sysml/SysMLParametricCanvas';
 import {
   computeSysmlDashboardMetrics,
   exportUnifiedSysml,
@@ -79,6 +99,7 @@ import {
   autoLayoutBddBlocks,
   autoLayoutIbdParts,
   autoLayoutRequirements,
+  autoLayoutWithElk,
   exportSysmlDiagramSvg,
   type CoreSysmlDiagramMode,
 } from '../engines/sysml/sysmlLayoutEngine';
@@ -98,6 +119,7 @@ export type SysmlSubView =
   | 'req'
   | 'bdd'
   | 'ibd'
+  | 'par'
   | 'stm'
   | 'seq'
   | 'uc'
@@ -117,7 +139,29 @@ interface SysMLWorkspaceHubProps {
   onNotify: (msg: string) => void;
 }
 
-type ActivePopover = 'qc' | 'export' | 'more' | null;
+type ActivePopover = 'qc' | 'export' | 'more' | 'share' | null;
+
+interface LucidShapeItem {
+  id: string;
+  group: 'Standard' | 'SysML / UML';
+  label: string;
+  glyph: string;
+  stereotype?: SysMLBddBlock['stereotype'];
+  kind: 'bdd' | 'req' | 'ibd' | 'par';
+}
+
+const LUCID_SYSML_SHAPES: LucidShapeItem[] = [
+  { id: 'sh-block', group: 'Standard', label: 'Bloc «mechanical»', glyph: '▭', stereotype: 'mechanical', kind: 'bdd' },
+  { id: 'sh-sys', group: 'Standard', label: 'Système', glyph: '▣', stereotype: 'system', kind: 'bdd' },
+  { id: 'sh-req', group: 'Standard', label: 'Exigence REQ', glyph: '▤', kind: 'req' },
+  { id: 'sh-par', group: 'Standard', label: 'Équation PAR', glyph: 'Σ', kind: 'par' },
+  { id: 'sh-part', group: 'Standard', label: 'Sous-bloc IBD', glyph: '⊞', kind: 'ibd' },
+  { id: 'sh-sub', group: 'SysML / UML', label: '«subsystem»', glyph: '◫', stereotype: 'subsystem', kind: 'bdd' },
+  { id: 'sh-act', group: 'SysML / UML', label: '«actuator»', glyph: '⚡', stereotype: 'actuator', kind: 'bdd' },
+  { id: 'sh-sen', group: 'SysML / UML', label: '«sensor»', glyph: '◎', stereotype: 'sensor', kind: 'bdd' },
+  { id: 'sh-ctl', group: 'SysML / UML', label: '«controller»', glyph: '◈', stereotype: 'controller', kind: 'bdd' },
+  { id: 'sh-pwr', group: 'SysML / UML', label: '«power»', glyph: '⬡', stereotype: 'power', kind: 'bdd' },
+];
 
 function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8') {
   const blob = new Blob([content], { type: mime });
@@ -229,10 +273,24 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const toolbarRef = useRef<HTMLDivElement>(null);
 
   // Canvas-first: clicking top-level "SysML" lands directly on interactive BDD canvas (not a wall of text)
-  const [overlayView, setOverlayView] = useState<'none' | 'matrix' | 'copilot' | 'overview'>('none');
+  const [overlayView, setOverlayView] = useState<'none' | 'matrix' | 'par' | 'copilot' | 'overview'>('none');
   const [lastDiagram, setLastDiagram] = useState<'req' | 'bdd' | 'ibd' | 'stm' | 'seq' | 'uc' | 'act'>('bdd');
   const [openPopover, setOpenPopover] = useState<ActivePopover>(null);
   const [seedApplyMode, setSeedApplyMode] = useState<'replace' | 'merge'>('replace');
+
+  // V13 SysML v2 + Lucidchart Shapes drawer + PAR constraints + Light/Dark canvas toggle
+  const [shapesOpen, setShapesOpen] = useState(false);
+  const [shapeQuery, setShapeQuery] = useState('');
+  const [lightCanvas, setLightCanvas] = useState(false);
+  const [v2DrawerOpen, setV2DrawerOpen] = useState(false);
+  const [elkBusy, setElkBusy] = useState(false);
+  const [parConstraints, setParConstraints] = useState<SysMLParametricConstraint[]>(() =>
+    DEFAULT_PARAMETRIC_CONSTRAINTS.map((c) => ({ ...c, parameters: c.parameters.map((p) => ({ ...p })) }))
+  );
+  const [v2Draft, setV2Draft] = useState<string>(() =>
+    exportProjectToSysMLv2(project, DEFAULT_PARAMETRIC_CONSTRAINTS)
+  );
+  const mechAnalysis = useMemo(() => computeMechanicalAnalysis(project), [project]);
 
   // Copilot Gemini drawer & history state (preserved 100%)
   const [copilotDrawerOpen, setCopilotDrawerOpen] = useState(false);
@@ -299,11 +357,13 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const currentView: SysmlSubView =
     overlayView === 'matrix'
       ? 'matrix'
-      : overlayView === 'copilot'
-        ? 'copilot'
-        : overlayView === 'overview'
-          ? 'home'
-          : activeWorkshop === 'sysml-req'
+      : overlayView === 'par'
+        ? 'par'
+        : overlayView === 'copilot'
+          ? 'copilot'
+          : overlayView === 'overview'
+            ? 'home'
+            : activeWorkshop === 'sysml-req'
             ? 'req'
             : activeWorkshop === 'sysml-bdd'
               ? 'bdd'
@@ -445,9 +505,15 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
     onNotify('Modèle SysML vidé (Annuler disponible).');
   };
 
-  const handleExport = (fmt: SysmlExportFormat | 'xmi' | 'svg') => {
+  const handleExport = (fmt: SysmlExportFormat | 'xmi' | 'svg' | 'sysmlv2') => {
     setOpenPopover(null);
     const slug = (project.id || 'si-studio').replace(/[^a-zA-Z0-9_-]+/g, '-');
+    if (fmt === 'sysmlv2') {
+      const code = exportProjectToSysMLv2(project, parConstraints);
+      downloadTextFile(`${slug}-model.sysml`, code, 'text/plain;charset=utf-8');
+      onNotify(`Export OMG SysML v2 (.sysml) téléchargé (${code.length} car.).`);
+      return;
+    }
     if (fmt === 'xmi') {
       const xml = serializeProjectToXmi25(project);
       downloadTextFile(`${slug}-sysml-v1.6.xmi`, xml, 'application/xml;charset=utf-8');
@@ -465,6 +531,217 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
     const text = exportUnifiedSysml(project, fmt);
     downloadTextFile(`${slug}-sysml.${ext}`, text);
     onNotify(`Export .${ext} téléchargé.`);
+  };
+
+  const handleElkLayout = useCallback(async () => {
+    if (!isCoreCanvas) return;
+    setElkBusy(true);
+    try {
+      if (currentView === 'bdd') {
+        const nodes = project.bddBlocks.map((b) => ({
+          id: b.id,
+          width: 248,
+          height: 92 + b.values.length * 18 + b.operations.length * 16,
+        }));
+        const edges = project.bddRelations.map((r) => ({ id: r.id, source: r.from, target: r.to }));
+        const res = await autoLayoutWithElk(nodes, edges, 'DOWN');
+        onUpdateProject((p) => ({
+          ...p,
+          bddBlocks: p.bddBlocks.map((b) => ({
+            ...b,
+            pos: res.positions[b.id] ?? b.pos,
+          })),
+        }));
+        onNotify(`Layout orthogonal ELK.js appliqué (${res.durationMs} ms).`);
+      } else if (currentView === 'req') {
+        const nodes = project.requirements.map((r) => ({ id: r.id, width: 256, height: 112 }));
+        const edges = project.requirements
+          .filter((r) => r.parentId)
+          .map((r) => ({ id: `e-${r.parentId}-${r.id}`, source: r.parentId!, target: r.id }));
+        const res = await autoLayoutWithElk(nodes, edges, 'DOWN');
+        onUpdateProject((p) => ({
+          ...p,
+          requirements: p.requirements.map((r) => ({
+            ...r,
+            pos: res.positions[r.id] ?? r.pos,
+          })),
+        }));
+        onNotify(`Layout ELK.js REQ appliqué (${res.durationMs} ms).`);
+      } else if (currentView === 'ibd') {
+        const nodes = project.ibd.parts.map((pt) => ({ id: pt.id, width: pt.width || 190, height: pt.height || 92 }));
+        const edges = project.ibd.connectors.map((c) => ({ id: c.id, source: c.fromPartId, target: c.toPartId }));
+        const res = await autoLayoutWithElk(nodes, edges, 'RIGHT');
+        onUpdateProject((p) => ({
+          ...p,
+          ibd: {
+            ...p.ibd,
+            parts: p.ibd.parts.map((pt) => {
+              const pos = res.positions[pt.id];
+              return pos ? { ...pt, x: pos.x, y: pos.y } : pt;
+            }),
+          },
+        }));
+        onNotify(`Layout orthogonal ELK.js IBD appliqué (${res.durationMs} ms).`);
+      }
+      window.setTimeout(() => canvasRef.current?.fit(), 80);
+    } finally {
+      setElkBusy(false);
+    }
+  }, [currentView, isCoreCanvas, onNotify, onUpdateProject, project.bddBlocks, project.bddRelations, project.ibd.connectors, project.ibd.parts, project.requirements]);
+
+  const handleInsertShape = (item: LucidShapeItem) => {
+    const idx = Date.now().toString(36).slice(-3).toUpperCase();
+    if (item.kind === 'req') {
+      const id = `REQ-${String(project.requirements.length + 1).padStart(2, '0')}`;
+      onUpdateProject((p) => ({
+        ...p,
+        requirements: [
+          ...p.requirements,
+          {
+            id,
+            title: `Exigence ${id}`,
+            text: 'Spécifier la performance attendue et son critère mesurable.',
+            type: 'Fonctionnelle',
+            criterion: 'critere',
+            targetValue: 100,
+            unit: '%',
+            status: 'À vérifier',
+            satisfiedBy: [],
+            verifiedBy: 'Simulation',
+            pos: { x: 80 + (p.requirements.length % 3) * 288, y: 80 + Math.floor(p.requirements.length / 3) * 144 },
+          },
+        ],
+      }));
+      setOverlayView('none');
+      setLastDiagram('req');
+      onOpenWorkshop('sysml-req');
+      onNotify(`${id} ajoutée depuis la palette Shapes.`);
+      return;
+    }
+    if (item.kind === 'par') {
+      const id = `PAR-${String(parConstraints.length + 1).padStart(2, '0')}`;
+      setParConstraints((prev) => [
+        ...prev,
+        {
+          id,
+          name: `Contrainte ${id}`,
+          outputSymbol: 'y_out',
+          expression: 'k * x',
+          unit: 'N',
+          comparator: '<=',
+          targetValue: 500,
+          parameters: [
+            { symbol: 'k', label: 'Raideur', defaultValue: 18, unit: 'N/mm' },
+            { symbol: 'x', label: 'Course', defaultValue: 15, unit: 'mm' },
+          ],
+        },
+      ]);
+      setOverlayView('par');
+      onNotify(`Équation ${id} ajoutée dans le diagramme PAR.`);
+      return;
+    }
+    if (item.kind === 'ibd') {
+      const pid = `P-${idx}`;
+      onUpdateProject((p) => ({
+        ...p,
+        ibd: {
+          ...p.ibd,
+          parts: [
+            ...p.ibd.parts,
+            {
+              id: pid,
+              name: `part_${p.ibd.parts.length + 1}`,
+              typeName: 'SousBloc',
+              blockId: p.bddBlocks[0]?.id ?? '',
+              solidIds: [],
+              chain: 'energie',
+              chainRole: 'transmettre',
+              x: 112 + (p.ibd.parts.length % 3) * 240,
+              y: 192,
+              width: 184,
+              height: 84,
+              ports: [
+                { id: `${pid}-in`, name: 'in', kind: 'FlowPort', side: 'left', offsetPct: 50, direction: 'in', nature: 'energy' },
+                { id: `${pid}-out`, name: 'out', kind: 'FlowPort', side: 'right', offsetPct: 50, direction: 'out', nature: 'energy' },
+              ],
+            },
+          ],
+        },
+      }));
+      setOverlayView('none');
+      setLastDiagram('ibd');
+      onOpenWorkshop('sysml-ibd');
+      onNotify(`Sous-bloc IBD ajouté.`);
+      return;
+    }
+    const stereo = item.stereotype ?? 'mechanical';
+    const bid = `BLK-${idx}`;
+    onUpdateProject((p) => ({
+      ...p,
+      bddBlocks: [
+        ...p.bddBlocks,
+        {
+          id: bid,
+          name: `${stereo.charAt(0).toUpperCase() + stereo.slice(1)}_${p.bddBlocks.length + 1}`,
+          stereotype: stereo,
+          solidIds: [],
+          values: [{ name: 'param', value: '1', unit: '-' }],
+          operations: ['executer()'],
+          parts: [],
+          pos: { x: 96 + (p.bddBlocks.length % 3) * 288, y: 96 + Math.floor(p.bddBlocks.length / 3) * 176 },
+        },
+      ],
+    }));
+    setOverlayView('none');
+    setLastDiagram('bdd');
+    onOpenWorkshop('sysml-bdd');
+    onNotify(`Bloc «${stereo}» ajouté depuis Shapes.`);
+  };
+
+  const handleApplyIndustrialTemplate = (tplId: string) => {
+    const tpl = SYSML_INDUSTRIAL_TEMPLATES.find((t) => t.id === tplId);
+    if (!tpl) return;
+    onUpdateProject((p) => ({
+      ...p,
+      requirements: autoLayoutRequirements(tpl.requirements.map((r) => ({ ...r, satisfiedBy: [...r.satisfiedBy] }))),
+      bddBlocks: autoLayoutBddBlocks(
+        tpl.bddBlocks.map((b) => ({ ...b, values: [...b.values], operations: [...b.operations], parts: [...b.parts] })),
+        tpl.bddRelations
+      ),
+      bddRelations: tpl.bddRelations.map((r) => ({ ...r })),
+      ibd: {
+        ...tpl.ibd,
+        parts: autoLayoutIbdParts(tpl.ibd.parts),
+        connectors: tpl.ibd.connectors.map((c) => ({ ...c })),
+      },
+    }));
+    setParConstraints(tpl.parametricConstraints.map((c) => ({ ...c, parameters: c.parameters.map((x) => ({ ...x })) })));
+    setV2Draft(tpl.sysmlV2Source);
+    setOpenPopover(null);
+    onNotify(`Gabarit industriel « ${tpl.name} » chargé (REQ + BDD + IBD + PAR + SysML v2).`);
+  };
+
+  const v2ParsePreview = useMemo(() => (v2DrawerOpen ? parseSysMLv2Text(v2Draft) : null), [v2DrawerOpen, v2Draft]);
+
+  const handleApplySysmlV2Draft = () => {
+    const parsed = parseSysMLv2Text(v2Draft);
+    const hasErr = parsed.diagnostics.some((d) => d.severity === 'error');
+    if (hasErr) {
+      onNotify('Corrigez les erreurs syntaxiques SysML v2 avant d’appliquer.');
+      return;
+    }
+    onUpdateProject((p) => ({
+      ...p,
+      requirements: parsed.requirements.length > 0 ? autoLayoutRequirements(parsed.requirements) : p.requirements,
+      bddBlocks: parsed.bddBlocks.length > 0 ? autoLayoutBddBlocks(parsed.bddBlocks, parsed.bddRelations) : p.bddBlocks,
+      bddRelations: parsed.bddBlocks.length > 0 ? parsed.bddRelations : p.bddRelations,
+    }));
+    if (parsed.parametricConstraints.length > 0) {
+      setParConstraints(parsed.parametricConstraints);
+    }
+    onNotify(
+      `SysML v2 appliqué : ${parsed.stats.reqs} REQ, ${parsed.stats.parts} BDD, ${parsed.stats.constraints} PAR.`
+    );
   };
 
   /* ── Copilot Gemini Handlers (real Express / Gemini API preserved) ── */
@@ -744,6 +1021,24 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             );
           })}
 
+          <button
+            type="button"
+            onClick={() => {
+              setOverlayView((v) => (v === 'par' ? 'none' : 'par'));
+              setOpenPopover(null);
+            }}
+            title="Diagramme Paramétrique (PAR) — Solveur mathjs temps réel"
+            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 font-mono text-[11px] font-semibold transition cursor-pointer ${
+              currentView === 'par'
+                ? 'bg-violet-500/20 text-violet-200 ring-1 ring-inset ring-violet-400/50'
+                : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
+            }`}
+          >
+            <Sigma className="h-3 w-3" />
+            PAR
+            <span className="text-[9.5px] opacity-75">{parConstraints.length}</span>
+          </button>
+
           <span className="mx-1 h-4 w-px shrink-0 bg-white/10" />
 
           <button
@@ -763,8 +1058,22 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
           </button>
         </div>
 
-        {/* Right: Focused high-leverage actions ONLY */}
+        {/* Right: Focused high-leverage actions ONLY (Lucidchart-clean + SysML v2 + ELK) */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShapesOpen((v) => !v)}
+            title="Palette flottante Shapes (Standard & SysML / UML)"
+            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition cursor-pointer ${
+              shapesOpen
+                ? 'border-indigo-400/60 bg-indigo-500/20 text-indigo-200'
+                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <Shapes className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">Shapes</span>
+          </button>
+
           {isCoreCanvas && (
             <>
               <button
@@ -778,15 +1087,46 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
 
               <button
                 type="button"
-                onClick={() => canvasRef.current?.runAutoLayout()}
-                title="Réorganiser automatiquement le diagramme"
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 text-[11px] text-slate-200 transition hover:bg-white/10 cursor-pointer"
+                onClick={() => void handleElkLayout()}
+                disabled={elkBusy}
+                title="Auto-layout orthogonal ELK.js (Kieler)"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 text-[11px] text-slate-200 transition hover:bg-white/10 disabled:opacity-50 cursor-pointer"
               >
-                <LayoutGrid className="h-3.5 w-3.5 text-slate-400" />
-                <span className="hidden lg:inline">Layout</span>
+                {elkBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-300" />
+                ) : (
+                  <LayoutGrid className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span className="hidden lg:inline">ELK</span>
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!v2DrawerOpen) setV2Draft(exportProjectToSysMLv2(project, parConstraints));
+              setV2DrawerOpen((v) => !v);
+            }}
+            title="Éditeur textuel OMG SysML v2 (.sysml) bidirectionnel"
+            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 font-mono text-[10.5px] font-semibold transition cursor-pointer ${
+              v2DrawerOpen
+                ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200'
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">v2</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLightCanvas((v) => !v)}
+            title={lightCanvas ? 'Passer en fond Sombre HUD' : 'Passer en fond Clair Lucidchart'}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-slate-300 transition hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            {lightCanvas ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+          </button>
 
           <button
             type="button"
@@ -876,9 +1216,10 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             </button>
 
             {openPopover === 'export' && (
-              <div className="absolute right-0 top-9 z-40 w-48 rounded-xl border border-white/12 bg-[#0a0f1a] p-1.5 shadow-2xl text-xs">
+              <div className="absolute right-0 top-9 z-40 w-52 rounded-xl border border-white/12 bg-[#0a0f1a] p-1.5 shadow-2xl text-xs">
                 {(
                   [
+                    { id: 'sysmlv2', label: 'OMG SysML v2 (2026)', ext: '.sysml', hi: true },
                     { id: 'xmi', label: 'OMG XMI 2.5', ext: '.xmi', hi: true },
                     { id: 'svg', label: 'Image vectorielle', ext: '.svg' },
                     { id: 'mermaid', label: 'Mermaid', ext: '.mmd' },
@@ -899,6 +1240,63 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
                     <span className="font-mono text-[10px] text-slate-500">{item.ext}</span>
                   </button>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* Lucidchart-style Compact Share Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenPopover((p) => (p === 'share' ? null : 'share'))}
+              title="Partager / Collaboration Multi-Work"
+              className="hidden h-7 items-center gap-1 rounded-md bg-indigo-600 px-2.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-indigo-500 xl:inline-flex cursor-pointer"
+            >
+              <Share2 className="h-3 w-3" />
+              <span>Share</span>
+            </button>
+            {openPopover === 'share' && (
+              <div className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-white/12 bg-[#0a0f1a] p-2 shadow-2xl text-xs">
+                <div className="px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-slate-400">
+                  Partager · {project.name}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = typeof window !== 'undefined' ? window.location.href : '';
+                    if (navigator.clipboard && url) void navigator.clipboard.writeText(url);
+                    setOpenPopover(null);
+                    onNotify('Lien du studio SysML copié dans le presse-papiers.');
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-indigo-500/20 cursor-pointer"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-indigo-300" />
+                  Copier le lien
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = exportProjectToSysMLv2(project, parConstraints);
+                    if (navigator.clipboard) void navigator.clipboard.writeText(code);
+                    setOpenPopover(null);
+                    onNotify('Code SysML v2 (.sysml) copié dans le presse-papiers.');
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-white/[0.07] cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5 text-cyan-300" />
+                  Copier SysML v2 (.sysml)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onOpenWorkshop('workspace');
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Ouvrir Room Multi-Work Live
+                </button>
               </div>
             )}
           </div>
@@ -971,6 +1369,22 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
                 ))}
 
                 <div className="my-1.5 h-px bg-white/[0.08]" />
+                <div className="px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
+                  Gabarits SysML v2 + PAR
+                </div>
+                {SYSML_INDUSTRIAL_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleApplyIndustrialTemplate(tpl.id)}
+                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-slate-200 hover:bg-emerald-500/15 cursor-pointer"
+                  >
+                    <span className="truncate">{tpl.name}</span>
+                    <span className="ml-2 shrink-0 font-mono text-[9px] text-emerald-300">v2</span>
+                  </button>
+                ))}
+
+                <div className="my-1.5 h-px bg-white/[0.08]" />
 
                 <button
                   type="button"
@@ -1025,51 +1439,137 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
       </div>
 
       {/* ── MAIN VIEWPORT (100% full height below 44px bar) ── */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {isCoreCanvas && (
-          <SysMLUnifiedCanvas
-            ref={canvasRef}
-            mode={currentView}
-            project={project}
-            selectedSolidId={selectedSolidId}
-            onSelectSolid={onSelectSolid}
-            onUpdateProject={onUpdateProject}
-            onSyncIso={handleSyncIso}
-            onLoadDefaultSeed={() => handleApplySeed('eps-steering', 'replace')}
-            onNotify={onNotify}
-          />
+      <div className={`relative flex min-h-0 flex-1 overflow-hidden ${lightCanvas ? 'sysml-lucid-canvas' : ''}`}>
+        {/* Floating Lucidchart-inspired Shapes Drawer (toggleable from toolbar) */}
+        {shapesOpen && (
+          <aside
+            className={`z-30 flex w-60 shrink-0 flex-col border-r p-3 shadow-2xl ${
+              lightCanvas
+                ? 'border-slate-200 bg-white/96 text-slate-900'
+                : 'border-white/10 bg-[#070d18]/96 text-slate-100'
+            }`}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-bold tracking-tight">Shapes</span>
+              <button
+                type="button"
+                onClick={() => setShapesOpen(false)}
+                className="rounded p-1 opacity-65 hover:bg-white/10 hover:opacity-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div
+              className={`mb-3 flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] ${
+                lightCanvas ? 'border-slate-200 bg-slate-50' : 'border-white/10 bg-black/40'
+              }`}
+            >
+              <Search className="h-3 w-3 opacity-55" />
+              <input
+                value={shapeQuery}
+                onChange={(e) => setShapeQuery(e.target.value)}
+                placeholder="Filtrer une forme…"
+                className="w-full bg-transparent text-[11px] outline-none"
+              />
+            </div>
+            <div className="space-y-3 overflow-y-auto text-[11px]">
+              {(['Standard', 'SysML / UML'] as const).map((grp) => {
+                const items = LUCID_SYSML_SHAPES.filter(
+                  (it) =>
+                    it.group === grp &&
+                    (!shapeQuery.trim() ||
+                      it.label.toLowerCase().includes(shapeQuery.trim().toLowerCase()))
+                );
+                if (items.length === 0) return null;
+                return (
+                  <div key={grp}>
+                    <div className="mb-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider opacity-60">
+                      {grp}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {items.map((it) => (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onClick={() => handleInsertShape(it)}
+                          title={`Insérer ${it.label}`}
+                          className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-center transition cursor-pointer ${
+                            lightCanvas
+                              ? 'border-slate-200 bg-slate-50/70 hover:border-indigo-400 hover:bg-indigo-50/70'
+                              : 'border-white/10 bg-white/[0.03] hover:border-cyan-400/55 hover:bg-cyan-500/10'
+                          }`}
+                        >
+                          <span className="text-base leading-none">{it.glyph}</span>
+                          <span className="line-clamp-1 text-[9.5px] font-medium">{it.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-auto border-t border-white/10 pt-2 font-mono text-[9px] opacity-60">
+              Clic = insère directement sur le canevas actif · ELK disponible
+            </div>
+          </aside>
         )}
 
-        {(currentView === 'stm' ||
-          currentView === 'seq' ||
-          currentView === 'uc' ||
-          currentView === 'act') && (
-          <Suspense
-            fallback={
-              <div className="flex h-full items-center justify-center gap-2 text-xs text-cyan-300">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Chargement {currentView.toUpperCase()}…
-              </div>
-            }
-          >
-            <SysMLFullDiagramStudio
-              key={`${project.id}-${extRevision}`}
+        {/* Active Diagram Area */}
+        <div className={`relative min-w-0 flex-1 overflow-hidden ${lightCanvas && isCoreCanvas ? 'brightness-[1.02]' : ''}`}>
+          {isCoreCanvas && (
+            <SysMLUnifiedCanvas
+              ref={canvasRef}
               mode={currentView}
               project={project}
+              selectedSolidId={selectedSolidId}
+              onSelectSolid={onSelectSolid}
+              onUpdateProject={onUpdateProject}
+              onSyncIso={handleSyncIso}
+              onLoadDefaultSeed={() => handleApplySeed('eps-steering', 'replace')}
               onNotify={onNotify}
-              onOpenSpark={() => onOpenWorkshop('spark')}
             />
-          </Suspense>
-        )}
+          )}
 
-        {currentView === 'matrix' && (
-          <SysMLTraceMatrix
-            project={project}
-            onUpdateProject={onUpdateProject}
-            onAutoRepair={handleAutoRepair}
-            onNotify={onNotify}
-          />
-        )}
+          {currentView === 'par' && (
+            <SysMLParametricCanvas
+              project={project}
+              analysis={mechAnalysis}
+              constraints={parConstraints}
+              onChangeConstraints={setParConstraints}
+              lightMode={lightCanvas}
+            />
+          )}
+
+          {(currentView === 'stm' ||
+            currentView === 'seq' ||
+            currentView === 'uc' ||
+            currentView === 'act') && (
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center gap-2 text-xs text-cyan-300">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Chargement {currentView.toUpperCase()}…
+                </div>
+              }
+            >
+              <SysMLFullDiagramStudio
+                key={`${project.id}-${extRevision}`}
+                mode={currentView}
+                project={project}
+                onNotify={onNotify}
+                onOpenSpark={() => onOpenWorkshop('spark')}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'matrix' && (
+            <SysMLTraceMatrix
+              project={project}
+              onUpdateProject={onUpdateProject}
+              onAutoRepair={handleAutoRepair}
+              onNotify={onNotify}
+            />
+          )}
 
         {currentView === 'copilot' && (
           <Suspense
@@ -1153,6 +1653,88 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
             </div>
           </Suspense>
         )}
+        </div>
+
+        {/* Bidirectional OMG SysML v2 (.sysml) Textual Editor Split Drawer */}
+        {v2DrawerOpen && (
+          <aside className="z-30 flex w-[380px] shrink-0 flex-col border-l border-cyan-400/25 bg-[#050b14]/98 text-slate-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+              <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-cyan-300">
+                <Code2 className="h-3.5 w-3.5" />
+                <span>OMG SysML v2 (.sysml)</span>
+                <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[8.5px] text-cyan-200">
+                  2026-09.1
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setV2Draft(exportProjectToSysMLv2(project, parConstraints))}
+                  title="Régénérer depuis le graphe actif"
+                  className="rounded px-2 py-0.5 font-mono text-[9.5px] text-slate-300 hover:bg-white/10 cursor-pointer"
+                >
+                  Sync ↻
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport('sysmlv2')}
+                  title="Télécharger .sysml"
+                  className="rounded p-1 text-slate-300 hover:bg-white/10 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setV2DrawerOpen(false)}
+                  className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              spellCheck={false}
+              value={v2Draft}
+              onChange={(e) => setV2Draft(e.target.value)}
+              className="min-h-0 flex-1 resize-none bg-[#03070e] p-3 font-mono text-[11px] leading-relaxed text-emerald-200 outline-none"
+            />
+
+            {v2ParsePreview && (
+              <div className="max-h-28 space-y-1 overflow-y-auto border-t border-white/10 bg-[#060d18] px-3 py-2 font-mono text-[10px]">
+                {v2ParsePreview.diagnostics.map((d, idx) => (
+                  <div
+                    key={idx}
+                    className={
+                      d.severity === 'error'
+                        ? 'text-rose-300'
+                        : d.severity === 'warning'
+                          ? 'text-amber-300'
+                          : 'text-emerald-300'
+                    }
+                  >
+                    L{d.line}: {d.message}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 px-3 py-2">
+              <span className="font-mono text-[9.5px] text-slate-400 tabular-nums">
+                {v2ParsePreview
+                  ? `${v2ParsePreview.stats.reqs} REQ · ${v2ParsePreview.stats.parts} BDD · ${v2ParsePreview.stats.constraints} PAR`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                onClick={handleApplySysmlV2Draft}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#00F5D4] px-3 py-1.5 font-mono text-[10.5px] font-bold text-slate-950 transition hover:brightness-110 cursor-pointer"
+              >
+                Appliquer au graphe
+              </button>
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* On-demand slide-over Gemini Copilot drawer */}
@@ -1160,7 +1742,7 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
         <SysMLCopilotDrawer
           open={copilotDrawerOpen}
           onClose={() => setCopilotDrawerOpen(false)}
-          activeDiagram={currentView}
+          activeDiagram={currentView === 'par' ? 'bdd' : currentView}
           stage={copilotStage}
           onStageChange={setCopilotStage}
           mode={copilotMode}

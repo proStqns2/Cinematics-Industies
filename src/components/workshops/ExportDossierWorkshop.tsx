@@ -40,6 +40,7 @@ import {
   generateTipeSynthesis,
   openPrintableTipeSheet,
 } from '../../engine/cadExportEngine';
+import { generateTechnicalPdfDossier } from '../../engine/pdfDossierEngine';
 import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
 import { KinematicWorkshop } from './KinematicWorkshop';
 import { JointGraphWorkshop } from './JointGraphWorkshop';
@@ -233,14 +234,56 @@ export const ExportDossierWorkshop: React.FC<ExportDossierWorkshopProps> = ({
 
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
+              disabled={busyExport === 'pdf-real'}
+              onClick={async () => {
+                setBusyExport('pdf-real');
+                try {
+                  const res = await generateTechnicalPdfDossier({
+                    project,
+                    analysis,
+                    health,
+                    diagramElements: stageHostRef.current
+                      ? [
+                          {
+                            title:
+                              DIAGRAMS.find((d) => d.id === previewKind)?.title ||
+                              'Planche active',
+                            subtitle: 'Capture vectorielle HD (html-to-image)',
+                            element: stageHostRef.current,
+                          },
+                        ]
+                      : [],
+                  });
+                  onNotify(
+                    `PDF téléchargé : ${res.filename} (${res.pageCount} pages, ${Math.round(res.byteLength / 1024)} Ko).`
+                  );
+                } catch (err) {
+                  onNotify(
+                    `Erreur export PDF : ${err instanceof Error ? err.message : 'échec jsPDF'}`
+                  );
+                } finally {
+                  setBusyExport(null);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00F5D4] hover:bg-[#22ffe0] disabled:opacity-60 text-[#070B14] font-display font-bold text-xs glow-cyan cursor-pointer"
+            >
+              {busyExport === 'pdf-real' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              Télécharger PDF (.pdf)
+            </button>
+            <button
               onClick={() => {
                 openPrintableReport(project);
                 onNotify('Vue d’impression PDF ouverte.');
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00F5D4] hover:bg-[#22ffe0] text-[#070B14] font-display font-bold text-xs glow-cyan cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-[#00F5D4]/35 text-xs font-medium text-[#00F5D4] cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              Imprimer / PDF Dossier
+              <Printer className="w-3.5 h-3.5" />
+              Imprimer / A4
             </button>
             <button
               onClick={() => {

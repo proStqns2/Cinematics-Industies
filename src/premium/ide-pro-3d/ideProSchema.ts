@@ -392,6 +392,13 @@ public class PlanetaryGearGenerator
   },
 ];
 
+import { CSHARP_CAD_PRESETS } from '../../resources/csharp-cad-presets';
+
+export const ALL_IDE_CSHARP_TEMPLATES: IdeCsharpTemplate[] = [
+  ...IDE_CSHARP_TEMPLATES,
+  ...CSHARP_CAD_PRESETS,
+];
+
 export function createInitialIdeFiles(): Record<IdeFileName, IdeVirtualFile> {
   return {
     'Generator.cs': {

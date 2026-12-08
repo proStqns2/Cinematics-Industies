@@ -35,7 +35,8 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 900,
     rollupOptions: {
-      maxParallelFileOps: 3,
+      cache: false,
+      maxParallelFileOps: 2,
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
@@ -53,6 +54,9 @@ export default defineConfig({
           if (id.includes('/@supabase/')) return 'vendor-supabase';
           if (id.includes('/@monaco-editor/')) return 'vendor-monaco';
           if (id.includes('/effect/')) return 'vendor-effect';
+          if (id.includes('/elkjs/')) return 'vendor-elk';
+          if (id.includes('/jspdf/') || id.includes('/html-to-image/') || id.includes('/fflate/')) return 'vendor-pdf-export';
+          if (id.includes('/@dimforge/rapier3d-compat/')) return 'vendor-rapier';
           if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/lucide-react/')) return 'vendor-react';
           return undefined;
         },

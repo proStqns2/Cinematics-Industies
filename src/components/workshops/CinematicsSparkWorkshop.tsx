@@ -412,25 +412,25 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
          * SINGLE FLOATING SMOKED-GLASS PILL NAV BAR (Full-bleed SI-Spark layout)
          * Keeps the full cathedral backdrop visible edge-to-edge
          * ================================================================ */}
-        <div className="sticky top-0 z-20 mx-auto w-full max-w-[1380px] px-3 pt-3 sm:px-5 sm:pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-[#06110e]/78 px-2.5 py-2 shadow-[0_14px_44px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-            {/* Brand Mini Crest + Scrollable module pills (SI-CAD & IDE Pro 3D moved to dedicated Advanced Modeling space) */}
+        <div className="sticky top-0 z-20 mx-auto w-full max-w-[1380px] px-3 pt-2.5 sm:px-5 sm:pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-emerald-400/20 bg-[#03120b]/42 px-3 py-1.5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
+            {/* Brand Mini Crest + Floating Translucent Module Pills */}
             <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">
-              <div className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-br from-[#082c1f] via-[#04140e] to-[#1a1408] p-1 shadow-[0_0_20px_-4px_rgba(32,184,121,0.75)]">
+              <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#04140e]/85 p-1 shadow-[0_0_18px_-3px_rgba(16,185,129,0.7)]">
                 <img src="/spark-logo.png" alt="SI-Spark Crest" className="h-full w-full object-contain" />
               </div>
               <div className="leading-none">
-                <div className="font-display text-[11px] font-bold tracking-wider text-white">
+                <div className="font-display text-[11px] font-bold tracking-[0.12em] text-white">
                   SI-<span className="text-[#2ee59d]">SPARK</span>
                 </div>
-                <div className="font-mono text-[8px] uppercase tracking-[0.18em] text-amber-200/80">
+                <div className="font-mono text-[7.5px] uppercase tracking-[0.22em] text-[#D4AF37]">
                   SANCTUM
                 </div>
               </div>
             </div>
             <nav
               aria-label="Modules SI-Spark"
-              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5"
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
             >
               {navGroups
                 .flatMap((g) => g.items)
@@ -440,7 +440,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                   const active = studioMode === item.id;
                   const displayLabel =
                     item.id === 'forge'
-                      ? 'SI-Spark Forge (2 Missions)'
+                      ? 'SI-Spark Forge'
                       : item.id === 'agents'
                         ? '12 Agents IA'
                         : item.id === 'router'
@@ -452,12 +452,12 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                       type="button"
                       onClick={() => setStudioMode(item.id)}
                       title={item.label}
-                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-md transition cursor-pointer ${
                         active
-                          ? 'border-amber-300/65 bg-gradient-to-r from-[#0e6b4a] via-[#13855c] to-[#179668] text-white shadow-[0_0_24px_-6px_rgba(32,184,121,0.75)]'
+                          ? 'border-[#D4AF37]/75 bg-gradient-to-r from-[#064e3b]/90 via-[#0f766e]/85 to-[#10b981]/80 text-white shadow-[0_0_24px_-6px_rgba(16,185,129,0.85),inset_0_1px_0_rgba(255,255,255,0.28)]'
                           : item.badge === 'PRO'
-                            ? 'border-amber-300/45 bg-amber-400/12 text-amber-100 hover:border-amber-300/80 hover:bg-amber-400/22 hover:text-white'
-                            : 'border-transparent bg-transparent text-slate-200/90 hover:border-emerald-400/25 hover:bg-white/8 hover:text-white'
+                            ? 'border-[#D4AF37]/40 bg-[#03120b]/55 text-amber-100 hover:border-[#D4AF37]/80 hover:bg-[#D4AF37]/15 hover:text-white'
+                            : 'border-white/10 bg-[#03120b]/42 text-slate-200/90 hover:border-emerald-400/40 hover:bg-emerald-500/12 hover:text-white'
                       }`}
                     >
                       <Icon

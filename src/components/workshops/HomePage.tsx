@@ -312,25 +312,42 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [quickL2, setQuickL2] = useState(95);
   const [quickL3, setQuickL3] = useState(85);
 
-  // Interactive smooth mouse parallax for the cinematic Iron Man hero
+  // Interactive smooth 3D mouse parallax + live HUD X/Y/Z telemetry for the Iron Man Spatial Hero
   const heroRef = useRef<HTMLElement>(null);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
-  const smoothX = useSpring(rawX, { stiffness: 70, damping: 20, mass: 0.5 });
-  const smoothY = useSpring(rawY, { stiffness: 70, damping: 20, mass: 0.5 });
-  const bgX = useTransform(smoothX, [-1, 1], [14, -14]);
-  const bgY = useTransform(smoothY, [-1, 1], [9, -9]);
+  const smoothX = useSpring(rawX, { stiffness: 68, damping: 20, mass: 0.5 });
+  const smoothY = useSpring(rawY, { stiffness: 68, damping: 20, mass: 0.5 });
+  const bgX = useTransform(smoothX, [-1, 1], [16, -16]);
+  const bgY = useTransform(smoothY, [-1, 1], [10, -10]);
+  const bgRotateY = useTransform(smoothX, [-1, 1], [-3.2, 3.2]);
+  const bgRotateX = useTransform(smoothY, [-1, 1], [2.4, -2.4]);
+  const hudX = useTransform(smoothX, [-1, 1], [-10, 10]);
+  const hudY = useTransform(smoothY, [-1, 1], [-7, 7]);
+  const [cursorHud, setCursorHud] = useState<{ x: number; y: number; z: number }>({
+    x: 142.0,
+    y: 68.4,
+    z: 12.6,
+  });
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = heroRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
-    rawX.set(((e.clientX - rect.left) / rect.width - 0.5) * 2);
-    rawY.set(((e.clientY - rect.top) / rect.height - 0.5) * 2);
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    rawX.set(nx);
+    rawY.set(ny);
+    setCursorHud({
+      x: Number((142 + nx * 84).toFixed(1)),
+      y: Number((68.4 - ny * 48).toFixed(1)),
+      z: Number((12.6 + Math.hypot(nx, ny) * 18.5).toFixed(1)),
+    });
   };
 
   const handleHeroMouseLeave = () => {
     rawX.set(0);
     rawY.set(0);
+    setCursorHud({ x: 142.0, y: 68.4, z: 12.6 });
   };
 
   const activeJointMeta = JOINT_CATALOG[hoveredJoint];
@@ -369,72 +386,110 @@ export const HomePage: React.FC<HomePageProps> = ({
   return (
     <div className="min-h-full bg-[#030508] text-slate-100">
       {/* ====================================================================
-       * 1. BRIGHT HOMOGENIZED IRON MAN HERO + 60 FPS INTERACTIVE NEURAL MESH
-       *    (Obsidian #030508 · Radial #0A1128 · #00F0FF · #7000FF · Zero HUD rings)
+       * 1. IRON MAN SPATIAL HUD HERO + 60 FPS INTERACTIVE NEURAL MESH (V13)
+       *    (Double alpha edge-dissolve · Volumetric cyan optic halo · 3D tilt ·
+       *     Optic reticle 40s · CAD leader telemetry · 8s vertical laser scan)
        * ================================================================== */}
       <section
         ref={heroRef}
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative flex min-h-[calc(100vh-3.5rem)] w-full items-center overflow-hidden border-b border-white/[0.08] bg-[#030508]"
+        className="relative flex min-h-[calc(100vh-3.5rem)] w-full items-center overflow-hidden border-b border-white/[0.08] bg-[#04080C]"
+        style={{ perspective: '1200px' }}
       >
-        {/* Deep obsidian radial atmosphere underneath artwork */}
+        {/* Deep obsidian radial atmosphere underneath armor */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 80% 65% at 72% 42%, rgba(10,17,40,0.95) 0%, #030508 72%)',
+              'radial-gradient(ellipse 82% 68% at 73% 44%, rgba(10,20,42,0.96) 0%, #04080C 72%)',
           }}
         />
 
-        {/* Brightened, Crystal-Clear Parallax Iron Man Artwork (seamlessly blended) */}
+        {/* 3D Cursor-Reactive Parallax Iron Man Artwork with Double Alpha Edge-Dissolve */}
         <motion.div
-          style={{ x: bgX, y: bgY }}
-          className="pointer-events-none absolute -inset-5 select-none"
+          style={{
+            x: bgX,
+            y: bgY,
+            rotateX: bgRotateX,
+            rotateY: bgRotateY,
+            transformStyle: 'preserve-3d',
+            maskImage:
+              'radial-gradient(ellipse 76% 86% at 75% 48%, rgba(0,0,0,1) 42%, rgba(0,0,0,0.68) 70%, transparent 100%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 76% 86% at 75% 48%, rgba(0,0,0,1) 42%, rgba(0,0,0,0.68) 70%, transparent 100%)',
+          }}
+          className="pointer-events-none absolute -inset-6 select-none will-change-transform"
           aria-hidden="true"
         >
           <motion.img
             src="/hero-bg.jpg"
             alt="SI-STUDIO Iron Man Engineering Hero"
-            initial={{ scale: 1.05, opacity: 0.82 }}
-            animate={{ scale: 1.02, opacity: 1 }}
+            initial={{ scale: 1.06, opacity: 0.8 }}
+            animate={{ scale: 1.03, opacity: 1 }}
             transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
             className="h-full w-full object-cover object-[78%_center] sm:object-[72%_center]"
             style={{
-              filter: 'brightness(1.22) contrast(1.06) saturate(1.1)',
+              filter: 'brightness(1.22) contrast(1.08) saturate(1.14)',
+              maskImage:
+                'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.18) 28%, rgba(0,0,0,0.88) 54%, rgba(0,0,0,1) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.18) 28%, rgba(0,0,0,0.88) 54%, rgba(0,0,0,1) 100%)',
             }}
           />
         </motion.div>
 
-        {/* Soft asymmetrical blend preserving a bright, crisp Iron Man right half & legible obsidian left */}
+        {/* Horizontal edge-dissolve overlay (#04080C 0% -> transparent 55%) */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(96deg, rgba(3,5,8,0.95) 0%, rgba(5,9,19,0.82) 34%, rgba(6,12,26,0.30) 58%, rgba(3,5,8,0.04) 84%, rgba(3,5,8,0.18) 100%)',
+              'linear-gradient(90deg, #04080C 0%, rgba(4,8,12,0.88) 28%, rgba(4,8,12,0.40) 46%, transparent 56%, rgba(4,8,12,0.16) 100%)',
           }}
         />
-        {/* Seamless vertical dissolve into obsidian #030508 navbar & sections below */}
+        {/* Vertical dissolve into navbar & lower bands */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(3,5,8,0.42) 0%, transparent 18%, transparent 72%, rgba(3,5,8,0.99) 100%)',
+              'linear-gradient(180deg, rgba(4,8,12,0.48) 0%, transparent 16%, transparent 74%, #030508 100%)',
           }}
         />
 
-        {/* Interactive 60 FPS HTML5 Canvas Neural Network (magnetic cursor repulsion/cut + click shockwave) */}
+        {/* Synchronized Volumetric Cyan & Amber Optic Halo (mix-blend-mode: screen) */}
+        <motion.div
+          aria-hidden="true"
+          style={{ x: hudX, y: hudY }}
+          className="pointer-events-none absolute inset-0 z-[1] mix-blend-screen"
+        >
+          <div
+            className="absolute right-[18%] top-[24%] h-[340px] w-[340px] rounded-full blur-[68px]"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(0,240,255,0.46) 0%, rgba(0,240,255,0.14) 38%, rgba(245,158,11,0.10) 64%, transparent 78%)',
+            }}
+          />
+          <div
+            className="absolute right-[9%] top-[44%] h-[280px] w-[280px] rounded-full blur-[86px]"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(245,158,11,0.22) 0%, rgba(0,240,255,0.08) 52%, transparent 76%)',
+            }}
+          />
+        </motion.div>
+
+        {/* Interactive 60 FPS HTML5 Canvas Neural Network extending to armor anchor points */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[2]"
           style={{
             maskImage:
-              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 46%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0.18) 100%)',
+              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.42) 78%, rgba(0,0,0,0.20) 100%)',
             WebkitMaskImage:
-              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 46%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0.18) 100%)',
+              'linear-gradient(100deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.42) 78%, rgba(0,0,0,0.20) 100%)',
           }}
         >
           <NeuralMeshCanvas
@@ -446,21 +501,104 @@ export const HomePage: React.FC<HomePageProps> = ({
           />
         </div>
 
-        {/* Subtle ambient cyan / violet atmospheric depth glow (no heavy dashed circles over Iron Man!) */}
+        {/* 8-Second Vertical Cyan Armor Laser Scan + Polygonal Wireframe Reveal (Right Half) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-[3] hidden w-[54%] overflow-hidden lg:block"
+          style={{
+            maskImage:
+              'radial-gradient(ellipse 72% 78% at 58% 48%, rgba(0,0,0,1) 30%, transparent 82%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 72% 78% at 58% 48%, rgba(0,0,0,1) 30%, transparent 82%)',
+          }}
+        >
+          <div
+            className="hud-wireframe-reveal absolute inset-0"
+            style={{
+              backgroundImage:
+                'linear-gradient(30deg, rgba(0,240,255,0.16) 1px, transparent 1px), linear-gradient(150deg, rgba(0,240,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(245,158,11,0.08) 1px, transparent 1px)',
+              backgroundSize: '42px 42px',
+            }}
+          />
+          <div
+            className="hud-armor-laser absolute inset-x-0 top-0 h-20"
+            style={{
+              background:
+                'linear-gradient(180deg, transparent 0%, rgba(0,240,255,0.08) 58%, rgba(0,240,255,0.58) 96%, rgba(255,255,255,0.95) 100%)',
+              boxShadow: '0 4px 26px rgba(0,240,255,0.65)',
+            }}
+          />
+        </div>
+
+        {/* Ultra-fine Stark / ISO 3952 HUD Telemetry & Optic Reticle SVG Layer */}
+        <motion.svg
+          aria-hidden="true"
+          style={{ x: hudX, y: hudY }}
+          viewBox="0 0 1440 800"
+          preserveAspectRatio="xMidYMid slice"
+          className="pointer-events-none absolute inset-0 z-[4] hidden h-full w-full lg:block"
+        >
+          {/* Kinematic mesh-to-armor luminous bridge lines */}
+          <g stroke="#00F0FF" strokeOpacity="0.28" strokeWidth="0.9" fill="none">
+            <path d="M 650 310 L 820 285 L 985 335" strokeDasharray="4 6" />
+            <path d="M 680 465 L 845 450 L 1010 410" strokeDasharray="3 5" />
+            <path d="M 615 560 L 795 535 L 960 515" strokeOpacity="0.18" />
+          </g>
+          {[
+            [650, 310],
+            [820, 285],
+            [985, 335],
+            [845, 450],
+            [1010, 410],
+            [960, 515],
+          ].map(([cx, cy], idx) => (
+            <g key={idx}>
+              <circle cx={cx} cy={cy} r="3" fill="#00F0FF" fillOpacity="0.85" />
+              <circle cx={cx} cy={cy} r="7" fill="none" stroke="#00F0FF" strokeOpacity="0.32" strokeWidth="0.8" />
+            </g>
+          ))}
+
+          {/* Concentric graduated optic reticle (centered near right-side cyan visor) */}
+          <g transform="translate(1045, 332)">
+            <g className="hud-spin-40">
+              <circle r="76" fill="none" stroke="#00F0FF" strokeOpacity="0.32" strokeWidth="0.9" strokeDasharray="12 6 3 6" />
+              <circle r="58" fill="none" stroke="#F59E0B" strokeOpacity="0.28" strokeWidth="0.75" strokeDasharray="24 14" />
+              <line x1="-88" y1="0" x2="-68" y2="0" stroke="#00F0FF" strokeOpacity="0.65" strokeWidth="1" />
+              <line x1="68" y1="0" x2="88" y2="0" stroke="#00F0FF" strokeOpacity="0.65" strokeWidth="1" />
+              <line x1="0" y1="-88" x2="0" y2="-68" stroke="#00F0FF" strokeOpacity="0.65" strokeWidth="1" />
+              <line x1="0" y1="68" x2="0" y2="88" stroke="#00F0FF" strokeOpacity="0.65" strokeWidth="1" />
+            </g>
+            <g className="hud-spin-rev-56">
+              <circle r="102" fill="none" stroke="#00F0FF" strokeOpacity="0.16" strokeWidth="0.7" strokeDasharray="2 10" />
+            </g>
+            <circle r="3.2" fill="#00F0FF" fillOpacity="0.9" />
+          </g>
+
+          {/* CAD Dimension Leader Callouts */}
+          <g fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace" fontSize="9.5" letterSpacing="1.8">
+            {/* Upper right leader */}
+            <path d="M 1112 276 L 1168 220 L 1368 220" fill="none" stroke="#00F0FF" strokeOpacity="0.52" strokeWidth="0.9" />
+            <circle cx="1112" cy="276" r="2.5" fill="#00F0FF" />
+            <text x="1174" y="212" fill="#7DD3FC">ISO 3952 // KINEMATIC CORE</text>
+            <text x="1174" y="234" fill="#94A3B8" fontSize="8.5">OPTIC LOCK · SYSML v2 SYNC</text>
+
+            {/* Mid-right dynamic X/Y/Z cursor leader */}
+            <path d="M 1126 392 L 1188 430 L 1378 430" fill="none" stroke="#F59E0B" strokeOpacity="0.52" strokeWidth="0.9" />
+            <circle cx="1126" cy="392" r="2.5" fill="#F59E0B" />
+            <text x="1194" y="422" fill="#FCD34D">DOF: 6 · TORSOR SYNC</text>
+            <text x="1194" y="445" fill="#CBD5E1" fontSize="8.5">
+              {`X:${cursorHud.x.toFixed(1)}  Y:${cursorHud.y.toFixed(1)}  Z:${cursorHud.z.toFixed(1)} mm`}
+            </text>
+          </g>
+        </motion.svg>
+
+        {/* Ambient left violet-cyan depth accent */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-[-6%] top-[10%] h-[420px] w-[420px] rounded-full blur-[120px]"
           style={{
             background:
               'radial-gradient(circle, rgba(112,0,255,0.16) 0%, rgba(0,240,255,0.08) 55%, transparent 75%)',
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-[8%] top-[16%] h-[360px] w-[360px] rounded-full blur-[110px]"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(0,240,255,0.16) 0%, rgba(251,191,36,0.09) 60%, transparent 78%)',
           }}
         />
 
@@ -471,7 +609,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-5 top-5 hidden h-5 w-5 border-r border-t border-[#00F0FF]/40 lg:block"
+          className="pointer-events-none absolute right-5 top-5 hidden h-5 w-5 border-r border-t border-[#00F0FF]/45 lg:block"
         />
         <span
           aria-hidden="true"
@@ -479,15 +617,15 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-5 right-5 hidden h-5 w-5 border-b border-r border-white/25 lg:block"
+          className="pointer-events-none absolute bottom-5 right-5 hidden h-5 w-5 border-b border-r border-[#00F0FF]/35 lg:block"
         />
 
-        {/* Real Live Telemetry Floating Pill (Bottom-Right, xl+) */}
+        {/* Real Live Telemetry Floating Pill (Bottom-Right, xl+, unified cockpit tabular-nums) */}
         <motion.div
           initial={{ opacity: 0, x: 18 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.7, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute bottom-8 right-8 z-10 hidden flex-col items-end gap-2 rounded-2xl border border-white/12 bg-[#060c18]/78 px-4 py-3 font-mono text-[10px] text-slate-300 shadow-[0_18px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl xl:flex"
+          className="absolute bottom-8 right-8 z-10 hidden flex-col items-end gap-2 rounded-2xl border border-[#00F0FF]/25 bg-[#060c18]/72 px-4 py-3 font-mono text-[10px] tabular-nums text-slate-300 shadow-[0_18px_48px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl xl:flex"
         >
           <div className="flex items-center gap-2 uppercase tracking-[0.18em]">
             <span
@@ -509,7 +647,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </span>
             <span className="opacity-35">|</span>
             <span>
-              SYSML: <strong className="text-white">7</strong>
+              SYSML: <strong className="text-white">8</strong>
             </span>
             <span className="opacity-35">|</span>
             <span>
@@ -525,7 +663,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Left-weighted Editorial Content */}
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12 lg:py-16">
           <div className="max-w-2xl space-y-7">
-            {/* Crisp Brand Identity Badge */}
+            {/* Crisp Frosted-Glass Brand Identity Badge with Asymmetric Luminous Border */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -535,7 +673,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <motion.div
                 whileHover={{ scale: 1.07, rotate: 5 }}
                 transition={{ type: 'spring', stiffness: 320, damping: 20 }}
-                className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-amber-300/50 bg-[#070d1a]/88 p-2 shadow-[0_0_36px_-6px_rgba(0,245,212,0.55)] backdrop-blur-md"
+                className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#00F0FF]/45 border-r-amber-300/60 border-t-amber-300/60 bg-[#070d1a]/82 p-2 shadow-[0_0_36px_-6px_rgba(0,245,212,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-xl"
               >
                 <img
                   src="/brand-logo.png"
@@ -544,26 +682,29 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
               </motion.div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200 backdrop-blur-md">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00F5D4] shadow-[0_0_8px_#00F5D4]" />
+                <div
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 border-l-[#00F5D4]/75 border-t-amber-300/55 bg-[#060f1d]/72 px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200 shadow-[0_8px_24px_-10px_rgba(0,240,255,0.45)]"
+                  style={{ backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}
+                >
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00F5D4] shadow-[0_0_10px_#00F5D4]" />
                   <span>SI-STUDIO · DÉVELOPPEMENT DE RYAD YAZIDI</span>
                 </div>
                 <div className="font-mono text-[11px] text-slate-300/90">
-                  Atelier d’Ingénierie · ISO 3952 · SysML Studio · System Design · SI-Spark IA
+                  Atelier d’Ingénierie · ISO 3952 · SysML Studio v2 · System Design · SI-Spark IA
                 </div>
               </div>
             </motion.div>
 
-            {/* Headline & Clear Creation Promise */}
+            {/* Headline with Animated Metallic Shimmer */}
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
               className="space-y-4"
             >
-              <h1 className="font-display text-4xl font-bold leading-[1.03] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.9)] sm:text-5xl lg:text-[62px]">
+              <h1 className="font-display text-4xl font-bold leading-[1.03] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)] sm:text-5xl lg:text-[62px]">
                 Concevez vos{' '}
-                <span className="bg-gradient-to-r from-[#00F5D4] via-sky-300 to-amber-300 bg-clip-text text-transparent">
+                <span className="hero-metallic-shimmer">
                   systèmes d’ingénierie
                 </span>{' '}
                 de zéro.
@@ -571,13 +712,13 @@ export const HomePage: React.FC<HomePageProps> = ({
               <p className="max-w-xl text-[15px] leading-relaxed text-slate-200/95 sm:text-lg">
                 Une plateforme unifiée pour <strong className="text-white">créer, simuler et auditer</strong> vos propres modèles — sans démos imposées :{' '}
                 <span className="font-semibold text-[#00F5D4]">20 liaisons ISO 3952</span>,{' '}
-                <span className="font-semibold text-emerald-300">7 diagrammes SysML + Copilot Gemini</span>,{' '}
+                <span className="font-semibold text-emerald-300">8 diagrammes SysML v1.6/v2 + Copilot Gemini</span>,{' '}
                 <span className="font-semibold text-sky-300">System Design 2D/3D</span> et la forge IA{' '}
                 <span className="font-semibold text-[#2ee59d]">SI-Spark</span>.
               </p>
             </motion.div>
 
-            {/* Primary Uniform Action Bar */}
+            {/* Cyber-Industrial High-Precision Action Bar (Primary Sweep CTA + Corner-Bracket Glass Buttons) */}
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
@@ -586,10 +727,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               <motion.button
                 type="button"
-                whileHover={{ y: -2, scale: 1.015 }}
+                whileHover={{ y: -2, scale: 1.018 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => onStartBlankBuilder()}
-                className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#00F5D4] via-cyan-300 to-sky-300 px-6 text-sm font-bold text-slate-950 shadow-[0_12px_36px_-8px_rgba(0,245,212,0.65)] transition hover:brightness-105 cursor-pointer"
+                className="hero-cta-primary inline-flex h-12 items-center gap-2.5 rounded-xl px-6 text-sm font-bold text-slate-950 transition cursor-pointer"
               >
                 <FilePlus2 className="h-4 w-4 shrink-0" />
                 <span>Nouveau schéma ISO</span>
@@ -601,7 +742,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => onNavigate('modeling')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-[#00F0FF]/55 bg-gradient-to-r from-[#06182c]/92 via-[#0A1128]/92 to-[#190a36]/92 px-5 text-sm font-bold text-white shadow-[0_12px_34px_-10px_rgba(0,240,255,0.55)] backdrop-blur-md transition hover:border-[#00F0FF] cursor-pointer"
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white cursor-pointer"
               >
                 <Layers className="h-4 w-4 shrink-0 text-[#00F0FF]" />
                 <span>Advanced Modeling</span>
@@ -615,7 +756,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => handlePillarAction('spark')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-[#0a3c2a]/92 via-[#0f5b40]/92 to-[#147452]/92 px-5 text-sm font-bold text-white shadow-[0_12px_34px_-10px_rgba(32,184,121,0.65)] backdrop-blur-md transition hover:border-amber-300/75 cursor-pointer"
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl border-emerald-400/45 px-5 text-sm font-bold text-emerald-100 cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-amber-200" />
                 <span>SI-Spark IA</span>
@@ -626,7 +767,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => onNavigate('sysml-home')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/18 bg-[#081120]/82 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-teal-300/60 hover:bg-[#0c1a2e] cursor-pointer"
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white cursor-pointer"
               >
                 <Boxes className="h-4 w-4 shrink-0 text-emerald-300" />
                 <span>SysML Studio</span>
@@ -637,30 +778,30 @@ export const HomePage: React.FC<HomePageProps> = ({
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => onNavigate('system-design')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/18 bg-[#081120]/82 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-sky-300/60 hover:bg-[#0c1a2e] cursor-pointer"
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white cursor-pointer"
               >
                 <Network className="h-4 w-4 shrink-0 text-sky-300" />
                 <span>System Design</span>
               </motion.button>
             </motion.div>
 
-            {/* Concise Honest Session Strip */}
+            {/* Unified Cockpit Telemetry Strip (monospace tabular-nums) */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.65, delay: 0.32 }}
-              className="flex flex-wrap items-center gap-2.5 pt-1 font-mono text-[11px]"
+              className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[10.5px] tabular-nums"
             >
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3 py-1 text-slate-300 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#060c18]/72 px-3 py-1.5 text-slate-200 backdrop-blur-xl">
                 <Layers className="h-3.5 w-3.5 text-[#00F5D4]" />
                 {openTabCount} onglet{openTabCount > 1 ? 's' : ''} actif{openTabCount > 1 ? 's' : ''}
               </span>
 
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 backdrop-blur-md ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 backdrop-blur-xl ${
                   hasGeminiKey
                     ? 'border-emerald-400/40 bg-emerald-950/55 text-emerald-200'
-                    : 'border-amber-300/35 bg-amber-950/35 text-amber-200'
+                    : 'border-amber-300/35 bg-[#0a1019]/75 text-amber-200'
                 }`}
               >
                 <Zap className="h-3.5 w-3.5" />
@@ -670,7 +811,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuthModal}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-slate-200 backdrop-blur-md transition hover:border-cyan-400/55 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-[#060c18]/72 px-3 py-1.5 text-slate-200 backdrop-blur-xl transition hover:border-[#00F0FF]/55 hover:text-white cursor-pointer"
               >
                 <Cloud className="h-3.5 w-3.5 text-sky-300" />
                 {isAuthenticated && userDisplayName
@@ -682,7 +823,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenConsole}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-slate-200 backdrop-blur-md transition hover:border-emerald-400/55 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-[#060c18]/72 px-3 py-1.5 text-slate-200 backdrop-blur-xl transition hover:border-emerald-400/55 hover:text-white cursor-pointer"
                 >
                   <Terminal className="h-3.5 w-3.5 text-emerald-300" />
                   Muse CLI &amp; IDE
@@ -691,9 +832,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             </motion.div>
 
             {/* Subtle Neural Mesh Interaction Hint */}
-            <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-slate-400/90">
+            <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-slate-400/90 tabular-nums">
               <span className="h-1.5 w-1.5 rounded-full bg-[#00F0FF] shadow-[0_0_8px_#00F0FF]" />
-              <span>Déplacez le curseur pour interagir avec le maillage · Clic = onde cinétique</span>
+              <span>
+                Curseur = parallaxe 3D &amp; maillage ({cursorHud.x.toFixed(0)}, {cursorHud.y.toFixed(0)}) · Clic = onde cinétique
+              </span>
             </div>
           </div>
         </div>
@@ -709,7 +852,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             {[
               { val: '20', unit: 'ISO 3952', sub: 'Liaisons normalisées & Grübler 3D', accent: 'text-[#00F0FF]' },
               { val: 'BVH-CSG', unit: '3D PRO', sub: 'Esquisse 2D, ∪ / − / ∩ & Perçage ISO', accent: 'text-violet-300' },
-              { val: '7', unit: 'SYSML', sub: 'BDD, IBD, REQ, STM, SEQ, UC, ACT', accent: 'text-emerald-300' },
+              { val: '8', unit: 'SYSML v2', sub: 'BDD, IBD, REQ, PAR, STM, SEQ, UC, ACT', accent: 'text-emerald-300' },
               { val: `${totalProviders}`, unit: 'PROVIDERS IA', sub: apiOnline ? `API Express 5 · ${backendHealth?.latencyMs ?? 0} ms` : 'Mode analytique local 0 ms', accent: 'text-amber-300' },
             ].map((k) => (
               <div key={k.unit} className="px-5 py-4">

@@ -603,8 +603,193 @@ input[type="range"].hud-slider::-moz-range-thumb {
 .hero-hud-scanline {
   animation: starkScanline 9s linear infinite;
 }
+
+/* ============================================================================
+ * V13 AAA TECHNO-DESIGN: IRON MAN SPATIAL HUD & DOOM SANCTUM FULL-BLEED
+ * (Strictly GPU-composited transform / opacity / backdrop-filter for 60 FPS)
+ * ========================================================================== */
+@keyframes hudSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes hudSpinRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes hudArmorLaserScan {
+  0% { transform: translate3d(0, -18%, 0); opacity: 0; }
+  8% { opacity: 0.92; }
+  46% { transform: translate3d(0, 108%, 0); opacity: 0.85; }
+  54% { opacity: 0; }
+  100% { transform: translate3d(0, 108%, 0); opacity: 0; }
+}
+@keyframes hudWireframePulse {
+  0%, 54%, 100% { opacity: 0; }
+  14%, 42% { opacity: 0.24; }
+}
+@keyframes metallicShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes ctaSweep {
+  0% { transform: translate3d(-135%, 0, 0) skewX(-22deg); }
+  100% { transform: translate3d(260%, 0, 0) skewX(-22deg); }
+}
+@keyframes doomGodraySway {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-18deg) scaleX(1); opacity: 0.24; }
+  50% { transform: translate3d(2.5%, 1.2%, 0) rotate(-15.5deg) scaleX(1.08); opacity: 0.42; }
+}
+@keyframes doomConicOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes doomVisionScan {
+  0% { transform: translate3d(0, 0%, 0); opacity: 0.95; }
+  50% { transform: translate3d(0, 100%, 0); opacity: 0.95; }
+  100% { transform: translate3d(0, 0%, 0); opacity: 0.95; }
+}
+
+.hud-spin-40 {
+  animation: hudSpinSlow 40s linear infinite;
+  transform-origin: center;
+}
+.hud-spin-rev-56 {
+  animation: hudSpinRev 56s linear infinite;
+  transform-origin: center;
+}
+.hud-armor-laser {
+  animation: hudArmorLaserScan 8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+.hud-wireframe-reveal {
+  animation: hudWireframePulse 8s ease-in-out infinite;
+  will-change: opacity;
+}
+.hero-metallic-shimmer {
+  background-image: linear-gradient(
+    112deg,
+    #00f5d4 0%,
+    #7dd3fc 24%,
+    #ffffff 42%,
+    #38bdf8 56%,
+    #fbbf24 78%,
+    #00f5d4 100%
+  );
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: metallicShimmer 7.5s ease-in-out infinite;
+}
+.hero-cta-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(100deg, #00f5d4 0%, #00d2f5 52%, #00bbf9 100%);
+  box-shadow:
+    0 0 30px rgba(0, 245, 212, 0.36),
+    0 12px 32px -10px rgba(0, 187, 249, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+.hero-cta-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+  transform: translate3d(-145%, 0, 0) skewX(-22deg);
+  pointer-events: none;
+}
+.hero-cta-primary:hover::after {
+  animation: ctaSweep 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Secondary cyber-industrial glassmorphism buttons with 6px precision corner brackets */
+.cyber-corner-btn {
+  position: relative;
+  background: rgba(10, 18, 28, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.cyber-corner-btn::before,
+.cyber-corner-btn::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+  opacity: 0.72;
+}
+.cyber-corner-btn::before {
+  top: 2px;
+  left: 2px;
+  border-top: 1.5px solid rgba(0, 240, 255, 0.72);
+  border-left: 1.5px solid rgba(0, 240, 255, 0.72);
+}
+.cyber-corner-btn::after {
+  bottom: 2px;
+  right: 2px;
+  border-bottom: 1.5px solid rgba(0, 240, 255, 0.72);
+  border-right: 1.5px solid rgba(0, 240, 255, 0.72);
+}
+.cyber-corner-btn:hover {
+  border-color: rgba(0, 240, 255, 0.55);
+  background: rgba(12, 24, 38, 0.78);
+  box-shadow: 0 0 24px -8px rgba(0, 240, 255, 0.42);
+}
+.cyber-corner-btn:hover::before,
+.cyber-corner-btn:hover::after {
+  opacity: 1;
+  border-color: #00f0ff;
+}
+
+/* DOOM Sanctum volumetric god-rays & rotating conic active border */
+.doom-godray-a {
+  animation: doomGodraySway 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.doom-godray-b {
+  animation: doomGodraySway 19s ease-in-out infinite reverse;
+  will-change: transform, opacity;
+}
+.doom-conic-ring {
+  animation: doomConicOrbit 9s linear infinite;
+  will-change: transform;
+}
+.doom-vision-laser {
+  animation: doomVisionScan 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+.doom-hex-badge {
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+}
+
+/* Crisp Lucidchart-inspired light canvas theme option for SysML Studio */
+.sysml-lucid-canvas {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px, 80px 80px, 80px 80px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-hud-scanline { animation: none; display: none; }
+  .hero-hud-scanline,
+  .hud-spin-40,
+  .hud-spin-rev-56,
+  .hud-armor-laser,
+  .hud-wireframe-reveal,
+  .hero-metallic-shimmer,
+  .doom-godray-a,
+  .doom-godray-b,
+  .doom-conic-ring,
+  .doom-vision-laser {
+    animation: none !important;
+  }
 }
 
 /* Clean print formatting for technical report PDF export */

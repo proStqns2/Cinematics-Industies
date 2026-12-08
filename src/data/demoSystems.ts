@@ -1722,12 +1722,15 @@ export const DEMO_FOUR_BAR: MechaProject = {
 
 import { REMARKABLE_EXTRA_DEMOS } from './remarkableDemos';
 
+import { REFERENCE_MECHANISMS_6 } from '../resources/kinematics-library';
+
 export const DEMO_SYSTEMS: MechaProject[] = [
   DEMO_SLIDER_CRANK,
   DEMO_SCREW_GRIPPER,
   DEMO_PLANETARY_GEAR,
   DEMO_FOUR_BAR,
   ...REMARKABLE_EXTRA_DEMOS,
+  ...REFERENCE_MECHANISMS_6.map((m) => m.build()),
 ];
 
 export {

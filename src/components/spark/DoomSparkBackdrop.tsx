@@ -184,39 +184,39 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="doom-shell relative min-h-full overflow-x-clip bg-[#07110e] text-[#E6EDF3]"
+      className="doom-shell relative min-h-[100vh] w-full overflow-x-clip bg-[#020604] text-[#E6EDF3]"
     >
-      {/* Full-bleed seamless fixed backdrop scoped while SI-Spark is mounted */}
+      {/* True 100vw x 100vh full-bleed seamless fixed backdrop (Trône DOOM / Latveria Sanctum) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 top-14 z-0 overflow-hidden select-none"
+        className="pointer-events-none fixed inset-0 z-0 h-screen w-screen overflow-hidden select-none"
       >
         <div className="relative h-full w-full overflow-hidden">
-          {/* Base architectural emerald-obsidian radial gradient */}
+          {/* Base architectural emerald-obsidian-gold radial gradient */}
           <div
             className="absolute inset-0"
             style={{
               background:
                 activePreset === 'inferno'
-                  ? 'radial-gradient(ellipse 85% 65% at 50% 45%, #23160c 0%, #100c0a 56%, #07080a 100%)'
-                  : 'radial-gradient(ellipse 85% 65% at 50% 35%, #113227 0%, #091713 55%, #050b09 100%)',
+                  ? 'radial-gradient(ellipse 90% 70% at 50% 42%, #24160a 0%, #0d0907 56%, #020403 100%)'
+                  : 'radial-gradient(ellipse 90% 70% at 50% 30%, #07291b 0%, #03120b 52%, #020604 100%)',
             }}
           />
 
           {doomBgOn && norm > 0.01 && (
             <>
-              {/* 1. Full-bleed crystal-clear stained-glass artwork (no grayscale crushing!) */}
+              {/* 1. Full-bleed crystal-clear stained-glass & throne artwork (deep cinema grading) */}
               <div
-                className="absolute -inset-3 transition-[opacity,transform] duration-300 ease-out"
+                className="absolute -inset-4 transition-[opacity,transform] duration-300 ease-out"
                 style={{
                   opacity: imgOpacity,
                   filter:
                     activePreset === 'inferno'
-                      ? 'saturate(1.08) sepia(0.24) hue-rotate(-14deg) brightness(0.94) contrast(1.06)'
+                      ? 'saturate(1.12) sepia(0.24) hue-rotate(-14deg) brightness(0.92) contrast(1.09)'
                       : activePreset === 'cathedral'
-                        ? 'saturate(1.06) brightness(0.92) contrast(1.06)'
-                        : 'saturate(1.08) brightness(0.95) contrast(1.05)',
-                  transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.025)`,
+                        ? 'saturate(1.1) brightness(0.92) contrast(1.09)'
+                        : 'saturate(1.14) brightness(0.94) contrast(1.08)',
+                  transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.035)`,
                 }}
               >
                 <img
@@ -226,45 +226,79 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                 />
               </div>
 
-              {/* 2. Subtle atmospheric emerald-gold dust motes floating in the light shafts */}
+              {/* 1B. Diagonal volumetric God-Rays filtering from stained glass (emerald & antique gold #D4AF37) */}
+              {!reducedMotion && animPlaying && animQuality !== 'low' && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden mix-blend-screen">
+                  <div
+                    className="doom-godray-a absolute -top-[28%] left-[12%] h-[155%] w-[26%] blur-[46px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(16,185,129,0.34) 0%, rgba(212,175,55,0.12) 48%, transparent 86%)',
+                    }}
+                  />
+                  <div
+                    className="doom-godray-b absolute -top-[24%] right-[16%] h-[150%] w-[22%] blur-[52px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(212,175,55,0.28) 0%, rgba(16,185,129,0.18) 46%, transparent 84%)',
+                    }}
+                  />
+                  <div
+                    className="doom-godray-a absolute -top-[30%] left-[44%] h-[145%] w-[15%] blur-[38px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(46,229,157,0.28) 0%, rgba(16,185,129,0.08) 54%, transparent 84%)',
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* 2. Arcane-tech floating golden & emerald embers with mouse parallax */}
               <DoomInfernoCanvas
                 enabled={doomBgOn && !reducedMotion && animQuality !== 'low'}
                 playing={animPlaying && !reducedMotion}
                 intensity={Math.round(
-                  Math.max(14, intensity) *
-                    (animQuality === 'high' ? 0.42 : animQuality === 'medium' ? 0.26 : 0.12)
+                  Math.max(18, intensity) *
+                    (animQuality === 'high' ? 0.52 : animQuality === 'medium' ? 0.34 : 0.16)
                 )}
                 style={canvasStyle}
                 workerLoad={workerLoad}
               />
 
-              {/* 3. Light balanced atmospheric scrim — preserves bright vivid glass while keeping cards legible */}
+              {/* 3. Smart calibrated WCAG AAA scrim — keeps upper/side throne majestic while grounding central inputs */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
                     activePreset === 'inferno'
-                      ? 'linear-gradient(180deg, rgba(10,8,6,0.34) 0%, rgba(12,10,8,0.14) 38%, rgba(8,8,10,0.54) 100%)'
-                      : 'linear-gradient(180deg, rgba(5,12,10,0.36) 0%, rgba(6,16,13,0.12) 40%, rgba(5,10,9,0.52) 100%)',
+                      ? 'linear-gradient(180deg, rgba(2,6,4,0.28) 0%, rgba(10,8,5,0.12) 28%, rgba(2,6,4,0.68) 100%)'
+                      : 'linear-gradient(180deg, rgba(2,6,4,0.30) 0%, rgba(3,18,11,0.10) 28%, rgba(2,6,4,0.66) 100%)',
                 }}
               />
-
-              {/* 4. Soft edge vignette for seamless framing on ultra-wide monitors */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 82% 72% at 50% 42%, transparent 32%, rgba(4,9,8,0.46) 100%)',
+                    'radial-gradient(ellipse 58% 48% at 50% 72%, rgba(2,6,4,0.52) 0%, transparent 72%)',
                 }}
               />
 
-              {/* 5. Controlled antique-gold / emerald horizon accent responding to worker load */}
+              {/* 4. Ultra-wide soft edge vignette */}
               <div
-                className="absolute inset-x-0 bottom-0 h-36 transition-opacity duration-500"
+                className="absolute inset-0"
                 style={{
-                  opacity: Math.min(0.45, (0.12 + workerLoad * 0.35) * norm),
                   background:
-                    'radial-gradient(ellipse 65% 100% at 50% 100%, rgba(8,122,80,0.34), rgba(168,138,80,0.08) 56%, transparent 82%)',
+                    'radial-gradient(ellipse 88% 78% at 50% 36%, transparent 36%, rgba(2,6,4,0.58) 100%)',
+                }}
+              />
+
+              {/* 5. Controlled antique-gold (#D4AF37) / emerald (#10B981) horizon accent */}
+              <div
+                className="absolute inset-x-0 bottom-0 h-40 transition-opacity duration-500"
+                style={{
+                  opacity: Math.min(0.55, (0.16 + workerLoad * 0.38) * norm),
+                  background:
+                    'radial-gradient(ellipse 68% 100% at 50% 100%, rgba(16,185,129,0.34), rgba(212,175,55,0.12) 56%, transparent 82%)',
                 }}
               />
             </>
