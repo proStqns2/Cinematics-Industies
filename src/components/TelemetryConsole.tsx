@@ -25,6 +25,7 @@ import type {
   WorkshopId,
 } from '../types/mecha';
 import { JOINT_TYPE_LIST } from '../utils/mechanicalCalc';
+import { executeMuseCliCommand } from '../core/backend/MuseCLI';
 
 export const MUSE_INSTALL_PS1 = 'irm https://dev.meta.ai/install.ps1 | iex';
 export const ANTIGRAVITY_INSTALL_PS1 = 'irm https://antigravity.google/cli/install.ps1 | iex';
@@ -77,8 +78,13 @@ interface TelemetryConsoleProps {
   auditReport?: SysMLAuditReport;
   geminiConfig?: GeminiConfig;
   onSelectWorkshop?: (id: WorkshopId) => void;
+  onOpenAdvancedModeling?: (subTab?: 'sicad' | 'ide3d') => void;
   onRunSparkPrompt?: (prompt: string) => void;
   onOpenApiModal?: () => void;
+  onApplyProject?: (project: MechaProject, reason?: string) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onSaveCloud?: () => Promise<void> | void;
 }
 
 const AGENT_COLORS: Record<TelemetryLog['agent'], string> = {
@@ -113,7 +119,7 @@ const INITIAL_CLI_ENTRIES: CliEntry[] = [
   {
     id: 'boot-3',
     kind: 'muted',
-    text: 'Commandes intégrées : help · status · analyze · joints · sysml audit · api health · open <atelier> · spark <prompt> · clear',
+    text: 'Commandes : help · status · solve --fmd · sync --iso-sysml · audit --tipe · export --step|--svg|--xmi|--pdf|--json · room --create|--join · agent --run · save --local|--cloud · undo|redo · clear',
   },
 ];
 
@@ -156,8 +162,13 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
   auditReport,
   geminiConfig,
   onSelectWorkshop,
+  onOpenAdvancedModeling,
   onRunSparkPrompt,
   onOpenApiModal,
+  onApplyProject,
+  onUndo,
+  onRedo,
+  onSaveCloud,
 }) => {
   const [tab, setTab] = useState<'telemetry' | 'muse' | 'antigravity'>('telemetry');
   const [cliEntries, setCliEntries] = useState<CliEntry[]>(INITIAL_CLI_ENTRIES);
@@ -245,6 +256,69 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
           text: 'Dans SI-STUDIO, utilisez directement les commandes locales ci-dessous (tapez "help").',
         },
       ]);
+      return;
+    }
+
+    // Route unified SI-STUDIO v12 commands through decoupled real MuseCLI engine
+    const firstTok = lower.split(/\s+/)[0] || '';
+    const v12Handled = new Set([
+      'help',
+      '?',
+      'status',
+      'solve',
+      'param',
+      'sync',
+      'audit',
+      'export',
+      'room',
+      'agent',
+      'save',
+      'snapshots',
+      'undo',
+      'redo',
+      'history',
+    ]);
+    if (
+      v12Handled.has(firstTok) ||
+      lower === 'open modeling' ||
+      lower === 'open sicad' ||
+      lower === 'open si-cad' ||
+      lower === 'open cad' ||
+      lower === 'open ide3d' ||
+      lower === 'open ide' ||
+      lower === 'open csharp'
+    ) {
+      setCliBusy(true);
+      try {
+        const result = await executeMuseCliCommand(normalized, {
+          project,
+          analysis,
+          auditReport,
+          geminiConfig,
+          onSelectWorkshop,
+          onOpenAdvancedModeling,
+          onOpenApiModal,
+          onRunSparkPrompt,
+          onApplyProject,
+          onUndo,
+          onRedo,
+          onSaveCloud,
+        });
+        if (result.clearTerminal) {
+          setCliEntries([]);
+        } else if (result.lines.length > 0) {
+          pushCli(result.lines);
+        }
+      } catch (err) {
+        pushCli([
+          {
+            kind: 'err',
+            text: `Erreur Muse CLI : ${err instanceof Error ? err.message : 'erreur inattendue'}`,
+          },
+        ]);
+      } finally {
+        setCliBusy(false);
+      }
       return;
     }
 

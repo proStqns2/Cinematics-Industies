@@ -1412,67 +1412,64 @@ export const SysMLFullDiagramStudio: React.FC<SysMLFullDiagramStudioProps> = ({
   const selActNode = mode === 'act' && selectedId ? bundle.act.nodes.find((n) => n.id === selectedId) : null;
   const selActEdge = mode === 'act' && selectedEdgeId ? bundle.act.flows.find((f) => f.id === selectedEdgeId) : null;
 
+  const hasRightPanel = Boolean(
+    codeDrawerOpen || selStmNode || selStmEdge || selUcNode || selUcEdge || selActNode || selActEdge
+  );
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#050912]">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#080f1f] px-4 py-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-300 ring-1 ring-cyan-400/40">
-              {metaTitle.badge}
-            </span>
-            <h2 className="text-sm font-bold text-white">{metaTitle.title}</h2>
-          </div>
-          <p className="text-[11px] text-slate-400">{metaTitle.sub}</p>
+    <div className="flex h-full min-h-0 flex-col bg-[#030508]">
+      {/* Slim 36px Action Strip */}
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#060910] px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[#00F5D4]">
+            {metaTitle.badge}
+          </span>
+          <span className="truncate text-xs font-medium text-slate-200">{metaTitle.title}</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleStartBlank}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20"
-          >
-            <FilePlus2 className="h-3.5 w-3.5" />
-            Vierge
-          </button>
-          <button
-            type="button"
-            onClick={handleDeriveFromMech}
-            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/12 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Dériver du mécanisme
-          </button>
+        <div className="flex shrink-0 items-center gap-1">
           {mode === 'stm' && (
             <button
               type="button"
               onClick={() => (simStateId ? setSimStateId(null) : startStmSim())}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[10.5px] font-semibold cursor-pointer ${
                 simStateId
                   ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
                   : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
               }`}
             >
-              {simStateId ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              {simStateId ? 'Arrêter simu' : 'Simuler états'}
-            </button>
-          )}
-          {onOpenSpark && (
-            <button
-              type="button"
-              onClick={onOpenSpark}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900/60"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              Générer IA
+              {simStateId ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              {simStateId ? 'Stop' : 'Simuler'}
             </button>
           )}
           <button
             type="button"
-            onClick={() => setCodeDrawerOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/45"
+            onClick={handleDeriveFromMech}
+            title="Dériver depuis les solides & liaisons ISO"
+            className="inline-flex h-6 items-center gap-1 rounded border border-white/10 bg-white/[0.03] px-2 text-[10.5px] text-slate-200 hover:bg-white/10 cursor-pointer"
           >
-            <Code2 className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3 w-3 text-cyan-300" />
+            Dériver
+          </button>
+          <button
+            type="button"
+            onClick={handleStartBlank}
+            title="Diagramme vierge"
+            className="inline-flex h-6 items-center gap-1 rounded border border-white/10 bg-white/[0.03] px-2 text-[10.5px] text-slate-300 hover:bg-white/10 cursor-pointer"
+          >
+            <FilePlus2 className="h-3 w-3 text-amber-300" />
+            Vierge
+          </button>
+          <button
+            type="button"
+            onClick={() => setCodeDrawerOpen((v) => !v)}
+            className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[10.5px] cursor-pointer ${
+              codeDrawerOpen
+                ? 'border-[#00F5D4]/50 bg-[#00F5D4]/15 text-[#00F5D4]'
+                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <Code2 className="h-3 w-3" />
             Code
           </button>
           <button
@@ -1481,24 +1478,21 @@ export const SysMLFullDiagramStudio: React.FC<SysMLFullDiagramStudioProps> = ({
               downloadText(codeOutput.mermaid, `${project.id || 'si-studio'}-${mode}.mmd`);
               onNotify(`Export Mermaid (${mode.toUpperCase()}) téléchargé.`);
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#00F5D4] px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-cyan-300"
+            className="inline-flex h-6 items-center gap-1 rounded border border-white/10 bg-white/[0.03] px-2 font-mono text-[10px] text-slate-200 hover:bg-white/10 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3 w-3" />
             .mmd
           </button>
         </div>
       </div>
 
-      {/* Body: Left Palette | Center React Flow | Right Inspector */}
+      {/* Body: Compact Left Palette | Full-Bleed React Flow | Contextual Inspector */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Creation Palette */}
-        <aside className="w-56 shrink-0 space-y-2.5 overflow-y-auto border-r border-slate-800 bg-[#070d1b] p-3">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-            Palette d’éléments
+        {/* Compact Left Creation Palette */}
+        <aside className="w-44 shrink-0 space-y-2 overflow-y-auto border-r border-white/[0.07] bg-[#060910] p-2.5">
+          <div className="px-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-slate-500">
+            Ajouter
           </div>
-          <p className="text-[10px] leading-snug text-slate-500">
-            Cliquez pour ajouter un nœud, puis tirez un fil entre ses poignées vert-cyan pour relier.
-          </p>
 
           {mode === 'stm' && (
             <div className="space-y-1.5">
@@ -1620,8 +1614,9 @@ export const SysMLFullDiagramStudio: React.FC<SysMLFullDiagramStudioProps> = ({
           </ReactFlow>
         </div>
 
-        {/* Right Property Inspector / Code Drawer */}
-        <aside className="w-72 shrink-0 space-y-3 overflow-y-auto border-l border-slate-800 bg-[#070d1b] p-3">
+        {/* Contextual Right Inspector / Code Drawer (hidden until needed) */}
+        {hasRightPanel && (
+        <aside className="w-72 shrink-0 space-y-3 overflow-y-auto border-l border-white/10 bg-[#070b13] p-3">
           {codeDrawerOpen ? (
             <>
               <div className="flex items-center justify-between">
@@ -1802,20 +1797,9 @@ export const SysMLFullDiagramStudio: React.FC<SysMLFullDiagramStudioProps> = ({
                 Flux d’objet animé (pointillés)
               </label>
             </div>
-          ) : (
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
-              <div className="font-semibold text-slate-200">Inspecteur SysML</div>
-              <p className="mt-1 text-[11px] leading-relaxed">
-                Sélectionnez un nœud ou une flèche sur le canvas pour modifier son nom, ses gardes, ses actions ou sa couleur.
-              </p>
-              <div className="mt-3 space-y-1 border-t border-slate-800 pt-2 font-mono text-[10px] text-slate-400">
-                <div>• Nœuds : {rfNodes.length}</div>
-                <div>• Relations : {rfEdges.length}</div>
-                <div>• Sauvegarde auto : locale</div>
-              </div>
-            </div>
-          )}
+          ) : null}
         </aside>
+        )}
       </div>
     </div>
   );

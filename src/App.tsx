@@ -55,6 +55,8 @@ import {
 } from './extensions/design-system/SiPrimitives';
 import { EngineeringOverviewStrip } from './extensions/home/EngineeringOverviewStrip';
 import { LivePresenceBar } from './live/LivePresenceBar';
+import { useSIStudioStore } from './core/store/useSIStudioStore';
+import { persistenceManager } from './core/backend/persistenceManager';
 import type { SparkStudioMode } from './components/workshops/CinematicsSparkWorkshop';
 import {
   fetchUserProfile,
@@ -321,6 +323,45 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  // Unified Central Store Bridge (Zustand + Zundo + IndexedDB offline-first queue)
+  useEffect(() => {
+    useSIStudioStore.getState().hydrateFromMechaProject(project, { silent: true });
+  }, [project]);
+
+  useEffect(() => {
+    useSIStudioStore.getState().setActiveWorkshop(activeWorkshop);
+  }, [activeWorkshop]);
+
+  useEffect(() => {
+    useSIStudioStore.getState().setCloudContext({
+      userId,
+      workspaceId: activeWorkspaceId,
+      cloudProjectRowId: activeTab.cloudId ?? null,
+    });
+  }, [userId, activeWorkspaceId, activeTab.cloudId]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      persistenceManager
+        .flushPendingCloudSync()
+        .then(({ flushed, remaining }) => {
+          useSIStudioStore.getState().setPersistenceMeta({ pendingCount: remaining });
+          if (flushed > 0) {
+            pushLog(
+              'SYSTEM',
+              'success',
+              `Sync hors-ligne Supabase : ${flushed} projet(s) synchronisé(s).`
+            );
+          }
+        })
+        .catch(() => {
+          // retry on next reconnect
+        });
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [pushLog]);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -979,7 +1020,7 @@ export const App: React.FC = () => {
     activeWorkshop !== 'spark' &&
     activeWorkshop !== 'modeling' &&
     activeWorkshop !== 'workspace' &&
-    activeWorkshop !== 'sysml-home';
+    !isSysmlWorkspace;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100">
@@ -1499,7 +1540,14 @@ export const App: React.FC = () => {
           auditReport={auditReport}
           geminiConfig={geminiConfig}
           onSelectWorkshop={handleSelectWorkshop}
+          onOpenAdvancedModeling={handleOpenAdvancedModeling}
           onOpenApiModal={() => setApiModalOpen(true)}
+          onApplyProject={(updatedProject, reason) => {
+            setProject(updatedProject, true);
+            if (reason) pushLog('SYSTEM', 'success', reason);
+          }}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
           onRunSparkPrompt={(promptText) => {
             setSparkCliPrompt(promptText);
             handleOpenSparkMode('forge');

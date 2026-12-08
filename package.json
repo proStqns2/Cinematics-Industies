@@ -13,6 +13,8 @@
     "test:express": "node --test tests/v6-express-and-solvers.test.mjs",
     "test:v8": "node --test tests/v8-sysml-copilot-and-llm.test.mjs",
     "test:v10": "node --test tests/v10-sicad-and-ide3d.test.mjs",
+    "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
+    "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
     "typecheck": "tsc -b --noEmit",
     "nx:projects": "nx show projects",
     "nx:typecheck": "nx run si-studio-web:typecheck",
@@ -43,6 +45,7 @@
     "express": "^5.3.0",
     "framer-motion": "^15.0.1",
     "helmet": "^8.3.0",
+    "idb-keyval": "^6.3.0",
     "katex": "^0.16.21",
     "lucide-react": "^0.511.0",
     "mathjs": "^15.3.0",
@@ -55,7 +58,9 @@
     "three-bvh-csg": "^0.0.19",
     "three-mesh-bvh": "^0.10.0",
     "yjs": "^13.6.33",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zundo": "^2.3.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.4",

@@ -100,7 +100,7 @@ const SYSML_ITEMS: Array<{
   desc: string;
   Icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'sysml-home', code: 'lab', label: 'SysML Lab (7 diag.)', desc: 'Cockpit, traçabilité & exports Zod', Icon: LayoutDashboard },
+  { id: 'sysml-home', code: 'studio', label: 'Studio SysML', desc: 'Canevas direct · 7 diagrammes', Icon: LayoutDashboard },
   { id: 'sysml-req', code: 'req', label: 'Exigences', desc: 'Cahier des charges & matrice', Icon: ClipboardCheck },
   { id: 'sysml-bdd', code: 'bdd', label: 'Définition Blocs', desc: 'Hiérarchie & paramètres', Icon: Boxes },
   { id: 'sysml-ibd', code: 'ibd', label: 'Flux MEI (ibd)', desc: 'Chaînes énergie / info animées', Icon: Workflow },
