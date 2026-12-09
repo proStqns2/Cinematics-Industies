@@ -6,7 +6,7 @@
  * ============================================================================
  */
 
-import { CAD_MATERIALS, type CadFeaturePart } from './siCadSchema';
+import { CAD_MATERIALS, type CadFeaturePart } from '../model/siCadSchema';
 
 export interface RigidBodyState3D {
   id: string;

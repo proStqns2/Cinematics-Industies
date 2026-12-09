@@ -4,6 +4,14 @@
 >
 > **Développement de RYAD YAZIDI** · Déploiement production : [`https://cinematics-industies.vercel.app`](https://cinematics-industies.vercel.app)
 
+### Nouveautés majeures V15 (refonte radicale de l'onglet `SI-CAD`)
+- **Architecture décomposée (fin du monolithe) :** `SiCadStudio.tsx` passe de **2 719 lignes à ~590** lignes d'orchestration. Domaine, état, actions, hooks, géométrie, vues et panneaux sont isolés dans `model/`, `state/`, `actions/`, `hooks/`, `geometry/`, `viewport/`, `sketch/`, `graph/`, `api/`, `blender/`, `panels/` — une seule implémentation de la géométrie, partagée avec `IDE Pro 3D` (zéro duplication de code).
+- **Nouvelle expérience CAO :** ruban unique à 2 rangées (pièce · contrainte · import · export 10 formats · booléens CSG · perçage ISO M3–M24 · symétrie · undo/redo · rendu PBR/Fil/X-Ray/Zebra/Dépouille/GLSL · coupe · éclaté · copilote), dock gauche (arbre, contraintes, variables, **historique étiqueté**, télémétrie honnête), dock central (sélecteur vertical façon Blender, viewport, esquisse, graphe, code, timeline avec rollback, KPI) et dock droit à 4 onglets (Propriétés · Masse/Audit · IA · Blender).
+- **Historique par fonction :** chaque mutation est nommée (« Perçage ISO M8 · Bride », « Union CSG · Pignon »), 60 niveaux, `Ctrl/⌘+Z`, `Ctrl/⌘+Y`, `Ctrl/⌘+S`, aide `?`.
+- **Interopérabilité Blender (`src/premium/si-cad/blender/blenderBridge.ts`) :** sonde réelle des fichiers `.blend` (signature, endianness, version, répertoire `BHead`, objets `OB`) + générateur de script **bpy** fidèle à Blender (géométrie `bmesh`, soustractions laissées en **modificateurs booléens `EXACT` non destructifs**, matériaux `Principled BSDF`, collections, verrous d'axes issus des liaisons ISO 3952, exécutable via `blender --background --python`). Aller-retour géométrie via **glTF 2.0**.
+- **Clé API sans secret dans le dépôt :** nouveau fournisseur **Arena AI Gateway** (15ᵉ du catalogue, `ARENA_API_KEY` côté serveur, en-tête transitoire `x-arena-key` en BYOK chiffré AES-GCM) partagé par SI-Spark, SI-Copilot et SI-CAD. Détails et procédure : [`docs/SI-CAD-V15.md`](docs/SI-CAD-V15.md).
+- **Suite dédiée `npm run test:v15` (16 tests)** : décomposition, résolution de tous les imports, historique/undo/redo, solveur de contraintes, génération `bpy`, sonde `.blend`, contrats serveur, absence de secret, hygiène (`eval`, `new Function`, `TODO`).
+
 ### Nouveautés majeures V10 (100 % additif & isolé — 2 onglets Premium dans `SI-Spark`)
 - **`SI-CAD` (`src/premium/si-cad/`, lazy-loaded) — Studio CAO 3D Paramétrique (inspiration SolidWorks / Fusion 360 / CATIA 3D) :**
   - Viewport **Three.js PBR** (ombres douces, coupe dynamique **X/Y/Z**, **vue éclatée**, repère $(O,\vec{x},\vec{y},\vec{z})$, raycasting/sélection, cotation interactive 2 points en mm, shader **GLSL** de courbure/arêtes heuristique).

@@ -18,7 +18,7 @@ import {
 import {
   buildSingleCadGeometry,
   createCadPartMaterial,
-} from './cadGeometryBuilder';
+} from '../geometry/cadGeometryBuilder';
 import {
   SiCadPhysicsEngine,
   type PhysicsStepTelemetry,
@@ -28,7 +28,7 @@ import type {
   CadImportedMeshSummary,
   CadRenderMode,
   CadSectionAxis,
-} from './siCadSchema';
+} from '../model/siCadSchema';
 
 export interface SiCadViewportStats {
   vertices: number;
@@ -57,6 +57,8 @@ interface SiCadViewport3DProps {
   onResetPhysics: () => void;
   onPhysicsTelemetry?: (t: PhysicsStepTelemetry) => void;
   onStatsChange?: (s: SiCadViewportStats) => void;
+  /** V15 spatial view cube (right-hand top corner) */
+  showViewCube?: boolean;
 }
 
 export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
@@ -76,6 +78,7 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
   onResetPhysics,
   onPhysicsTelemetry,
   onStatsChange,
+  showViewCube = true,
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -753,6 +756,22 @@ export const SiCadViewport3D: React.FC<SiCadViewport3DProps> = ({
           </span>
         )}
       </div>
+
+      {/* V15 · Navigation cube (Blender-style orientation gizmo) */}
+      {showViewCube && (
+        <div className="pointer-events-auto absolute right-3 bottom-16 hidden select-none flex-col items-center gap-1 font-mono text-[9px] sm:flex">
+          {(['top', 'front', 'right', 'iso'] as const).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setCameraPreset(preset)}
+              className="rounded-md border border-white/12 bg-black/70 px-2 py-1 text-slate-300 backdrop-blur-md transition hover:border-[#00F0FF]/50 hover:text-white cursor-pointer"
+            >
+              {preset === 'top' ? 'Dessus' : preset === 'front' ? 'Face' : preset === 'right' ? 'Droite' : 'ISO'}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* GLSL Shader legends when SolidWorks inspection shaders are active */}
       {renderMode === 'glsl_zebra' && (

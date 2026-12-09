@@ -44,6 +44,23 @@ export const FREE_LLM_PROVIDERS = [
     priority: 1,
   },
   {
+    /** Arena AI gateway — OpenAI-compatible `/v1`, bearer token, serves every
+     *  SI-Spark and SI-Copilot surface through one server-side secret. */
+    id: 'arena',
+    name: 'Arena AI Gateway (/v1)',
+    protocol: 'openai-compat',
+    envKey: 'ARENA_API_KEY',
+    baseUrlEnv: 'ARENA_BASE_URL',
+    baseUrl: 'https://api.arena.ai/v1',
+    defaultModel: 'arena-1',
+    fallbackModels: ['arena-1'],
+    freeQuotaNote: 'Clé unique Arena pour SI-Spark, SI-Copilot et SI-CAD',
+    signupUrl: 'https://arena.ai',
+    supportsJson: true,
+    supportsVision: true,
+    priority: 2,
+  },
+  {
     id: 'freellmapi',
     name: 'FreeLLMAPI Unified Router (/v1)',
     protocol: 'openai-compat',

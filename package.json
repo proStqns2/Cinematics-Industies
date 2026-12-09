@@ -15,6 +15,7 @@
     "test:v10": "node --test tests/v10-sicad-and-ide3d.test.mjs",
     "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
     "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
+    "test:v15": "node --test tests/v15-sicad-reform.test.mjs",
     "typecheck": "tsc -b --noEmit",
     "nx:projects": "nx show projects",
     "nx:typecheck": "nx run si-studio-web:typecheck",

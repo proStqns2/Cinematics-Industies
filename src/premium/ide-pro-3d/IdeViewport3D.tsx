@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, Camera, Grid3X3, Layers, Sparkles } from 'lucide-react';
 import type { IdePrimitiveCommand } from './ideProSchema';
-import { evaluateCsgBoolean } from '../si-cad/csgBooleanEngine';
+import { evaluateCsgBoolean } from '../si-cad/geometry/csgBooleanEngine';
 
 export type IdeShaderMode = 'pbr' | 'wireframe' | 'custom_glsl';
 

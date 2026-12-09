@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../types/mecha';
-import type { CadFeaturePart } from './si-cad/siCadSchema';
+import type { CadFeaturePart } from './si-cad/model/siCadSchema';
 import { LatticeLoader } from '../components/ui/LatticeLoader';
 
 const SiCadStudio = lazy(() =>

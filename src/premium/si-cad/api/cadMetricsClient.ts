@@ -5,12 +5,12 @@ import {
   type WorkerCadMateInput,
   type WorkerCadMetricsOutput,
   type WorkerCadPartInput,
-} from '../../workers/cadMetrics.worker';
+} from '../../../workers/cadMetrics.worker';
 import {
   CAD_MATERIALS,
   type CadAssemblyMate,
   type CadFeaturePart,
-} from './siCadSchema';
+} from '../model/siCadSchema';
 
 let workerInstance: Worker | null = null;
 let workerProxy: Comlink.Remote<CadMetricsWorkerApi> | null = null;
@@ -24,7 +24,7 @@ function ensureWorker(): Comlink.Remote<CadMetricsWorkerApi> | null {
   if (workerProxy) return workerProxy;
   try {
     workerInstance = new Worker(
-      new URL('../../workers/cadMetrics.worker.ts', import.meta.url),
+      new URL('../../../workers/cadMetrics.worker.ts', import.meta.url),
       { type: 'module' }
     );
     workerProxy = Comlink.wrap<CadMetricsWorkerApi>(workerInstance);

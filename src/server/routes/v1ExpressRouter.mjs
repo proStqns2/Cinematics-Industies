@@ -32,6 +32,7 @@ function readTransientByokHeaders(req) {
   // Optional per-request BYOK headers forwarded strictly in-memory — never logged or returned.
   const keys = {};
   const map = {
+    'x-arena-key': 'arena',
     'x-gemini-key': 'gemini',
     'x-groq-key': 'groq',
     'x-openrouter-key': 'openrouter',

@@ -46,6 +46,7 @@ export interface FreeLlmRouteResult {
 }
 
 export const PROVIDER_HEADER_MAP: Record<string, string> = {
+  arena: 'x-arena-key',
   gemini: 'x-gemini-key',
   groq: 'x-groq-key',
   openrouter: 'x-openrouter-key',
@@ -63,11 +64,29 @@ export const PROVIDER_HEADER_MAP: Record<string, string> = {
   freellmapiBaseUrl: 'x-freellmapi-base-url',
 };
 
+/** Arena gateway added to the static catalogue so BYOK works before any probe. */
+export const ARENA_PROVIDER_ENTRY = {
+  id: 'arena',
+  name: 'Arena AI Gateway (/v1)',
+  protocol: 'openai-compat' as const,
+  envKey: 'ARENA_API_KEY',
+  baseUrl: 'https://api.arena.ai/v1',
+  defaultModel: 'arena-1',
+  fallbackModels: ['arena-1'],
+  freeQuotaNote: 'Clé unique Arena pour SI-Spark, SI-Copilot et SI-CAD',
+  signupUrl: 'https://arena.ai',
+  supportsJson: true,
+  supportsVision: true,
+  priority: 2,
+  serverConfigured: false,
+};
+
 const VAULT_KEY = 'si_spark_freellm_vault_enc_v1';
 const SALT_KEY = 'si_spark_freellm_salt_v1';
 const PREF_KEY = 'si_spark_freellm_pref_v1';
 
 export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
+  ARENA_PROVIDER_ENTRY,
   {
     id: 'gemini',
     name: 'Google Gemini (AI Studio)',

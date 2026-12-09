@@ -4,8 +4,8 @@ import {
   CAD_MATE_META,
   type CadAssemblyMate,
   type CadFeaturePart,
-} from './siCadSchema';
-import type { MechaProject } from '../../types/mecha';
+} from '../model/siCadSchema';
+import type { MechaProject } from '../../../types/mecha';
 
 interface SiCadConstraintGraphProps {
   parts: CadFeaturePart[];

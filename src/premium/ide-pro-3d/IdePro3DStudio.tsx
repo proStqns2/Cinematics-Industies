@@ -47,9 +47,9 @@ import {
   exportGroupToObj,
   exportGroupToStl,
   triggerFileDownload,
-} from '../si-cad/cadGeometryBuilder';
-import { computeExactMeshMassProps } from '../si-cad/csgBooleanEngine';
-import { createCadPart, type CadFeaturePart } from '../si-cad/siCadSchema';
+} from '../si-cad/geometry/cadGeometryBuilder';
+import { computeExactMeshMassProps } from '../si-cad/geometry/csgBooleanEngine';
+import { createCadPart, type CadFeaturePart } from '../si-cad/model/siCadSchema';
 import { LatticeLoader } from '../../components/ui/LatticeLoader';
 import {
   executeTrackedWorkflow,

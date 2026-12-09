@@ -11,7 +11,7 @@ import {
   type CadImportedMeshSummary,
   type CadRenderMode,
   type SketchProfile2D,
-} from './siCadSchema';
+} from '../model/siCadSchema';
 
 /**
  * SolidWorks-style Zebra Stripes reflection shader (surface G1/G2 continuity check).

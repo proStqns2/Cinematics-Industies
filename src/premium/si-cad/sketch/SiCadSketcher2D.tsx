@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { SketchPlane, SketchProfile2D } from './siCadSchema';
+import type { SketchPlane, SketchProfile2D } from '../model/siCadSchema';
 
 type SketchTool = 'rect' | 'circle' | 'polygon' | 'slot' | 'polyline';
 

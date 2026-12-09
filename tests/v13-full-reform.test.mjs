@@ -181,7 +181,7 @@ test('6. Real jsPDF multi-page technical dossier outputs valid PDF bytes', async
 });
 
 test('7. Real @dimforge/rapier3d-compat Wasm 3D physics integration', async () => {
-  const phys = await bundleAndLoad('src/premium/si-cad/rapierPhysicsAdapter.ts', 'rapier.mjs');
+  const phys = await bundleAndLoad('src/premium/si-cad/viewport/rapierPhysicsAdapter.ts', 'rapier.mjs');
   const engine = new phys.SiCadPhysicsEngine();
   const wasmReady = await engine.initWasm();
   assert.equal(wasmReady, true, 'Rapier3D Wasm should initialize cleanly');

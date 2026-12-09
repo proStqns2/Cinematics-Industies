@@ -264,13 +264,17 @@ test('V10-10: Strict security check — zero eval(), zero new Function(), zero V
   const filesToCheck = [
     'src/premium/shared/effectPipeline.ts',
     'src/premium/shared/wasmKernelBridge.ts',
-    'src/premium/si-cad/siCadSchema.ts',
-    'src/premium/si-cad/cadMetricsClient.ts',
-    'src/premium/si-cad/rapierPhysicsAdapter.ts',
-    'src/premium/si-cad/cadGeometryBuilder.ts',
-    'src/premium/si-cad/SiCadViewport3D.tsx',
-    'src/premium/si-cad/SiCadConstraintGraph.tsx',
+    'src/premium/si-cad/model/siCadSchema.ts',
+    'src/premium/si-cad/api/cadMetricsClient.ts',
+    'src/premium/si-cad/viewport/rapierPhysicsAdapter.ts',
+    'src/premium/si-cad/geometry/cadGeometryBuilder.ts',
+    'src/premium/si-cad/viewport/SiCadViewport3D.tsx',
+    'src/premium/si-cad/graph/SiCadConstraintGraph.tsx',
     'src/premium/si-cad/SiCadStudio.tsx',
+    'src/premium/si-cad/state/siCadStore.ts',
+    'src/premium/si-cad/actions/siCadCommands.ts',
+    'src/premium/si-cad/hooks/useSiCadExport.ts',
+    'src/premium/si-cad/blender/blenderBridge.ts',
     'src/premium/ide-pro-3d/ideProSchema.ts',
     'src/premium/ide-pro-3d/csharpMeshTranspiler.ts',
     'src/premium/ide-pro-3d/IdeCodeEditor.tsx',
@@ -373,7 +377,7 @@ test('V10-11: Existing V9/V8/V6 routes remain unaffected alongside V10 mounts', 
       const llm = await fetch(`${base}/api/v1/llm/providers`);
       assert.equal(llm.status, 200);
       const lj = await llm.json();
-      assert.equal(lj.totalProviders, 14);
+      assert.equal(lj.totalProviders, 15); // + Arena AI gateway (V15)
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-7.json'), { force: true });
