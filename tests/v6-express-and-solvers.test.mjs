@@ -137,6 +137,23 @@ describe('SI-Studio V6 Express 5 HTTP Server', () => {
     assert.equal(body.sysmlDiagrams.length, 7);
   });
 
+  test('GET /api/v1/pyspark/health never reports the browser simulator as an active Spark session', async () => {
+    const previous = process.env.PYSPARK_ENGINE_URL;
+    delete process.env.PYSPARK_ENGINE_URL;
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/pyspark/health`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.configured, false);
+      assert.equal(body.active, false);
+      assert.equal(body.engine, 'browser-typescript-simulator');
+      assert.match(body.message, /pas Apache PySpark/);
+    } finally {
+      if (previous === undefined) delete process.env.PYSPARK_ENGINE_URL;
+      else process.env.PYSPARK_ENGINE_URL = previous;
+    }
+  });
+
   test('GET /api/v1/catalog/joints returns 20 ISO 3952 joints', async () => {
     const res = await fetch(`${baseUrl}/api/v1/catalog/joints`);
     assert.equal(res.status, 200);

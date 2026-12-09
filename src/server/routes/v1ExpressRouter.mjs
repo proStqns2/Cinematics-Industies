@@ -170,6 +170,50 @@ export function createV1ExpressRouter(options = {}) {
     });
   });
 
+  router.get('/pyspark/health', async (_req, res) => {
+    const configuredOrigin = (process.env.PYSPARK_ENGINE_URL || '').trim();
+    if (!configuredOrigin) {
+      return res.json({
+        ok: true,
+        configured: false,
+        active: false,
+        engine: 'browser-typescript-simulator',
+        message: 'PYSPARK_ENGINE_URL absent; les notebooks utilisent le runtime TypeScript local, pas Apache PySpark.',
+      });
+    }
+    let healthUrl;
+    try {
+      const origin = new URL(configuredOrigin);
+      if (!['http:', 'https:'].includes(origin.protocol)) throw new Error('protocol');
+      healthUrl = `${origin.toString().replace(/\/$/, '')}/health`;
+    } catch {
+      return res.json({ ok: true, configured: true, active: false, engine: 'unknown', message: 'PYSPARK_ENGINE_URL invalide.' });
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    try {
+      const response = await fetch(healthUrl, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      const payload = response.ok ? await response.json() : null;
+      const isPySpark = /pyspark|apache.spark/i.test(String(payload?.engine || payload?.service || ''));
+      const active = Boolean(response.ok && isPySpark && payload?.sparkSessionActive === true);
+      return res.json({
+        ok: true,
+        configured: true,
+        active,
+        engine: active ? 'apache-pyspark' : 'pyspark-sidecar',
+        sparkVersion: active ? String(payload?.sparkVersion || '') : undefined,
+        master: active ? String(payload?.master || '') : undefined,
+        message: active
+          ? 'Session Apache Spark active et confirmée par le service Python.'
+          : 'Service PySpark non confirmé actif; le notebook du navigateur reste en mode simulateur.',
+      });
+    } catch {
+      return res.json({ ok: true, configured: true, active: false, engine: 'unreachable', message: 'Service PySpark configuré mais injoignable.' });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
   router.get('/catalog/joints', (_req, res) => {
     res.json({
       ok: true,

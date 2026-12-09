@@ -18,6 +18,13 @@
       "options": {
         "command": "node --check services/nextjs-portal/next.config.mjs"
       }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "services/nextjs-portal",
+        "command": "npx next build"
+      }
     }
   }
 }

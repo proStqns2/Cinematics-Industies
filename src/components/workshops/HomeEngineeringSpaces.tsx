@@ -99,7 +99,7 @@ export const HomeEngineeringSpaces: React.FC<HomeEngineeringSpacesProps> = ({
                   <div className="relative z-10">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <img src="/spark-logo.png" alt="Logo SI-Spark" className="h-7 w-7 rounded-lg border border-amber-300/50 bg-[#051a12] p-0.5 object-contain" />
+                        <img src="/si-spark-crest.svg" alt="Emblème SI-Spark" className="h-7 w-7 rounded-lg border border-amber-300/50 bg-[#051a12] p-0.5 object-contain" />
                         <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-amber-200">
                           DOOM SANCTUM · IA
                         </span>

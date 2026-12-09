@@ -102,16 +102,9 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
   );
 
   return (
-    <div className="relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100">
+    <div className="advanced-modeling-shell relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100" data-active-engine={tab}>
       {/* Subtle architectural deep-tech radial halo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 70% 42% at 50% -6%, rgba(10, 17, 40, 0.92), transparent 72%), radial-gradient(circle 420px at 88% 12%, rgba(0, 240, 255, 0.06), transparent 70%), radial-gradient(circle 380px at 12% 20%, rgba(112, 0, 255, 0.06), transparent 70%)',
-        }}
-      />
+      <div aria-hidden="true" className="advanced-modeling-atmosphere pointer-events-none fixed inset-0 z-0" />
 
       {/* Toggleable bricelab.dev wireframe drafting grid */}
       {wireframeGrid && (
@@ -126,9 +119,9 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
         />
       )}
 
-      <div className="relative z-10 mx-auto max-w-[1620px] space-y-4 px-3.5 py-4 sm:px-6 lg:px-8">
-        {/* ═══ SURGICAL ARCHITECTURAL HEADER BAR ═══ */}
-        <header className="rounded-2xl border border-white/[0.08] bg-[#060912]/88 px-4 py-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      <div className="advanced-modeling-frame relative z-10 mx-auto w-full max-w-[1900px] space-y-3 px-3 py-3 sm:px-5 lg:px-6">
+        {/* Product identity, active document, and engine navigation */}
+        <header className="am-command-bar rounded-2xl border border-white/[0.08] bg-[#060912]/88 px-4 py-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Brand & Breadcrumb */}
             <div className="flex flex-wrap items-center gap-3">
@@ -164,9 +157,10 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
             </div>
 
             {/* Clean Dual Workspace Switcher */}
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-black/55 p-1 font-mono text-[11px]">
+            <nav className="am-engine-tabs flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-black/55 p-1 font-mono text-[11px]" aria-label="Moteurs Advanced Modeling">
               <button
                 type="button"
+                aria-pressed={tab === 'sicad'}
                 onClick={() => setTab('sicad')}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
                   tab === 'sicad'
@@ -179,6 +173,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
               </button>
               <button
                 type="button"
+                aria-pressed={tab === 'ide3d'}
                 onClick={() => setTab('ide3d')}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
                   tab === 'ide3d'
@@ -191,6 +186,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
               </button>
               <button
                 type="button"
+                aria-pressed={tab === 'arduino'}
                 onClick={() => setTab('arduino')}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
                   tab === 'arduino'
@@ -201,10 +197,10 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 <Cpu className={`h-3.5 w-3.5 ${tab === 'arduino' ? 'text-emerald-200' : ''}`} />
                 <span>03 · Arduino Studio</span>
               </button>
-            </div>
+            </nav>
 
             {/* Right Telemetry & Controls */}
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px]">
+            <div className="am-telemetry-controls flex flex-wrap items-center gap-2 font-mono text-[9.5px]">
               <span className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-black/45 px-2.5 py-1.5 text-slate-300 xl:inline-flex">
                 <Cpu className="h-3 w-3 text-[#00F0FF]" />
                 <span>BVH-CSG</span>
@@ -265,7 +261,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
         </header>
 
         {/* ═══ ACTIVE ENGINE CANVAS ═══ */}
-        <main>
+        <main className="am-canvas-stage" aria-label={tab === 'sicad' ? 'Atelier SI-CAD' : tab === 'ide3d' ? 'Atelier IDE Pro 3D' : 'Atelier Arduino Studio'}>
           <Suspense
             fallback={
               <div className="flex min-h-[540px] flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-[#050811]/90 p-10 text-[#00F0FF]">

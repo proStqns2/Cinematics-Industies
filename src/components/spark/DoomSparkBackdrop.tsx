@@ -15,8 +15,8 @@ export function readStoredDoomBgEnabled(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const v = window.localStorage.getItem(DOOM_BG_ENABLED_KEY);
-    // The cinematic backdrop is opt-in: the engineering workspace is the default focus surface.
-    return v === null ? false : v === '1';
+    // Show the full-bleed cinematic artwork on first use; an explicit user choice is remembered.
+    return v === null ? true : v === '1';
   } catch {
     return false;
   }
@@ -179,7 +179,11 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   const imgOpacity = Number(Math.min(0.98, norm * 1.0).toFixed(2));
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
-    activePreset === 'cathedral' ? '/doom-spark-cathedral.jpg' : '/doom-spark-bg.jpg';
+    activePreset === 'cathedral'
+      ? '/doom-spark-cathedral.jpg'
+      : activePreset === 'inferno'
+        ? '/doom-spark-bg.jpg'
+        : '/si-spark-doom-background.jpg';
 
   return (
     <div

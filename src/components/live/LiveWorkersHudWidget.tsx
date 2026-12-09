@@ -73,8 +73,10 @@ export const LiveWorkersHudWidget: React.FC<LiveWorkersHudWidgetProps> = ({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-label={`État des workers et de la collaboration en direct : ${liveState.enabled ? `${liveState.peers.length} participant(s)` : anyRunning ? 'calcul en cours' : 'en attente'}`}
+        aria-expanded={open}
         title="État Multi-Workers Comlink (3) & Mode Live Yjs CRDT"
-        className={`inline-flex items-center gap-1.5 rounded-xl border px-2 py-1 text-[10px] font-semibold transition ${
+        className={`si-live-utility inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-semibold transition ${
           liveState.enabled
             ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200 shadow-[0_0_16px_-4px_rgba(52,211,153,0.65)]'
             : anyRunning

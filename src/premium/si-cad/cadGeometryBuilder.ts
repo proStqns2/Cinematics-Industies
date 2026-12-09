@@ -838,7 +838,7 @@ export async function importMeshFileToSummary(file: File): Promise<CadImportedMe
     return {
       id,
       name: file.name,
-      format: 'obj',
+      format: ext as 'glb' | 'gltf',
       vertices: Math.floor(positions.length / 3),
       triangles: Math.floor(positions.length / 9),
       color: '#00F0FF',

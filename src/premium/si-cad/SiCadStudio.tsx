@@ -762,6 +762,10 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   const handleImportMesh = async (file?: File) => {
     if (!file) return;
     try {
+      const extension = file.name.split('.').pop()?.toLowerCase();
+      if (extension === 'blend') {
+        throw new Error('Les fichiers .blend ne sont pas lisibles directement dans le navigateur. Dans Blender, utilisez le module SI-Studio Export (.glb), puis importez le GLB ici. Le fichier reste un vrai maillage 3D, pas une démo.');
+      }
       if (file.name.toLowerCase().endsWith('.json')) {
         const txt = await file.text();
         const data = JSON.parse(txt) as { name?: string; parts?: CadFeaturePart[]; mates?: CadAssemblyMate[] };
@@ -1192,7 +1196,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
             <input
               ref={importInputRef}
               type="file"
-              accept=".stl,.obj,.glb,.gltf,.json"
+              accept=".stl,.obj,.glb,.gltf,.json,.blend"
               className="hidden"
               onChange={(e) => {
                 void handleImportMesh(e.target.files?.[0]);
@@ -1203,7 +1207,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
               type="button"
               onClick={() => importInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-semibold text-slate-100 hover:border-[#00F0FF]/55 cursor-pointer"
-              title="Importer un fichier STL, OBJ, GLB/GLTF ou .sicad.json"
+              title="Importer STL, OBJ, GLB/GLTF, .sicad.json. Pour .blend, utilisez l’exporteur Blender SI-Studio fourni dans tools/blender."
             >
               <Upload className="h-3.5 w-3.5 text-amber-300" />
               <span>Importer</span>

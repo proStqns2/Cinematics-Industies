@@ -168,7 +168,7 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
               }}
             >
               <img
-                src={meta.isSpark ? '/spark-logo.png' : '/brand-logo.png'}
+                src={meta.isSpark ? '/si-spark-crest.svg' : '/brand-logo.png'}
                 alt="SI-STUDIO"
                 className="h-full w-full object-contain"
               />

@@ -405,7 +405,7 @@ export interface CadParamVariable {
 export interface CadImportedMeshSummary {
   id: string;
   name: string;
-  format: 'stl' | 'obj' | 'json';
+  format: 'stl' | 'obj' | 'glb' | 'gltf' | 'json';
   vertices: number;
   triangles: number;
   color: string;

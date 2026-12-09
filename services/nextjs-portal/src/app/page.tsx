@@ -1,25 +1,19 @@
 import React from 'react';
 
 const STUDIO_URL = process.env.NEXT_PUBLIC_STUDIO_URL || 'https://cinematics-industies.vercel.app';
-const API_URL = process.env.SI_STUDIO_API_ORIGIN || 'http://127.0.0.1:8787';
+const API_URL = (process.env.SI_STUDIO_API_ORIGIN || process.env.NEXT_PUBLIC_API_ORIGIN || 'https://cinematics-industies.vercel.app').replace(/\/$/, '');
 
-async function fetchBackendStatus() {
-  try {
-    const res = await fetch(`${API_URL}/api/v1/health`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return (await res.json()) as {
-      service: string;
-      framework: string;
-      isoJointCount: number;
-      sysmlDiagrams: string[];
-    };
-  } catch {
-    return null;
-  }
+async function fetchPortalStatus() {
+  const [health, providers, pyspark] = await Promise.all([
+    fetch(`${API_URL}/api/v1/health`, { cache: 'no-store' }).then((res) => res.ok ? res.json() : null).catch(() => null),
+    fetch(`${API_URL}/api/v1/llm/providers`, { cache: 'no-store' }).then((res) => res.ok ? res.json() : null).catch(() => null),
+    fetch(`${API_URL}/api/v1/pyspark/health`, { cache: 'no-store' }).then((res) => res.ok ? res.json() : null).catch(() => null),
+  ]);
+  return { health, providers, pyspark };
 }
 
 export default async function PortalHomePage() {
-  const health = await fetchBackendStatus();
+  const { health, providers, pyspark } = await fetchPortalStatus();
   return (
     <main style={{ maxWidth: 960, margin: '0 auto', padding: '48px 24px' }}>
       <p style={{ color: '#00F5D4', fontFamily: 'monospace', fontSize: 12, letterSpacing: '0.18em' }}>
@@ -44,15 +38,26 @@ export default async function PortalHomePage() {
       >
         <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>État du serveur Express 5 ({API_URL})</h2>
         {health ? (
-          <pre style={{ margin: 0, color: '#34d399', fontSize: 13 }}>
-            {JSON.stringify(health, null, 2)}
-          </pre>
+          <div style={{ color: '#cbd5e1', fontSize: 13, lineHeight: 1.7 }}>
+            <p style={{ margin: '0 0 8px', color: '#34d399' }}>
+              Express joignable · {health.framework || 'API SI-Studio'} · {health.isoJointCount ?? '—'} liaisons ISO · SysML {health.sysmlDiagrams?.length ?? '—'} diagrammes
+            </p>
+            <p style={{ margin: 0, color: providers?.configuredCount > 0 ? '#34d399' : '#fbbf24' }}>
+              Fournisseurs IA serveur : {providers?.configuredCount ?? 0}/{providers?.totalProviders ?? '—'} configurés
+            </p>
+            <p style={{ margin: '4px 0 0', color: pyspark?.active ? '#34d399' : '#fbbf24' }}>
+              PySpark Python : {pyspark?.active ? `actif${pyspark.sparkVersion ? ` · ${pyspark.sparkVersion}` : ''}` : 'non confirmé actif'} — notebooks UI en simulateur TypeScript tant qu&apos;un service Spark n&apos;est pas connecté
+            </p>
+          </div>
         ) : (
           <p style={{ margin: 0, color: '#fbbf24', fontSize: 13 }}>
-            Backend Express local non démarré. Lancez <code>npm run api:express</code> à la racine du dépôt.
+            API SI-Studio inaccessible à {API_URL}. Configurez <code>SI_STUDIO_API_ORIGIN</code> pour pointer vers le backend de ce déploiement.
           </p>
         )}
       </section>
+      <p style={{ marginTop: 28, color: '#94a3b8', fontSize: 13, lineHeight: 1.6 }}>
+        Cette page Next.js est le portail SSR compagnon; l&apos;atelier interactif reste l&apos;application Vite existante. Les deux partagent le backend versionné, sans dupliquer ni remplacer l&apos;application SI.
+      </p>
       <p style={{ marginTop: 28 }}>
         <a
           href={STUDIO_URL}

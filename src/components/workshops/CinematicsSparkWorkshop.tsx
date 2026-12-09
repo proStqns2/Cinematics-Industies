@@ -417,7 +417,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             {/* Brand Mini Crest + Floating Translucent Module Pills */}
             <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">
               <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#04140e]/85 p-1 shadow-[0_0_18px_-3px_rgba(16,185,129,0.7)]">
-                <img src="/spark-logo.png" alt="SI-Spark Crest" className="h-full w-full object-contain" />
+                <img src="/si-spark-crest.svg" alt="Emblème SI-Spark" className="h-full w-full object-contain" />
               </div>
               <div className="leading-none">
                 <div className="font-display text-[11px] font-bold tracking-[0.12em] text-white">
@@ -498,11 +498,12 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 <button
                   type="button"
                   onClick={() => onOpenAdvancedModeling('sicad')}
+                  aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
                   title="Ouvrir l'espace dédié Advanced Modeling PRO (SI-CAD & IDE Pro 3D)"
-                  className="hidden items-center gap-1.5 rounded-xl border border-[#00F0FF]/40 bg-[#04141d]/85 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#00F0FF] transition hover:border-[#00F0FF]/80 hover:bg-[#00F0FF]/15 md:inline-flex cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#00F0FF]/40 bg-[#04141d]/85 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#00F0FF] transition hover:border-[#00F0FF]/80 hover:bg-[#00F0FF]/15 cursor-pointer"
                 >
                   <Box className="h-3 w-3" />
-                  <span>Advanced Modeling</span>
+                  <span className="hidden sm:inline">Advanced Modeling</span>
                 </button>
               )}
               <select

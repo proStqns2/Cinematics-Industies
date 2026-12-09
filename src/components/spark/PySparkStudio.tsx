@@ -85,6 +85,18 @@ export const PySparkStudio: React.FC<PySparkStudioProps> = ({
   onNotify,
 }) => {
   const [subMode, setSubMode] = useState<'pipeline' | 'notebook' | 'datasets' | 'cluster'>('pipeline');
+  const [pythonSparkStatus, setPythonSparkStatus] = useState<{
+    configured: boolean; active: boolean; message: string; sparkVersion?: string; master?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/v1/pyspark/health', { signal: controller.signal, cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((status) => setPythonSparkStatus(status))
+      .catch(() => setPythonSparkStatus({ configured: false, active: false, message: 'Statut API PySpark indisponible; aucun runtime Python n’est confirmé.' }));
+    return () => controller.abort();
+  }, []);
 
   const [datasets, setDatasets] = useState<SparkDataset[]>(() => {
     try {
@@ -260,17 +272,20 @@ export const PySparkStudio: React.FC<PySparkStudioProps> = ({
         </div>
       </div>
 
-      {/* REPO BACKEND ENGINE BANNER */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/75 px-3.5 py-2 font-mono text-[10px] text-slate-400">
+      {/* Runtime disclosure: the visible notebook currently executes the typed browser engine. */}
+      <div className={`flex flex-col gap-2 rounded-xl border px-3.5 py-2 font-mono text-[10px] ${pythonSparkStatus?.active ? 'border-emerald-500/40 bg-emerald-950/40' : 'border-amber-500/35 bg-amber-950/30'}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <FolderGit2 className="h-3.5 w-3.5 text-[#00F5D4]" />
-          <span className="text-slate-200 font-semibold">Module Python intégré :</span>
-          <span className="rounded bg-slate-900 px-1.5 py-0.5 text-cyan-300">pyspark_engine/</span>
-          <span className="hidden md:inline">
-            (telemetry_pipeline.py · mechanism_analyzer.py · system_design_etl.py · ml_anomaly_pipeline.py · Dockerfile)
+          <FolderGit2 className={`h-3.5 w-3.5 ${pythonSparkStatus?.active ? 'text-emerald-300' : 'text-amber-300'}`} />
+          <span className="font-semibold text-slate-100">Runtime réellement utilisé par ce notebook :</span>
+          <span className="rounded bg-slate-900 px-1.5 py-0.5 text-cyan-200">simulateur TypeScript navigateur</span>
+          <span className={`rounded px-1.5 py-0.5 ${pythonSparkStatus?.active ? 'bg-emerald-900/70 text-emerald-200' : 'bg-amber-900/70 text-amber-200'}`}>
+            {pythonSparkStatus?.active ? `Apache PySpark actif${pythonSparkStatus.sparkVersion ? ` · ${pythonSparkStatus.sparkVersion}` : ''}` : 'Apache PySpark non connecté'}
           </span>
         </div>
-        <span className="text-emerald-300">pip install pyspark · docker run spark:python3</span>
+        <p className="text-slate-300">
+          {pythonSparkStatus?.message ?? 'Vérification du service Python…'} Les pipelines affichés ne sont pas exécutés sur ce cluster.
+          {!pythonSparkStatus?.configured && ' Pour connecter un service compatible, définir PYSPARK_ENGINE_URL côté serveur; une session ne sera dite active que si son /health confirme sparkSessionActive=true.'}
+        </p>
       </div>
 
       {/* ACTIVE SUB-STUDIO */}

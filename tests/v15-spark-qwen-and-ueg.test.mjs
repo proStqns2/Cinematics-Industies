@@ -58,6 +58,13 @@ test('Qwen structured engine, image transport and local no-key policy are presen
   const ui = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
   assert.match(ui, /Appliquer à l’Atelier/);
   assert.match(ui, /Voir JSON \/ Code/);
+  assert.match(ui, /Résultat JSON validé par/);
+  assert.match(ui, /generationTimeout/);
+  assert.match(ui, /const imageModel = model === 'gemini'/);
+  assert.match(ui, /Génération locale déterministe/);
+  const cli = fs.readFileSync(path.join(ROOT, 'src/components/TelemetryConsole.tsx'), 'utf8');
+  assert.match(cli, /naturalRequest/);
+  assert.match(cli, /onRunSparkPrompt\(normalized\)/);
   const workshop = fs.readFileSync(path.join(ROOT, 'src/components/workshops/CinematicsSparkWorkshop.tsx'), 'utf8');
   assert.match(workshop, /Outils SI-Spark supplémentaires/);
 });

@@ -247,8 +247,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             }`}
           >
             <img
-              src={isDoomActive ? '/spark-logo.png' : '/brand-logo.png'}
-              alt="Logo SI-STUDIO"
+              src={isDoomActive ? '/si-spark-crest.svg' : '/brand-logo.png'}
+              alt={isDoomActive ? 'Emblème SI-Spark' : 'Logo SI-STUDIO'}
               className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
             />
           </div>
@@ -452,12 +452,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           />
 
           {/* 6. DEDICATED PRO WORKSPACE: Advanced Modeling (separate from SI-Spark) */}
-          <div className="relative">
+          <div className="relative inline-flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setOpenMenu((m) => (m === 'modeling' ? null : 'modeling'))}
-              title="Advanced Modeling PRO — SI-CAD 3D & IDE Pro 3D (espace séparé de SI-Spark)"
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
+              onClick={() => {
+                setOpenMenu(null);
+                if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
+                else navClick('modeling');
+              }}
+              aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
+              title="Ouvrir Advanced Modeling PRO · SI-CAD 3D"
+              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
                 activeWorkshop === 'modeling'
                   ? 'border-[#00F0FF]/70 bg-gradient-to-r from-[#00F0FF]/20 via-[#0A1128] to-[#7000FF]/25 text-white shadow-[0_0_22px_-6px_rgba(0,240,255,0.75)]'
                   : 'border-[#00F0FF]/35 bg-[#050b18]/90 text-cyan-100 hover:border-[#00F0FF]/70 hover:bg-[#00F0FF]/10 hover:text-white'
@@ -470,11 +475,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               <span className="hidden rounded border border-[#7000FF]/50 bg-[#7000FF]/20 px-1 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-widest text-violet-200 2xl:inline">
                 PRO
               </span>
-              <ChevronDown
-                className={`h-3 w-3 opacity-75 transition-transform ${
-                  openMenu === 'modeling' ? 'rotate-180' : ''
-                }`}
-              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'modeling' ? null : 'modeling'))}
+              aria-label="Afficher les moteurs Advanced Modeling"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'modeling'}
+              title="Choisir SI-CAD, IDE Pro 3D ou Arduino Studio"
+              className={`inline-flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${activeWorkshop === 'modeling' ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-cyan-100' : 'border-slate-700/75 bg-[#050b18]/90 text-slate-400 hover:border-[#00F0FF]/55 hover:text-white'}`}
+            >
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${openMenu === 'modeling' ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
               {openMenu === 'modeling' && (
@@ -598,6 +609,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <button
               type="button"
               onClick={onToggleConsole}
+              aria-label={`État API : ${backendHealth.status === 'online' ? 'en ligne' : backendHealth.status === 'checking' ? 'vérification' : 'hors ligne'}`}
               title={
                 backendHealth.status === 'online'
                   ? `Backend Express 5 EN LIGNE (${backendHealth.latencyMs ?? 0} ms · ${backendHealth.node ?? 'Node'} · ${backendHealth.configuredProviders ?? 0}/${backendHealth.totalProviders ?? 14} providers)`
@@ -605,7 +617,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                     ? 'Vérification du serveur API Express 5…'
                     : 'Backend Express 5 hors ligne — mode local actif'
               }
-              className={`si-header-action hidden h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${
+              className={`si-header-action si-header-health hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[10px] font-semibold transition xl:inline-flex cursor-pointer ${
                 backendHealth.status === 'online'
                   ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400'
                   : backendHealth.status === 'checking'
@@ -630,7 +642,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuditTab}
-              className={`si-header-action hidden items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${statusPill.cls}`}
+              className={`si-header-action si-header-qc hidden items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition xl:inline-flex cursor-pointer ${statusPill.cls}`}
+              aria-label={`Ouvrir le contrôle qualité : ${statusPill.text}, score ${auditReport.score} sur 100`}
               title={`Hyperstaticité ${statusPill.text} · Audit SysML ${auditReport.score}/100`}
             >
               <StatusIcon className="h-3 w-3" />
@@ -656,26 +669,28 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleConsole}
-            className={`si-header-action relative hidden items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition sm:inline-flex cursor-pointer ${
+            className={`si-header-action si-header-cli relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-semibold transition cursor-pointer ${
               consoleOpen
                 ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
                 : 'border-slate-800 bg-[#101419]/80 text-slate-300 hover:border-[#20B879]/45 hover:text-white'
             }`}
+            aria-label={`Ouvrir Terminal et Muse CLI, ${logCount} journaux`}
             title={`Ouvrir Terminal & Muse CLI (${logCount} logs)`}
           >
             <Terminal className="h-3.5 w-3.5" />
-            <span className="hidden 2xl:inline">CLI</span>
+            <span className="hidden xl:inline">CLI</span>
           </button>
 
           {/* API Key quick trigger */}
           <button
             type="button"
             onClick={onOpenApiModal}
-            className={`si-header-action inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
+            className={`si-header-action si-header-api-key inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
               hasKey
                 ? 'border-[#087A50]/65 bg-[#063C2C]/45 text-[#20B879] hover:bg-[#063C2C]/75'
                 : 'border-slate-700/90 bg-[#101419]/80 text-slate-300 hover:border-cyan-400/50 hover:text-white'
             }`}
+            aria-label={hasKey ? `Gemini actif, modèle ${geminiConfig.model}` : 'Configurer la clé API Gemini'}
             title={hasKey ? `Gemini actif (${geminiConfig.model})` : 'Configurer la clé API Gemini'}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -834,7 +849,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/45 bg-black/50 p-1">
-                  <img src="/spark-logo.png" alt="SI-Spark" className="h-full w-full object-contain" />
+                  <img src="/si-spark-crest.svg" alt="Emblème SI-Spark" className="h-full w-full object-contain" />
                 </div>
                 <div>
                   <div className="font-display text-xs font-bold tracking-wider text-white">

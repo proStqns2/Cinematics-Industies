@@ -22,7 +22,9 @@
     "nx:typecheck": "nx run si-studio-web:typecheck",
     "nx:build": "nx run si-studio-web:build",
     "nx:check-all": "nx run-many -t syntax-check",
-    "nx:graph": "nx graph"
+    "nx:graph": "nx graph",
+    "portal:next:build": "npm --prefix services/nextjs-portal run build",
+    "portal:next:dev": "npm --prefix services/nextjs-portal run dev"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",

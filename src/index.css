@@ -3,6 +3,7 @@
 @import "./extensions/design-system/siTokens.css";
 @import "./extensions/design-system/siButtons.css";
 @import "./extensions/design-system/engineering-workspaces.css";
+@import "./extensions/design-system/modeling-workbenches.css";
 
 @layer base {
   :root {

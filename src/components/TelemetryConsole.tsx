@@ -596,10 +596,29 @@ export const TelemetryConsole: React.FC<TelemetryConsoleProps> = ({
       return;
     }
 
+    const naturalRequest = /\b(conçois|concevoir|crée|créer|génère|générer|décris|décrire|modélise|modéliser|analyse|analyser|build|design|create|generate|describe|model)\b/i.test(normalized)
+      || normalized.trim().split(/\s+/).length >= 4;
+    if (naturalRequest && onRunSparkPrompt) {
+      onRunSparkPrompt(normalized);
+      pushCli([
+        { kind: 'ok', text: 'Demande en langage naturel transmise à SI-Spark Forge.' },
+        { kind: 'muted', text: 'La génération IA dépend d’un fournisseur configuré; sinon SI-Spark annoncera explicitement son résultat local de secours.' },
+      ]);
+      return;
+    }
+    if (naturalRequest) {
+      onSelectWorkshop?.('spark');
+      pushCli([
+        { kind: 'warn', text: 'Demande reconnue comme langage naturel, mais aucun transfert direct vers SI-Spark n’est disponible ici.' },
+        { kind: 'out', text: 'La demande a été conservée : rouvrez SI-Spark et collez-la dans le champ de génération.' },
+      ]);
+      return;
+    }
+
     pushCli([
       {
         kind: 'err',
-        text: `Commande non reconnue : « ${line} ». Tapez "help" pour afficher les commandes disponibles.`,
+        text: `Commande non reconnue : « ${line} ». Tapez "help" pour les commandes; décrivez un résultat en phrase pour le transmettre à SI-Spark.`,
       },
     ]);
   };

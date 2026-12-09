@@ -300,7 +300,7 @@ export const SiSparkUnifiedForge: React.FC<SiSparkUnifiedForgeProps> = ({
           {/* Core dual emblem (DoomEmblem + SPARK crest) */}
           <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#D4AF37]/75 bg-gradient-to-br from-[#062f1f]/95 via-[#03120b]/95 to-[#1f1707]/95 p-3 shadow-[0_0_60px_-6px_rgba(16,185,129,0.8),inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-xl">
             <img
-              src="/spark-logo.png"
+              src="/si-spark-crest.svg"
               alt="Emblème SI-Spark"
               className="h-full w-full object-contain drop-shadow-[0_0_16px_rgba(46,229,157,0.85)]"
             />
