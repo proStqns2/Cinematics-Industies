@@ -30,6 +30,7 @@ import {
   Activity,
   Box,
   Code2,
+  Cpu,
   Layers,
   Sparkles,
 } from 'lucide-react';
@@ -70,7 +71,7 @@ interface TopNavHeaderProps {
   backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
-  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d') => void;
+  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
@@ -519,6 +520,24 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                       </div>
                     </div>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('arduino');
+                      else navClick('modeling');
+                    }}
+                    className="mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 transition hover:bg-emerald-400/10 hover:text-white cursor-pointer"
+                  >
+                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                        <span>03 · Arduino Studio</span>
+                        <span className="rounded bg-emerald-500/15 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-emerald-200">Spark</span>
+                      </div>
+                      <div className="text-[9.5px] text-slate-400">Projets électroniques, firmware et simulation · fondation stage 1</div>
+                    </div>
+                  </button>
                 </DropdownPanel>
               )}
             </AnimatePresence>
@@ -774,6 +793,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 font-mono text-[10.5px] font-bold text-violet-200"
               >
                 <Code2 className="h-3.5 w-3.5" /> IDE Pro 3D
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (onOpenAdvancedModeling) onOpenAdvancedModeling('arduino');
+                  else navClick('modeling');
+                }}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300/35 bg-emerald-400/[.08] px-3 py-2 font-mono text-[10.5px] font-bold text-emerald-100"
+              >
+                <Cpu className="h-3.5 w-3.5" /> Arduino Studio · Spark
               </button>
             </div>
             <div className="hidden items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">

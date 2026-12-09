@@ -19,8 +19,11 @@ const SiCadStudio = lazy(() =>
 const IdePro3DStudio = lazy(() =>
   import('./ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
 );
+const ArduinoStudio = lazy(() =>
+  import('../arduino/ArduinoStudio').then((m) => ({ default: m.ArduinoStudio }))
+);
 
-export type AdvancedModelingTab = 'sicad' | 'ide3d';
+export type AdvancedModelingTab = 'sicad' | 'ide3d' | 'arduino';
 
 interface AdvancedModelingWorkshopProps {
   activeProject: MechaProject;
@@ -184,6 +187,18 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 <Code2 className={`h-3.5 w-3.5 ${tab === 'ide3d' ? 'text-violet-300' : ''}`} />
                 <span>02 · IDE Pro 3D</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setTab('arduino')}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                  tab === 'arduino'
+                    ? 'bg-gradient-to-r from-emerald-500/20 to-amber-300/10 text-white ring-1 ring-emerald-300/45 shadow-[0_0_20px_-8px_rgba(52,211,153,0.55)]'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Cpu className={`h-3.5 w-3.5 ${tab === 'arduino' ? 'text-emerald-200' : ''}`} />
+                <span>03 · Arduino Studio</span>
+              </button>
             </div>
 
             {/* Right Telemetry & Controls */}
@@ -236,7 +251,9 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 <ShieldCheck className="h-3 w-3 text-[#00F0FF]" />
                 {tab === 'sicad'
                   ? 'Mode SolidWorks / Fusion 360 — Esquisse 2D, Extrusion, Révolution, Booléens CSG (∪ / − / ∩), Perçage ISO M3–M24, Gizmo 3D (W/E), Timeline Rollback, BOM CSV, STEP AP214'
-                  : 'Mode IDE Procédural 3D — Éditeur natif 0ms + Monaco, AST C# zéro-eval, Booléens CSG en code, Validation GLSL WebGL, GLB/STL/OBJ, transfert direct → SI-CAD'}
+                  : tab === 'ide3d'
+                    ? 'Mode IDE Procédural 3D — Éditeur natif 0ms + Monaco, AST C# zéro-eval, Booléens CSG en code, Validation GLSL WebGL, GLB/STL/OBJ, transfert direct → SI-CAD'
+                    : 'Arduino Spark — modèle électronique versionné, stockage IndexedDB, profils de carte explicites, export / import JSON'}
               </span>
             </div>
             <span className="hidden text-slate-500 md:inline">
@@ -254,9 +271,11 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                   label={
                     tab === 'sicad'
                       ? 'Initialisation noyau SI-CAD & BVH-CSG'
-                      : 'Initialisation IDE Pro 3D & shaders GLSL'
+                      : tab === 'ide3d'
+                        ? 'Initialisation IDE Pro 3D & shaders GLSL'
+                        : 'Initialisation Arduino Studio · projet engineering'
                   }
-                  pattern={tab === 'sicad' ? 'sweep' : 'orbit'}
+                  pattern={tab === 'arduino' ? 'orbit' : tab === 'sicad' ? 'sweep' : 'orbit'}
                   grid={4}
                   cellSize={6}
                   gap={3}
@@ -275,12 +294,14 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 onSyncToStudioProject={onSyncToStudioProject}
                 onNotify={onNotify}
               />
-            ) : (
+            ) : tab === 'ide3d' ? (
               <IdePro3DStudio
                 geminiConfig={geminiConfig}
                 onSendToSiCad={handleSendFromIdeToCad}
                 onNotify={onNotify}
               />
+            ) : (
+              <ArduinoStudio onNotify={onNotify} />
             )}
           </Suspense>
         </main>

@@ -33,6 +33,7 @@ import { liveCollabService } from '../../services/liveCollabService';
 import { serializeProjectToXmi25 } from '../store/siProjectSchema';
 import { useSIStudioStore } from '../store/useSIStudioStore';
 import { persistenceManager } from './persistenceManager';
+import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
 
 /* ── Public Types ───────────────────────────────────────────────────────── */
 
@@ -1097,20 +1098,79 @@ export async function executeMuseCliCommand(
       return { lines: [{ kind: 'err', text: 'fetch indisponible.' }], exitCode: 1, command: trimmed };
     }
     try {
+      const transientHeaders = await buildTransientProviderHeaders(
+        ctx.geminiConfig?.apiKey.trim() || undefined
+      );
+      const projectContext = {
+        id: activeProject.id,
+        name: activeProject.name,
+        description: activeProject.sourceSummary || activeProject.subtitle,
+        solidsCount: activeProject.solids.length,
+        jointsCount: activeProject.joints.length,
+        requirements: activeProject.requirements.map((r) => ({
+          id: r.id,
+          title: r.title,
+          text: r.text,
+          type: r.type,
+          criterion: r.criterion,
+          status: r.status,
+          parentId: r.parentId,
+          satisfiedBy: r.satisfiedBy,
+          verifiedBy: r.verifiedBy,
+        })),
+        blocks: activeProject.bddBlocks.map((b) => ({
+          id: b.id,
+          name: b.name,
+          stereotype: b.stereotype,
+          description: b.description,
+          values: b.values.map((v) => ({ name: v.name, value: v.value, unit: v.unit })),
+        })),
+        bddRelations: activeProject.bddRelations.map((r) => ({
+          id: r.id,
+          from: r.from,
+          to: r.to,
+          type: r.type,
+          label: r.label,
+        })),
+        ibdParts: activeProject.ibd.parts.map((p) => ({
+          id: p.id,
+          name: p.name,
+          blockId: p.blockId,
+          chain: p.chain,
+          chainRole: p.chainRole,
+        })),
+        ibdConnectors: activeProject.ibd.connectors.map((c) => ({
+          id: c.id,
+          fromPartId: c.fromPartId,
+          toPartId: c.toPartId,
+          nature: c.nature,
+          label: c.label,
+        })),
+      };
       const res = await doFetch('/api/v1/sysml-copilot', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: q, projectSummary: { name: activeProject.name, solids: activeProject.solids.length, joints: activeProject.joints.length, requirements: activeProject.requirements.length } }),
+        headers: { 'Content-Type': 'application/json', ...transientHeaders },
+        body: JSON.stringify({ message: q, action: 'chat', stage: 1, projectContext }),
       });
       if (!res.ok) {
         return { lines: [{ kind: 'err', text: `POST /api/v1/sysml-copilot → HTTP ${res.status}` }], exitCode: 1, command: trimmed };
       }
-      const data = (await res.json()) as { answer?: string; reply?: string; message?: string };
-      return {
-        lines: [{ kind: 'ok', text: data.answer || data.reply || data.message || JSON.stringify(data) }],
-        exitCode: 0,
-        command: trimmed,
+      const data = (await res.json()) as {
+        answer?: string;
+        reply?: string;
+        message?: string;
+        mode?: string;
+        provider?: string;
+        warning?: string;
+        data?: { summary?: string };
       };
+      const summary = data.data?.summary || data.answer || data.reply || data.message || JSON.stringify(data);
+      const lines: MuseCliOutputLine[] = [
+        { kind: 'ok', text: summary },
+        ...(data.warning ? [{ kind: 'warn' as const, text: data.warning }] : []),
+        ...(data.mode ? [{ kind: 'out' as const, text: `Mode : ${data.mode}${data.provider ? ` · ${data.provider}` : ''}` }] : []),
+      ];
+      return { lines, exitCode: 0, command: trimmed };
     } catch (err) {
       return {
         lines: [{ kind: 'err', text: `Erreur Copilot : ${err instanceof Error ? err.message : 'erreur'}` }],

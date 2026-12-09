@@ -15,11 +15,8 @@ import type {
   TelemetryLog,
   WorkshopId,
 } from './types/mecha';
-import {
-  cloneProject,
-  createBlankKinematicProject,
-  DEMO_SYSTEMS,
-} from './data/demoSystems';
+import { cloneProject } from './utils/projectClone';
+import { createBlankKinematicProject } from './data/remarkableDemos';
 import {
   computeHealthMetrics,
   computeMechanicalAnalysis,
@@ -53,8 +50,12 @@ import {
   WorkshopErrorBoundary,
   WorkshopLoadingFallback,
 } from './extensions/design-system/SiPrimitives';
-import { EngineeringOverviewStrip } from './extensions/home/EngineeringOverviewStrip';
-import { LivePresenceBar } from './live/LivePresenceBar';
+const EngineeringOverviewStrip = lazy(() =>
+  import('./extensions/home/EngineeringOverviewStrip').then((module) => ({ default: module.EngineeringOverviewStrip }))
+);
+const LivePresenceBar = lazy(() =>
+  import('./live/LivePresenceBar').then((module) => ({ default: module.LivePresenceBar }))
+);
 import { useSIStudioStore } from './core/store/useSIStudioStore';
 import { persistenceManager } from './core/backend/persistenceManager';
 import type { SparkStudioMode } from './components/workshops/CinematicsSparkWorkshop';
@@ -73,11 +74,19 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { AuthModal } from './components/AuthModal';
-import { TelemetryConsole } from './components/TelemetryConsole';
-import { GeminiCommandModal } from './components/GeminiCommandModal';
-import { CopilotDrawer, type CopilotDrawerTab } from './components/CopilotDrawer';
-
-import { HomePage } from './components/workshops/HomePage';
+import type { CopilotDrawerTab } from './components/CopilotDrawer';
+const TelemetryConsole = lazy(() =>
+  import('./components/TelemetryConsole').then((module) => ({ default: module.TelemetryConsole }))
+);
+const GeminiCommandModal = lazy(() =>
+  import('./components/GeminiCommandModal').then((module) => ({ default: module.GeminiCommandModal }))
+);
+const CopilotDrawer = lazy(() =>
+  import('./components/CopilotDrawer').then((module) => ({ default: module.CopilotDrawer }))
+);
+const HomePage = lazy(() =>
+  import('./components/workshops/HomePage').then((module) => ({ default: module.HomePage }))
+);
 import type { AdvancedModelingTab } from './premium/AdvancedModelingWorkshop';
 
 const AdvancedModelingWorkshop = lazy(() =>
@@ -700,7 +709,8 @@ export const App: React.FC = () => {
     notify('Clé API purgée.');
   };
 
-  const handleSelectDemo = (demoId: string) => {
+  const handleSelectDemo = async (demoId: string) => {
+    const { DEMO_SYSTEMS } = await import('./data/demoSystems');
     const found = DEMO_SYSTEMS.find((d) => d.id === demoId);
     if (!found) return;
     const fresh = cloneProject(found);
@@ -1055,11 +1065,13 @@ export const App: React.FC = () => {
       />
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
-      <LivePresenceBar
-        controller={liveWorkersController}
-        selectedElementId={selectedJointId ?? selectedSolidId ?? null}
-        onNotify={notify}
-      />
+      <Suspense fallback={null}>
+        <LivePresenceBar
+          controller={liveWorkersController}
+          selectedElementId={selectedJointId ?? selectedSolidId ?? null}
+          onNotify={notify}
+        />
+      </Suspense>
 
       {/* SLIM MULTI-WORK OPEN PROJECT TABS + SOLID HIGHLIGHT STRIP (inside engineering views) */}
       {showMultiWorkBar && (
@@ -1503,32 +1515,37 @@ export const App: React.FC = () => {
         </main>
 
         {/* Collapsible Right Copilot & Auditor Drawer */}
-        <CopilotDrawer
-          open={copilotOpen}
-          activeTab={copilotTab}
-          onChangeTab={setCopilotTab}
-          health={health}
-          analysis={analysis}
-          auditReport={auditReport}
-          lastRepairSummary={lastRepairSummary}
-          repairBusy={repairBusy}
-          adversarialReport={adversarialReport}
-          adversarialBusy={adversarialBusy}
-          ambiguities={project.ambiguities}
-          messages={copilotMessages}
-          busy={copilotBusy}
-          hasApiKey={geminiConfig.apiKey.trim().length > 0}
-          onClose={() => setCopilotOpen(false)}
-          onSendMessage={handleCopilotSend}
-          onAutoRepairSysML={handleAutoRepairSysML}
-          onRunAdversarial={handleRunAdversarial}
-          onAdoptChallenge={handleAdoptChallenge}
-          onHighlightTarget={handleHighlightTarget}
-        />
+        {copilotOpen && (
+          <Suspense fallback={null}>
+            <CopilotDrawer
+              open={copilotOpen}
+              activeTab={copilotTab}
+              onChangeTab={setCopilotTab}
+              health={health}
+              analysis={analysis}
+              auditReport={auditReport}
+              lastRepairSummary={lastRepairSummary}
+              repairBusy={repairBusy}
+              adversarialReport={adversarialReport}
+              adversarialBusy={adversarialBusy}
+              ambiguities={project.ambiguities}
+              messages={copilotMessages}
+              busy={copilotBusy}
+              hasApiKey={geminiConfig.apiKey.trim().length > 0}
+              onClose={() => setCopilotOpen(false)}
+              onSendMessage={handleCopilotSend}
+              onAutoRepairSysML={handleAutoRepairSysML}
+              onRunAdversarial={handleRunAdversarial}
+              onAdoptChallenge={handleAdoptChallenge}
+              onHighlightTarget={handleHighlightTarget}
+            />
+          </Suspense>
+        )}
       </div>
 
       {/* Bottom Live Telemetry Console & Integrated Muse CLI */}
       {(consoleOpen || activeWorkshop !== 'home') && (
+        <Suspense fallback={null}>
         <TelemetryConsole
           logs={logs}
           open={consoleOpen}
@@ -1553,16 +1570,21 @@ export const App: React.FC = () => {
             handleOpenSparkMode('forge');
           }}
         />
+        </Suspense>
       )}
 
       {/* Gemini API Command Panel Modal */}
-      <GeminiCommandModal
-        open={apiModalOpen}
-        config={geminiConfig}
-        onClose={() => setApiModalOpen(false)}
-        onSave={handleSaveGeminiConfig}
-        onPurgeKey={handlePurgeKey}
-      />
+      {apiModalOpen && (
+        <Suspense fallback={null}>
+          <GeminiCommandModal
+            open={apiModalOpen}
+            config={geminiConfig}
+            onClose={() => setApiModalOpen(false)}
+            onSave={handleSaveGeminiConfig}
+            onPurgeKey={handlePurgeKey}
+          />
+        </Suspense>
+      )}
 
       {/* Supabase Account Creation / Profile Modal */}
       <AuthModal

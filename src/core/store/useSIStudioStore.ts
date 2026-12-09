@@ -30,6 +30,7 @@ import type {
   WorkshopId,
 } from '../../types/mecha';
 import { createBlankKinematicProject } from '../../data/remarkableDemos';
+import { publishEngineeringChange } from '../ueg/engineeringEventBus';
 import {
   buildJointWithType,
   computeHealthMetrics,
@@ -341,6 +342,13 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
         if (opts?.silent) {
           useSIStudioStore.temporal.getState().resume();
         }
+        publishEngineeringChange({
+          projectId: project.id,
+          revision: prev.revision + 1,
+          domains: ['kinematics', 'sysml', 'systemDesign', 'siCad', 'ide3d'],
+          changedIds: [project.id],
+          reason: opts?.reason ?? 'Projet synchronisé dans le noyau SI-Studio.',
+        });
         if (opts?.resetHistory) {
           useSIStudioStore.temporal.getState().clear();
         }
@@ -363,6 +371,13 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
           telemetryLogs: reason
             ? [...prev.telemetryLogs.slice(-199), makeLogEntry('SYSTEM', reason, 'info')]
             : prev.telemetryLogs,
+        });
+        publishEngineeringChange({
+          projectId: updated.id,
+          revision: prev.revision + 1,
+          domains: ['kinematics', 'sysml'],
+          changedIds: [...updated.solids.map((solid) => solid.id), ...updated.joints.map((joint) => joint.id)].slice(0, 500),
+          reason: reason ?? 'Modification du modèle mécanique.',
         });
         scheduleAutoLocalPersist();
         return updated;
@@ -678,6 +693,14 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
             },
           },
         }));
+        const current = get();
+        publishEngineeringChange({
+          projectId: current.activeProject.id,
+          revision: current.revision,
+          domains: ['systemDesign'],
+          changedIds: [...(patch.nodes ?? []).map((node) => node.id), ...(patch.edges ?? []).map((edge) => edge.id)].slice(0, 500),
+          reason: 'System Design 2D/3D mis à jour.',
+        });
         scheduleAutoLocalPersist();
       },
 
@@ -702,6 +725,14 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
             makeLogEntry('LABO', `SI-CAD · Opération ajoutée : ${entry.name} (${entry.type})`, 'info'),
           ],
         }));
+        const current = get();
+        publishEngineeringChange({
+          projectId: current.activeProject.id,
+          revision: current.revision,
+          domains: ['siCad'],
+          changedIds: [entry.id],
+          reason: `SI-CAD · Opération ajoutée : ${entry.name}`,
+        });
         scheduleAutoLocalPersist();
         return entry;
       },
@@ -741,6 +772,14 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
             },
           },
         }));
+        const current = get();
+        publishEngineeringChange({
+          projectId: current.activeProject.id,
+          revision: current.revision,
+          domains: ['ide3d'],
+          changedIds: [],
+          reason: 'IDE Pro 3D · script ou paramètres modifiés.',
+        });
         scheduleAutoLocalPersist();
       },
 

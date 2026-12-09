@@ -26,6 +26,10 @@ const LlmRouteSchema = z.object({
   temperature: z.number().min(0).max(2).optional(),
   preferredProvider: z.string().max(40).default('auto'),
   preferredModel: z.string().max(120).default(''),
+  imageDataUrl: z.string()
+    .max(4_200_000)
+    .regex(/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/i)
+    .optional(),
 });
 
 function readTransientByokHeaders(req) {

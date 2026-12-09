@@ -12,6 +12,7 @@ import {
   generateStepAp214Text,
   validateExternalRunnerUrl,
 } from '../src/server/routes/premiumCadIdeRouter.mjs';
+import { buildGeminiContents } from '../src/server/llmProviderGateway.mjs';
 
 const ROOT = process.cwd();
 
@@ -357,6 +358,88 @@ test('V10-12: POST /api/v1/si-cad/copilot live mocked LLM response is Zod-valida
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-8.json'), { force: true });
+  }
+});
+
+test('V10-14: Gemini SDK content includes validated inline image bytes', () => {
+  assert.equal(buildGeminiContents('Texte sans image'), 'Texte sans image');
+  assert.deepEqual(
+    buildGeminiContents('Lis ce croquis', 'data:image/png;base64,aGVsbG8='),
+    [{ role: 'user', parts: [
+      { text: 'Lis ce croquis' },
+      { inlineData: { mimeType: 'image/png', data: 'aGVsbG8=' } },
+    ] }],
+  );
+  assert.throws(() => buildGeminiContents('Texte', 'https://example.test/image.png'), /Image Gemini invalide/);
+});
+
+test('V10-13: SI-CAD vision image is forwarded only to a configured vision-capable provider', async () => {
+  let routedRequest;
+  let mockCallCount = 0;
+  const mockCopilot = async (request) => {
+    mockCallCount += 1;
+    routedRequest = request;
+    return JSON.stringify({
+      summary: 'Image reçue et analysée.',
+      confirmedFacts: ['Un croquis est joint.'],
+      assumptions: [],
+      warnings: [],
+      proposedOperations: [],
+    });
+  };
+  const app = createExpressApp({
+    storeFile: path.join(ROOT, '.tmp-v10-store-9.json'),
+    customCopilotFetchImpl: mockCopilot,
+  });
+  try {
+    await withServer(app, async (base) => {
+      const resp = await fetch(`${base}/api/v1/si-cad/copilot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-gemini-key': 'test-only-key' },
+        body: JSON.stringify({
+          prompt: 'Décrire ce croquis',
+          assemblyName: 'Vision test',
+          parts: [],
+          mates: [],
+          imageBase64: 'aGVsbG8=',
+          imageMimeType: 'image/png',
+        }),
+      });
+      assert.equal(resp.status, 200);
+      const body = await resp.json();
+      assert.equal(body.mode, 'live-ai');
+      assert.equal(routedRequest.provider, 'gemini');
+      assert.equal(routedRequest.imageDataUrl, 'data:image/png;base64,aGVsbG8=');
+
+      const mismatchedImage = await fetch(`${base}/api/v1/si-cad/copilot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'Image sans MIME', imageBase64: 'aGVsbG8=' }),
+      });
+      assert.equal(mismatchedImage.status, 400);
+
+      const callsBeforeTextOnlyProvider = mockCallCount;
+      const textOnly = await fetch(`${base}/api/v1/si-cad/copilot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-groq-key': 'test-only-groq-key' },
+        body: JSON.stringify({
+          prompt: 'Décrire ce croquis',
+          assemblyName: 'Vision sans fournisseur adapté',
+          parts: [],
+          mates: [],
+          imageBase64: 'aGVsbG8=',
+          imageMimeType: 'image/png',
+          providerPreference: 'groq',
+        }),
+      });
+      assert.equal(textOnly.status, 200);
+      const fallback = await textOnly.json();
+      assert.equal(fallback.mode, 'deterministic-fallback');
+      assert.match(fallback.warning, /prise en charge de l’image/i);
+      assert.equal(mockCallCount, callsBeforeTextOnlyProvider, 'Image must not be passed to a text-only provider');
+    });
+  } finally {
+    fs.rmSync(path.join(ROOT, '.tmp-v10-store-9.json'), { force: true });
   }
 });
 

@@ -57,7 +57,7 @@ import { PanelRightClose, PanelRightOpen, RefreshCw, SlidersHorizontal, Palette 
 import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
 import { TechPlaygroundArena } from '../spark/TechPlaygroundArena';
 import { SiSparkHomePanel } from '../../spark/SiSparkHomePanel';
-import { SiSparkUnifiedForge } from '../../spark/SiSparkUnifiedForge';
+import { SiSparkPromptWorkbench } from '../../spark/SiSparkPromptWorkbench';
 import type { SystemDesignBlueprint } from '../../types/systemDesign';
 import { AgentCodeInspector } from '../../spark/AgentCodeInspector';
 import { SparkStructuredConsole } from '../../spark/SparkStructuredConsole';
@@ -434,7 +434,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             >
               {navGroups
                 .flatMap((g) => g.items)
-                .filter((it) => !it.hidden)
+                .filter((it) => !it.hidden && ['forge', 'sicad', 'ide3d'].includes(it.id))
                 .map((item) => {
                   const Icon = item.Icon;
                   const active = studioMode === item.id;
@@ -475,6 +475,22 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                   );
                 })}
             </nav>
+            <select
+              aria-label="Outils SI-Spark supplémentaires"
+              value={studioMode}
+              onChange={(event) => setStudioMode(event.target.value as SparkStudioMode)}
+              className="max-w-[145px] rounded-xl border border-emerald-300/20 bg-[#03120b]/60 px-2.5 py-2 text-[10px] text-emerald-50 backdrop-blur-xl sm:max-w-[180px]"
+            >
+              <option value="forge">Forge Prompt → Résultat</option>
+              <option value="agents">Atelier Agents IA</option>
+              <option value="pyspark">PySpark &amp; SQL</option>
+              <option value="console">Console &amp; Historique</option>
+              <option value="home">Cockpit Lab</option>
+              <option value="router">Routeur IA</option>
+              <option value="live">Live &amp; Workers</option>
+              <option value="arcade">Labo Tech</option>
+              <option value="ai">Ancien atelier Méca-IA</option>
+            </select>
 
             {/* Right compact backdrop & external PRO workspace bridge */}
             <div className="flex shrink-0 items-center gap-1.5 pl-1">
@@ -609,29 +625,21 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
               )}
 
         {studioMode === 'forge' ? (
-          <SiSparkUnifiedForge
+          <SiSparkPromptWorkbench
             geminiConfig={geminiConfig}
-            isAuthenticated={isAuthenticated}
             initialPrompt={initialPrompt}
-            onOpenApiModal={onOpenApiModal}
-            onOpenAuthModal={onOpenAuthModal}
             onOpenMechInEditor={onOpenInEditor}
             onOpenSystemDesign={(bp, dim) => {
               try {
                 window.localStorage.setItem('mecha_core_sd_blueprint_v1', JSON.stringify(bp));
               } catch {
-                // ignore
+                // Local persistence can be disabled by browser policy.
               }
-              if (onOpenSystemDesign) {
-                onOpenSystemDesign(bp, dim);
-              }
+              onOpenSystemDesign?.(bp, dim);
               window.setTimeout(() => {
-                window.dispatchEvent(
-                  new CustomEvent('si:load-sd-blueprint', { detail: { blueprint: bp, dim } })
-                );
+                window.dispatchEvent(new CustomEvent('si:load-sd-blueprint', { detail: { blueprint: bp, dim } }));
               }, 120);
             }}
-            onSaveToCloud={onSaveToCloud}
             onLog={onLog}
             onNotify={onNotify}
           />

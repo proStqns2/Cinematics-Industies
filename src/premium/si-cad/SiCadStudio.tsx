@@ -274,7 +274,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   } | null>(null);
   const [copilotBusy, setCopilotBusy] = useState(false);
   const [copilotResult, setCopilotResult] = useState<CadCopilotApiResponse | null>(null);
-  const [handledOps, setHandledOps] = useState<Record<string, 'approved' | 'rejected'>>({});
+  const [handledOps, setHandledOps] = useState<Record<string, 'approved' | 'rejected' | 'noted' | 'unsupported'>>({});
 
   const importInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -996,57 +996,117 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   };
 
   const applyCopilotOp = (op: CadCopilotOperation) => {
+    const payload = op.payload;
+    let outcome: 'approved' | 'noted' | 'unsupported' = 'unsupported';
+
     if (op.tool === 'add_part') {
-      const p = op.payload as Record<string, unknown>;
-      const kind = (typeof p.kind === 'string' &&
-      CAD_PART_CATALOG.some((c) => c.kind === p.kind)
-        ? p.kind
-        : 'chamfer_block') as CadPartKind;
-      const pos = Array.isArray(p.position) && p.position.length === 3
-        ? ([Number(p.position[0]) || 0, Number(p.position[1]) || 16, Number(p.position[2]) || 0] as [number, number, number])
-        : undefined;
-      const matId =
-        typeof p.materialId === 'string' && p.materialId in CAD_MATERIALS
-          ? p.materialId
-          : 'alu_6061';
-      const dims = typeof p.dimensions === 'object' && p.dimensions ? (p.dimensions as Record<string, unknown>) : {};
-      const created = createCadPart(kind, {
-        name: typeof p.name === 'string' ? p.name : op.title.slice(0, 32),
-        materialId: matId,
-        position: pos,
-        dimensions: {
-          ...CAD_PART_CATALOG.find((c) => c.kind === kind)!.defaultDims,
-          ...(typeof dims.width === 'number' ? { width: dims.width } : {}),
-          ...(typeof dims.height === 'number' ? { height: dims.height } : {}),
-          ...(typeof dims.depth === 'number' ? { depth: dims.depth } : {}),
-          ...(typeof dims.radius === 'number' ? { radius: dims.radius } : {}),
-          ...(typeof dims.innerRadius === 'number' ? { innerRadius: dims.innerRadius } : {}),
-          ...(typeof dims.teeth === 'number' ? { teeth: Math.round(dims.teeth) } : {}),
-          ...(typeof dims.moduleMm === 'number' ? { moduleMm: dims.moduleMm } : {}),
-          ...(typeof dims.chamferMm === 'number' ? { chamferMm: dims.chamferMm } : {}),
-          ...(typeof dims.boltCount === 'number' ? { boltCount: Math.round(dims.boltCount) } : {}),
-        },
+      const kind = payload.kind;
+      const catalogItem = CAD_PART_CATALOG.find((item) => item.kind === kind);
+      const materialId = payload.materialId ?? 'alu_6061';
+      const rawDims = payload.dimensions && typeof payload.dimensions === 'object'
+        ? payload.dimensions as Record<string, unknown>
+        : {};
+      const dimensionRules: Record<string, [number, number, boolean?]> = {
+        width: [1, 2000], height: [1, 2000], depth: [1, 2000], radius: [1, 1000],
+        innerRadius: [0, 990], teeth: [6, 120, true], moduleMm: [0.5, 20],
+        chamferMm: [0, 50], boltCount: [0, 24, true],
+      };
+      const dimensionsValid = Object.entries(rawDims).every(([key, value]) => {
+        const rule = dimensionRules[key];
+        return Boolean(rule) && typeof value === 'number' && Number.isFinite(value) &&
+          value >= rule[0] && value <= rule[1] && (!rule[2] || Number.isInteger(value));
       });
-      const next = [...parts, created];
-      setParts(next);
-      setSelectedPartId(created.id);
-      broadcastIfLive(next, mates);
-      onNotify(`Approuvé : pièce « ${created.name} » ajoutée.`);
+      const position = Array.isArray(payload.position) && payload.position.length === 3 &&
+        payload.position.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 100_000)
+        ? payload.position as [number, number, number]
+        : payload.position === undefined ? undefined : null;
+
+      if (!catalogItem || typeof materialId !== 'string' || !(materialId in CAD_MATERIALS) ||
+          !dimensionsValid || position === null || (payload.name !== undefined &&
+          (typeof payload.name !== 'string' || payload.name.trim().length === 0 || payload.name.length > 120))) {
+        onNotify(`Proposition « ${op.title} » refusée : pièce, matière, position ou dimensions hors schéma.`);
+      } else {
+        const created = createCadPart(catalogItem.kind, {
+          name: typeof payload.name === 'string' ? payload.name : op.title.slice(0, 32),
+          materialId,
+          position,
+          dimensions: { ...catalogItem.defaultDims, ...rawDims },
+        });
+        pushHistory(parts, mates);
+        const next = [...parts, created];
+        setParts(next);
+        setSelectedPartId(created.id);
+        broadcastIfLive(next, mates);
+        onNotify(`Approuvé : pièce « ${created.name} » ajoutée.`);
+        outcome = 'approved';
+      }
     } else if (op.tool === 'optimize_mass' || op.tool === 'update_part') {
-      const partId = String(op.payload.partId ?? '');
-      const materialId = String(op.payload.materialId ?? 'alu_6061');
-      if (partId && materialId in CAD_MATERIALS) {
-        const next = parts.map((x) => (x.id === partId ? { ...x, materialId } : x));
+      const partId = typeof payload.partId === 'string' ? payload.partId : '';
+      const materialId = typeof payload.materialId === 'string' ? payload.materialId : '';
+      if (parts.some((part) => part.id === partId) && materialId in CAD_MATERIALS) {
+        pushHistory(parts, mates);
+        const next = parts.map((part) => (part.id === partId ? { ...part, materialId } : part));
         setParts(next);
         broadcastIfLive(next, mates);
         onNotify(`Approuvé : matériau mis à jour → ${CAD_MATERIALS[materialId].label}.`);
+        outcome = 'approved';
+      } else {
+        onNotify(`Proposition « ${op.title} » refusée : pièce cible ou matière inconnue.`);
       }
+    } else if (op.tool === 'add_mate') {
+      const mateType = payload.type;
+      const partA = typeof payload.partA === 'string' ? payload.partA : '';
+      const partB = typeof payload.partB === 'string' ? payload.partB : '';
+      const value = typeof payload.value === 'number' && Number.isFinite(payload.value) ? payload.value : 0;
+      if (typeof mateType === 'string' && mateType in CAD_MATE_META && partA !== partB &&
+          parts.some((part) => part.id === partA) && parts.some((part) => part.id === partB)) {
+        const typedMate = mateType as CadMateType;
+        const meta = CAD_MATE_META[typedMate];
+        const nextMate: CadAssemblyMate = {
+          id: `mate-${Date.now().toString(36)}`,
+          name: typeof payload.name === 'string' ? payload.name.slice(0, 120) : op.title.slice(0, 120),
+          type: typedMate,
+          partA,
+          partB,
+          value,
+          dof: meta.dof,
+        };
+        pushHistory(parts, mates);
+        const part1 = parts.find((part) => part.id === partA)!;
+        const part2 = parts.find((part) => part.id === partB)!;
+        const snappedParts = part2.locked
+          ? parts
+          : parts.map((part) => part.id === partB
+              ? { ...part, position: solveMatePositionSnap(part1, part2, typedMate, value) }
+              : part);
+        const nextMates = [...mates, nextMate];
+        setParts(snappedParts);
+        setMates(nextMates);
+        broadcastIfLive(snappedParts, nextMates);
+        onNotify(`Approuvé : contrainte « ${nextMate.name} » ajoutée (${meta.dof} DDL).`);
+        outcome = 'approved';
+      } else {
+        onNotify(`Proposition « ${op.title} » refusée : liaison ou pièces invalides.`);
+      }
+    } else if (op.tool === 'audit_note') {
+      onNotify(`Note Copilote : ${op.rationale || op.title} (aucune modification du modèle).`);
+      outcome = 'noted';
     }
-    setHandledOps((prev) => ({ ...prev, [op.id]: 'approved' }));
+
+    setHandledOps((prev) => ({ ...prev, [op.id]: outcome }));
   };
 
   const handleImageUpload = (file?: File) => {
     if (!file) return;
+    const acceptedTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    if (!acceptedTypes.has(file.type)) {
+      onNotify('Format image non pris en charge. Utilisez PNG, JPEG ou WebP.');
+      return;
+    }
+    if (file.size > 3_000_000) {
+      onNotify('Image trop volumineuse pour le Copilote SI-CAD (maximum 3 Mo).');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
@@ -2473,7 +2533,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     <input
                       ref={imageInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp"
                       className="hidden"
                       onChange={(e) => {
                         handleImageUpload(e.target.files?.[0]);
@@ -2534,6 +2594,11 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     <p className="text-[11.5px] leading-relaxed text-slate-200">
                       {copilotResult.data.summary}
                     </p>
+                    {copilotResult.warning && (
+                      <p role="status" className="rounded-lg border border-amber-300/25 bg-amber-400/10 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200">
+                        {copilotResult.warning}
+                      </p>
+                    )}
 
                     {copilotResult.data.proposedOperations.map((op) => {
                       const state = handledOps[op.id];
@@ -2552,10 +2617,16 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                           {state ? (
                             <div
                               className={`font-mono text-[9.5px] font-bold ${
-                                state === 'approved' ? 'text-emerald-300' : 'text-slate-400'
+                                state === 'approved' ? 'text-emerald-300' : state === 'noted' ? 'text-amber-200' : 'text-slate-400'
                               }`}
                             >
-                              {state === 'approved' ? '✓ Appliqué au modèle' : '✕ Rejeté'}
+                              {state === 'approved'
+                                ? '✓ Appliqué au modèle'
+                                : state === 'rejected'
+                                  ? '✕ Rejeté'
+                                  : state === 'noted'
+                                    ? 'Note consultée · modèle inchangé'
+                                    : '⚠ Non appliqué · données invalides'}
                             </div>
                           ) : (
                             <div className="flex gap-1.5 pt-1">

@@ -134,10 +134,13 @@ const CadCopilotRequestSchema = z.object({
   assemblyName: z.string().max(140).default('Assemblage SI-CAD'),
   parts: z.array(CadPartSchema).max(120).default([]),
   mates: z.array(CadMateSchema).max(200).default([]),
-  imageBase64: z.string().max(4_000_000).optional(),
-  imageMimeType: z.string().max(80).optional(),
+  imageBase64: z.string().max(4_000_000).regex(/^[A-Za-z0-9+/]*={0,2}$/).optional(),
+  imageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
   providerPreference: z.string().max(40).default('auto'),
-});
+}).refine(
+  (value) => Boolean(value.imageBase64) === Boolean(value.imageMimeType),
+  { message: 'imageBase64 et imageMimeType doivent être fournis ensemble.', path: ['imageBase64'] }
+);
 
 const CadCopilotOperationSchema = z.object({
   id: z.string().min(1).max(80),
@@ -949,18 +952,26 @@ export function createPremiumCadIdeRouter(options = {}) {
         position: x.position,
         dimensions: x.dimensions,
       }))
-    )}\nContraintes: ${parsed.data.mates.length}\nDemande utilisateur: ${parsed.data.prompt}`;
+    )}\nContraintes: ${parsed.data.mates.length}\n${parsed.data.imageBase64 ? 'Une image de référence est jointe. Décris seulement les éléments directement observables; sépare les faits des hypothèses et demande les cotes illisibles.' : ''}\nDemande utilisateur: ${parsed.data.prompt}`;
+    const imageDataUrl = parsed.data.imageBase64
+      ? `data:${parsed.data.imageMimeType};base64,${parsed.data.imageBase64}`
+      : '';
 
+    let fallbackWarning = imageDataUrl
+      ? 'Aucune analyse visuelle live n’a abouti; proposition déterministe locale affichée.'
+      : 'Aucune clé IA live configurée — mode CAO analytique local utilisé.';
     try {
       const llm = await routeLlmCompletion({
         systemInstruction: systemPrompt,
         userPrompt,
+        imageDataUrl,
         preferredProvider: parsed.data.providerPreference,
         expectJson: true,
         transientKeys,
         env,
         customFetchImpl: options.customFetchImpl || null,
       });
+      if (!llm.ok && llm.error) fallbackWarning = llm.error;
 
       if (llm.ok && llm.text) {
         const cleaned = extractJsonObjectText(llm.text);
@@ -976,6 +987,7 @@ export function createPremiumCadIdeRouter(options = {}) {
             data: valid.data,
           });
         }
+        fallbackWarning = 'La réponse IA live ne respecte pas le schéma SI-CAD; proposition locale utilisée.';
       }
     } catch (err) {
       return res.json({
@@ -994,7 +1006,7 @@ export function createPremiumCadIdeRouter(options = {}) {
       mode: 'deterministic-fallback',
       provider: 'local-sicad-kernel',
       model: 'deterministic-v10',
-      warning: 'Aucune clé IA live configurée — mode CAO analytique local utilisé.',
+      warning: fallbackWarning,
       latencyMs: Math.round(performance.now() - t0),
       data: buildDeterministicCadCopilot(parsed.data),
     });

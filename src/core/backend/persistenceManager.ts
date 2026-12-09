@@ -36,6 +36,13 @@ import {
   saveEncryptedApiKey,
   saveGeminiConfigMeta,
 } from '../../utils/cryptoStorage';
+import {
+  ARDUINO_PROJECT_STORAGE_PREFIX,
+  parseArduinoStudioProject,
+  validateArduinoStudioProject,
+  type ArduinoProjectSummary,
+  type ArduinoStudioProject,
+} from '../../arduino/arduinoProjectModel';
 
 /* ── Storage Keys & Types ───────────────────────────────────────────────── */
 
@@ -143,6 +150,46 @@ async function kvKeys(): Promise<string[]> {
   } catch {
     return Array.from(memoryFallback.keys());
   }
+}
+
+/* ── Arduino Studio uses the existing IndexedDB-first persistence layer ── */
+export async function saveArduinoStudioProject(input: unknown): Promise<{ project: ArduinoStudioProject; backend: 'indexeddb' | 'memory' }> {
+  const project = parseArduinoStudioProject(input);
+  const backend = await kvSet(`${ARDUINO_PROJECT_STORAGE_PREFIX}${project.id}`, project);
+  return { project, backend };
+}
+
+export async function loadArduinoStudioProject(projectId: string): Promise<ArduinoStudioProject | null> {
+  const stored = await kvGet<unknown>(`${ARDUINO_PROJECT_STORAGE_PREFIX}${projectId}`);
+  if (stored === undefined) return null;
+  return parseArduinoStudioProject(stored);
+}
+
+export async function listArduinoStudioProjects(): Promise<ArduinoProjectSummary[]> {
+  const allKeys = await kvKeys();
+  const projectKeys = allKeys.filter((key) => key.startsWith(ARDUINO_PROJECT_STORAGE_PREFIX));
+  const projects: ArduinoProjectSummary[] = [];
+  for (const key of projectKeys) {
+    const stored = await kvGet<unknown>(key);
+    if (stored === undefined) continue;
+    const validation = validateArduinoStudioProject(stored);
+    if (!validation.ok || !validation.project) continue;
+    const project = validation.project;
+    projects.push({
+      id: project.id,
+      name: project.name,
+      boardId: project.boardId,
+      updatedAt: project.updatedAt,
+      componentCount: project.components.length,
+      connectionCount: project.connections.length,
+      firmwareFileCount: project.firmwareFiles.length,
+    });
+  }
+  return projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function deleteArduinoStudioProject(projectId: string): Promise<void> {
+  await kvDel(`${ARDUINO_PROJECT_STORAGE_PREFIX}${projectId}`);
 }
 
 /* ── 1. Local Offline-First Snapshots (IndexedDB / idb-keyval) ──────────── */
@@ -458,6 +505,11 @@ export function resetMemoryPersistenceForTests(): void {
 /* ── 5. Consolidated Persistence Facade Object ──────────────────────────── */
 
 export const persistenceManager = {
+  // Arduino Studio local-first project repository
+  saveArduinoStudioProject,
+  loadArduinoStudioProject,
+  listArduinoStudioProjects,
+  deleteArduinoStudioProject,
   // Offline-first IndexedDB
   saveLocalProjectSnapshot,
   loadLocalProjectSnapshot,

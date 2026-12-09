@@ -362,9 +362,17 @@ function validateCustomBaseUrl(rawUrl) {
   }
 }
 
-async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, expectJson, temperature, timeoutMs }) {
+export function buildGeminiContents(userPrompt, imageDataUrl = '') {
+  if (!imageDataUrl) return userPrompt;
+  const imageMatch = imageDataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/i);
+  if (!imageMatch) throw new Error('Image Gemini invalide ou format non pris en charge.');
+  return [{ role: 'user', parts: [{ text: userPrompt }, { inlineData: { mimeType: imageMatch[1], data: imageMatch[2] } }] }];
+}
+
+async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, imageDataUrl = '', expectJson, temperature, timeoutMs }) {
   const ai = new GoogleGenAI({ apiKey });
   const omitTemp = model.startsWith('gemini-3.5') || model.startsWith('gemini-4');
+  const contents = buildGeminiContents(userPrompt, imageDataUrl);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -372,7 +380,7 @@ async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, exp
     const run = async (withTemp, withMime) =>
       ai.models.generateContent({
         model,
-        contents: userPrompt,
+        contents,
         config: {
           systemInstruction,
           ...(withTemp && !omitTemp && typeof temperature === 'number' ? { temperature } : {}),
@@ -407,6 +415,7 @@ async function callOpenAiCompat({
   model,
   systemInstruction,
   userPrompt,
+  imageDataUrl,
   expectJson,
   temperature,
   timeoutMs,
@@ -428,7 +437,15 @@ async function callOpenAiCompat({
         model,
         messages: [
           ...(systemInstruction ? [{ role: 'system', content: systemInstruction }] : []),
-          { role: 'user', content: userPrompt },
+          {
+            role: 'user',
+            content: imageDataUrl
+              ? [
+                  { type: 'text', text: userPrompt },
+                  { type: 'image_url', image_url: { url: imageDataUrl } },
+                ]
+              : userPrompt,
+          },
         ],
         ...(typeof temperature === 'number' ? { temperature } : {}),
         ...(withJsonFormat && expectJson ? { response_format: { type: 'json_object' } } : {}),
@@ -478,6 +495,7 @@ async function callOpenAiCompat({
 export async function routeLlmCompletion({
   systemInstruction = '',
   userPrompt = '',
+  imageDataUrl = '',
   expectJson = true,
   temperature = 0.25,
   preferredProvider = 'auto',
@@ -537,6 +555,26 @@ export async function routeLlmCompletion({
     candidates.push({ provider, effectiveKey, keySource, baseUrl, modelList });
   }
 
+  // Optional self-hosted Ollama gateway. The URL is server configuration only and
+  // restricted to loopback; browser clients never call localhost directly.
+  if (preferredProvider === 'ollama') {
+    const configured = (env.OLLAMA_BASE_URL || '').trim();
+    try {
+      const url = new URL(configured);
+      if (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+        candidates.unshift({
+          provider: { id: 'ollama', name: 'Ollama Local', protocol: 'openai-compat' },
+          effectiveKey: '',
+          keySource: 'server-env',
+          baseUrl: configured.replace(/\/+$/, ''),
+          modelList: [preferredModel || 'qwen2.5-coder:7b'],
+        });
+      }
+    } catch {
+      // Invalid or non-loopback configuration is ignored by design.
+    }
+  }
+
   if (candidates.length === 0) {
     usageMetrics.totalFallbacks += 1;
     return {
@@ -548,8 +586,21 @@ export async function routeLlmCompletion({
     };
   }
 
+  const eligibleCandidates = imageDataUrl
+    ? candidates.filter((cand) => cand.provider.supportsVision === true)
+    : candidates;
+  if (imageDataUrl && eligibleCandidates.length === 0) {
+    usageMetrics.totalFallbacks += 1;
+    return {
+      ok: false,
+      reason: 'no_vision_provider_configured',
+      error: 'Aucun fournisseur configuré ne déclare la prise en charge de l’image; analyse visuelle non exécutée.',
+      attempts: [],
+    };
+  }
+
   let failovers = 0;
-  for (const cand of candidates) {
+  for (const cand of eligibleCandidates) {
     const modelsToTry = cand.provider.id === 'gemini' ? cand.modelList.slice(0, 4) : cand.modelList.slice(0, 2);
     for (const model of modelsToTry) {
       const t0 = Date.now();
@@ -561,6 +612,7 @@ export async function routeLlmCompletion({
             model,
             systemInstruction,
             userPrompt,
+            imageDataUrl,
           });
           text = typeof mockOut === 'string' ? mockOut : String(mockOut ?? '');
         } else if (cand.provider.protocol === 'gemini-sdk') {
@@ -569,6 +621,7 @@ export async function routeLlmCompletion({
             model,
             systemInstruction,
             userPrompt,
+            imageDataUrl,
             expectJson,
             temperature,
             timeoutMs,
@@ -587,6 +640,7 @@ export async function routeLlmCompletion({
             model,
             systemInstruction,
             userPrompt,
+            imageDataUrl,
             expectJson,
             temperature,
             timeoutMs,

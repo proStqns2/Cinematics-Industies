@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
+import { SysmlCopilotRequestSchema } from '../src/server/sysmlCopilotEngine.mjs';
 
 const REPO_ROOT = process.cwd();
 const TMP_BUNDLE = path.join(os.tmpdir(), `si-studio-v12-step1-${Date.now()}.mjs`);
@@ -318,6 +319,30 @@ test('7. MuseCLI tokenizer & real command execution suite', async () => {
   assert.equal(rHealth.exitCode, 0);
   assert.ok(rHealth.lines[0].text.includes('200 OK'));
 
+  let museCopilotRequest;
+  const rCopilot = await executeMuseCliCommand('copilot Vérifier la cohérence SysML', {
+    geminiConfig: { apiKey: 'test-only-muse-key' },
+    fetchImpl: async (url, init) => {
+      assert.equal(url, '/api/v1/sysml-copilot');
+      assert.equal(init.headers['x-gemini-key'], 'test-only-muse-key');
+      museCopilotRequest = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        ok: true,
+        mode: 'deterministic-fallback',
+        provider: 'local-mbse-kernel',
+        data: { summary: 'Audit SysML local reçu.' },
+        warning: 'Aucun fournisseur live configuré.',
+      }), { status: 200 });
+    },
+  });
+  assert.equal(rCopilot.exitCode, 0);
+  assert.equal(rCopilot.lines[0].text, 'Audit SysML local reçu.');
+  assert.ok(rCopilot.lines.some((line) => line.kind === 'warn'));
+  const checkedMuseRequest = SysmlCopilotRequestSchema.safeParse(museCopilotRequest);
+  assert.equal(checkedMuseRequest.success, true, 'Muse must send the exact SysML endpoint contract');
+  assert.equal(checkedMuseRequest.data.message, 'Vérifier la cohérence SysML');
+  assert.equal(checkedMuseRequest.data.projectContext.id, useSIStudioStore.getState().activeProject.id);
+
   const rClear = await executeMuseCliCommand('clear', ctx);
   assert.equal(rClear.clearTerminal, true);
 
@@ -325,4 +350,39 @@ test('7. MuseCLI tokenizer & real command execution suite', async () => {
   assert.equal(rBad.exitCode, 127);
 
   assert.equal(downloads.length, 4);
+});
+
+test('8. Arduino Studio project model validates electrical references and persists through IndexedDB fallback', async () => {
+  const project = core.createArduinoStudioProject({ id: 'arduino-model-test', name: 'Test Uno', now: '2026-01-01T00:00:00.000Z' });
+  assert.equal(project.schemaVersion, 1);
+  assert.equal(core.getArduinoBoardProfile('uno-r3').digitalPins.length, 14);
+  assert.equal(core.getArduinoBoardProfile('esp32-generic').status, 'needs-exact-variant');
+
+  const linkedProject = {
+    ...project,
+    components: [{
+      id: 'component-r1', reference: 'R1', name: 'Résistance', kind: 'resistor', value: '220 Ω',
+      properties: { tolerance: '5%' }, position: { x: 0, y: 0 }, rotationDeg: 0,
+      pins: [
+        { id: 'pin-r1-1', name: '1', electricalType: 'passive', capabilities: [] },
+        { id: 'pin-r1-2', name: '2', electricalType: 'passive', capabilities: [] },
+      ],
+    }],
+    electricalNodes: [{ id: 'node-1', pinIds: ['pin-r1-1', 'pin-r1-2'], label: 'N$1' }],
+    connections: [{ id: 'connection-1', fromPinId: 'pin-r1-1', toPinId: 'pin-r1-2', nodeId: 'node-1' }],
+  };
+  const valid = core.validateArduinoStudioProject(linkedProject);
+  assert.equal(valid.ok, true);
+  const saved = await core.saveArduinoStudioProject(linkedProject);
+  assert.equal(saved.project.id, 'arduino-model-test');
+  const restored = await core.loadArduinoStudioProject('arduino-model-test');
+  assert.equal(restored.connections[0].nodeId, 'node-1');
+  assert.equal((await core.listArduinoStudioProjects()).some((row) => row.id === 'arduino-model-test'), true);
+
+  const broken = {
+    ...linkedProject,
+    connections: [{ id: 'connection-2', fromPinId: 'pin-r1-1', toPinId: 'missing-pin', nodeId: 'node-1' }],
+  };
+  assert.equal(core.validateArduinoStudioProject(broken).ok, false);
+  await assert.rejects(() => core.saveArduinoStudioProject(broken), /n’existe pas/);
 });
