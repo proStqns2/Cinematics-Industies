@@ -29,6 +29,7 @@ import {
   Keyboard,
   Box,
   Code2,
+  Cpu,
 } from 'lucide-react';
 import type { JointType, MechaProject, WorkshopId } from '../../types/mecha';
 import { JOINT_CATALOG } from '../../utils/mechanicalCalc';
@@ -289,6 +290,7 @@ interface HomePageProps {
   onOpenConsole?: () => void;
   onOpenCopilot?: () => void;
   onOpenSparkMode?: (mode: SparkStudioMode) => void;
+  onOpenArduinoStudio?: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -304,6 +306,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenConsole,
   onOpenCopilot,
   onOpenSparkMode,
+  onOpenArduinoStudio,
 }) => {
   const [hoveredJoint, setHoveredJoint] = useState<JointType>('pivot');
   const [quickArchetype, setQuickArchetype] = useState<WizardArchetype>('arm_2r');
@@ -713,7 +716,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Une plateforme unifiée pour <strong className="text-white">créer, simuler et auditer</strong> vos propres modèles — sans démos imposées :{' '}
                 <span className="font-semibold text-[#00F5D4]">20 liaisons ISO 3952</span>,{' '}
                 <span className="font-semibold text-emerald-300">8 diagrammes SysML v1.6/v2 + Copilot Gemini</span>,{' '}
-                <span className="font-semibold text-sky-300">System Design 2D/3D</span> et la forge IA{' '}
+                <span className="font-semibold text-sky-300">System Design 2D/3D</span>,{' '}
+                <span className="font-semibold text-emerald-300">Arduino Studio · Arduino Spark</span> et la forge IA{' '}
                 <span className="font-semibold text-[#2ee59d]">SI-Spark</span>.
               </p>
             </motion.div>
@@ -755,8 +759,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="button"
                 whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.985 }}
+                onClick={() => (onOpenArduinoStudio ? onOpenArduinoStudio() : onNavigate('modeling'))}
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl border-emerald-300/45 px-5 text-sm font-bold text-emerald-100 cursor-pointer"
+                title="Ouvrir Arduino Studio dans Advanced Modeling"
+              >
+                <Cpu className="h-4 w-4 shrink-0 text-emerald-300" />
+                <span>Arduino Studio · Spark</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => handlePillarAction('spark')}
-                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl border-emerald-400/45 px-5 text-sm font-bold text-emerald-100 cursor-pointer"
+                className="cyber-corner-btn inline-flex h-12 items-center gap-2 rounded-xl border-amber-400/45 px-5 text-sm font-bold text-emerald-100 cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-amber-200" />
                 <span>SI-Spark IA</span>
@@ -1025,6 +1041,35 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-cyan-300">
                     <span>Concevoir une architecture</span>
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </div>
+              </BentoSpotlightCard>
+
+              {/* Arduino Studio is a first-class page inside the existing Advanced Modeling workspace. */}
+              <BentoSpotlightCard
+                className="lg:col-span-12"
+                spotlightColor="rgba(52, 211, 153, 0.22)"
+                onClick={() => (onOpenArduinoStudio ? onOpenArduinoStudio() : onNavigate('modeling'))}
+              >
+                <div className="flex h-full flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
+                  <div className="max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/35 bg-emerald-300/[.08] px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-200">
+                        <Cpu className="h-3 w-3" /> ADVANCED MODELING · PAGE INTÉGRÉE
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-500">05 // ÉLECTRONIQUE</span>
+                    </div>
+                    <h3 className="mt-3 font-display text-2xl font-bold tracking-tight text-white">
+                      Arduino Studio <span className="text-emerald-300">— Arduino Spark</span>
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                      Espace projet électronique intégré au site : modèle partagé, profils de cartes, connexions validées, sauvegarde locale et import/export JSON. Les outils de compilation, simulation et 3D native ne sont pas annoncés comme actifs tant qu’ils ne sont pas réellement connectés.
+                    </p>
+                  </div>
+                  <div className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-300/[.09] px-4 py-3 font-mono text-xs font-bold text-emerald-100 transition group-hover:bg-emerald-300/[.16]">
+                    <Cpu className="h-4 w-4 text-emerald-300" />
+                    Ouvrir dans Advanced Modeling
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </div>
                 </div>
               </BentoSpotlightCard>
@@ -1614,7 +1659,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
               </div>
               <p className="text-[11.5px] leading-relaxed text-slate-500">
-                Suite d’ingénierie unifiée : Cinématique ISO 3952, MBSE SysML, System Design 2D/3D, Advanced Modeling (SI-CAD &amp; IDE Pro 3D) et SI-Spark IA.
+                Suite d’ingénierie unifiée : Cinématique ISO 3952, MBSE SysML, System Design 2D/3D, Advanced Modeling (SI-CAD, IDE Pro 3D &amp; Arduino Studio) et SI-Spark IA.
               </p>
             </div>
 
@@ -1627,6 +1672,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
               <button type="button" onClick={() => onOpenSparkMode ? onOpenSparkMode('ide3d') : onNavigate('modeling')} className="block hover:text-violet-300 cursor-pointer">
                 IDE Pro 3D (C# / GLSL / Three.js)
+              </button>
+              <button type="button" onClick={() => (onOpenArduinoStudio ? onOpenArduinoStudio() : onNavigate('modeling'))} className="block hover:text-emerald-300 cursor-pointer">
+                Arduino Studio · Arduino Spark
               </button>
               <button type="button" onClick={() => onNavigate('export')} className="block hover:text-white cursor-pointer">
                 Export STEP, GLB, STL, OBJ, BOM

@@ -155,7 +155,9 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                     </span>
                   </div>
                   <p className="font-mono text-[10px] text-slate-400">
-                    CAO Paramétrique 3D · Esquisse 2D · Booléens BVH-CSG · IDE C# / GLSL / Three.js
+                    {tab === 'arduino'
+                      ? 'Arduino Studio · Projet électronique structuré · Connexions validées · Arduino Spark'
+                      : 'CAO Paramétrique 3D · Esquisse 2D · Booléens BVH-CSG · IDE C# / GLSL / Three.js'}
                   </p>
                 </div>
               </div>

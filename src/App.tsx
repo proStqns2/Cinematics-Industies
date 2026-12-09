@@ -1240,6 +1240,7 @@ export const App: React.FC = () => {
                 onOpenConsole={() => setConsoleOpen(true)}
                 onOpenCopilot={() => setCopilotOpen(true)}
                 onOpenSparkMode={handleOpenSparkMode}
+                onOpenArduinoStudio={() => handleOpenAdvancedModeling('arduino')}
               />
               <EngineeringOverviewStrip
                 project={project}
