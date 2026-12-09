@@ -18,6 +18,7 @@ import {
 import { runSysmlCopilotServer } from '../sysmlCopilotEngine.mjs';
 import { createRateLimiter } from '../middleware/security.mjs';
 import { createPremiumCadIdeRouter } from './premiumCadIdeRouter.mjs';
+import { createProjectsRouter } from './projectsRouter.mjs';
 
 const LlmRouteSchema = z.object({
   systemInstruction: z.string().max(12000).default(''),
@@ -120,8 +121,9 @@ const VisionSchema = z.object({
 /** Build modular Express 5 `/api/v1` router (safe for both standalone Node & Serverless) */
 export function createV1ExpressRouter(options = {}) {
   const router = Router();
-  const persistFile = options.persistFile || null;
   const geminiApiKey = (options.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+
+  const persistFile = options.persistFile || null;
 
   // Lightweight project store (in-memory + optional JSON persistence)
   const projects = new Map();
@@ -304,6 +306,13 @@ export function createV1ExpressRouter(options = {}) {
     flushStore();
     return res.json({ ok: true, deleted: req.params.id });
   });
+
+  /* ── User-scoped Supabase project API; kept separate during migration ── */
+  router.use('/workspace-projects', createProjectsRouter({
+    env: options.env || process.env,
+    createSupabaseClient: options.createSupabaseClient,
+    resolveSupabaseContext: options.resolveSupabaseContext,
+  }));
 
   /* ── Real-Time 2-User SSE Collaboration Relay ─────────────────────────── */
   router.get('/collab/:room/stream', (req, res) => {

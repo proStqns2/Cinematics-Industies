@@ -407,12 +407,12 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       onIntensityChange={setDoomBgIntensity}
       showFloatingDock={false}
     >
-      <div className="relative flex min-h-[calc(100vh-56px)] flex-col">
+      <div className="spark-studio-shell relative flex min-h-[calc(100vh-56px)] flex-col">
         {/* ==================================================================
          * SINGLE FLOATING SMOKED-GLASS PILL NAV BAR (Full-bleed SI-Spark layout)
          * Keeps the full cathedral backdrop visible edge-to-edge
          * ================================================================ */}
-        <div className="sticky top-0 z-20 mx-auto w-full max-w-[1380px] px-3 pt-2.5 sm:px-5 sm:pt-3">
+        <div className="spark-module-bar sticky top-0 z-20 mx-auto w-full max-w-[1380px] px-3 pt-2.5 sm:px-5 sm:pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-emerald-400/20 bg-[#03120b]/42 px-3 py-1.5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
             {/* Brand Mini Crest + Floating Translucent Module Pills */}
             <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">

@@ -30,6 +30,7 @@ import {
   Sliders,
   Box,
   Layers,
+  Network,
 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { TelemetryEmitter } from '../../engine/geminiOrchestrator';
@@ -73,6 +74,7 @@ import { SystemDesignLive3D } from '../system-design/SystemDesignLive3D';
 import { DatabaseCatalogBar } from '../system-design/DatabaseCatalogBar';
 import { EraserAndLangGraphStudio } from '../system-design/EraserAndLangGraphStudio';
 import { MathFormula } from '../../utils/mathLatex';
+import { WorkspaceCommandHeader } from '../../extensions/design-system/WorkspaceCommandHeader';
 
 const STORAGE_KEY = 'mecha_core_sd_blueprint_v1';
 
@@ -370,7 +372,49 @@ export const SystemDesignWorkshop: React.FC<SystemDesignWorkshopProps> = ({
   const mermaidCode = useMemo(() => generateSystemDesignMermaid(blueprint), [blueprint]);
 
   return (
-    <div className="mx-auto max-w-[1620px] space-y-4 pb-8">
+    <div className="sd-architecture-command-center mx-auto w-full max-w-[1800px] space-y-4 pb-8">
+      <WorkspaceCommandHeader
+        kind="architecture"
+        Icon={Network}
+        index="03"
+        eyebrow="SYSTEMS DESIGN · ARCHITECTURE REVIEW"
+        title={blueprint.name}
+        description={`${blueprint.domainTag} · Architecture, interfaces, dépendances et capacité système`}
+        status={audit.status === 'IN SYNC' ? 'ARCHITECTURE IN SYNC' : 'REVIEW REQUIRED'}
+        metrics={[
+          { label: 'Composants', value: blueprint.nodes.length },
+          { label: 'Relations', value: blueprint.edges.length + blueprint.flows.length },
+          { label: 'Audit', value: `${audit.overallScore}/100` },
+        ]}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveStep(5)}
+          className="eng-action eng-action--architecture-secondary"
+        >
+          <ShieldCheck aria-hidden="true" /> Examiner l’architecture
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setBlueprint(createBlankSystemDesignBlueprint('Nouvelle architecture'));
+            setCanvasDim('flow2d');
+            setActiveStep(2);
+            setSelectedNodeId(null);
+            onToast?.('Nouveau canvas d’architecture prêt.', 'info');
+          }}
+          className="eng-action eng-action--architecture-quiet"
+        >
+          <Plus aria-hidden="true" /> Nouveau
+        </button>
+        <button
+          type="button"
+          onClick={() => setAiModalOpen(true)}
+          className="eng-action eng-action--architecture-primary"
+        >
+          <Sparkles aria-hidden="true" /> Générer
+        </button>
+      </WorkspaceCommandHeader>
       {/* ====================================================================
        * TOP HUD STUDIO BAR — Presets, Interview Timer, Score Pill & Video
        * ================================================================== */}

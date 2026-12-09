@@ -24,6 +24,13 @@ import { createV1ExpressRouter } from './routes/v1ExpressRouter.mjs';
 export function createExpressApp(options = {}) {
   const app = express();
   app.disable('x-powered-by');
+  const env = options.env || process.env;
+  const proxyHopsValue = options.trustProxyHops ?? env.TRUST_PROXY_HOPS ?? (env.VERCEL ? 1 : 0);
+  const proxyHops = Number(proxyHopsValue);
+  // Never enable Express' broad `trust proxy: true`; trust only a bounded hop count.
+  if (Number.isInteger(proxyHops) && proxyHops > 0 && proxyHops <= 3) {
+    app.set('trust proxy', proxyHops);
+  }
   app.use(requestContextMiddleware);
   app.use(buildHelmetMiddleware());
   app.use(buildCorsMiddleware(options.corsOrigin));
@@ -36,6 +43,9 @@ export function createExpressApp(options = {}) {
     geminiApiKey: options.geminiApiKey,
     aiRateLimitMax: options.aiRateLimitMax,
     customCopilotFetchImpl: options.customCopilotFetchImpl,
+    env,
+    createSupabaseClient: options.createSupabaseClient,
+    resolveSupabaseContext: options.resolveSupabaseContext,
   });
   app.use('/api/v1', v1);
   // Convenience aliases matching /api/health and /api/sysml-copilot

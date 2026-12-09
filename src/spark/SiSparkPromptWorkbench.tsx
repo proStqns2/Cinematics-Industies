@@ -164,10 +164,10 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   };
 
   return (
-    <main className={`mx-auto w-full max-w-[1500px] px-3 pb-8 text-white sm:px-6 ${artifact ? 'min-h-[calc(100vh-112px)]' : 'flex min-h-[calc(100vh-112px)] flex-col justify-center'}`}>
+    <main className={`spark-innovation-workbench mx-auto w-full max-w-[1500px] px-3 pb-8 text-white sm:px-6 ${artifact ? 'min-h-[calc(100vh-112px)]' : 'flex min-h-[calc(100vh-112px)] flex-col justify-center'}`}>
       {!artifact ? (
-        <section className="mx-auto w-full max-w-4xl">
-          <header className="mb-7 text-center">
+        <section className="spark-workbench-empty mx-auto w-full max-w-5xl">
+          <header className="spark-workbench-brand mb-7 text-center">
             <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-300/40 bg-emerald-950/35 p-3 shadow-[0_0_40px_rgba(16,185,129,.28)] backdrop-blur-md">
               <img src="/spark-logo.png" alt="SPARK" className="h-full w-full object-contain" />
             </div>

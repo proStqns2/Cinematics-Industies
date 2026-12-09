@@ -73,6 +73,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
+import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
 import { AuthModal } from './components/AuthModal';
 import type { CopilotDrawerTab } from './components/CopilotDrawer';
 const TelemetryConsole = lazy(() =>
@@ -232,6 +233,7 @@ export const App: React.FC = () => {
   const [redoStack, setRedoStack] = useState<MechaProject[]>([]);
 
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotTab, setCopilotTab] = useState<CopilotDrawerTab>('audit');
   const [apiModalOpen, setApiModalOpen] = useState(false);
@@ -552,6 +554,11 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && activeWorkshop === 'kinematics') {
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -1025,6 +1032,14 @@ export const App: React.FC = () => {
     activeWorkshop === 'sysml-uc' ||
     activeWorkshop === 'sysml-act';
 
+  const visualWorkspace = activeWorkshop === 'spark'
+    ? 'spark'
+    : isSysmlWorkspace
+      ? 'sysml'
+      : activeWorkshop === 'system-design'
+        ? 'architecture'
+        : 'platform';
+
   const showMultiWorkBar =
     activeWorkshop !== 'home' &&
     activeWorkshop !== 'spark' &&
@@ -1033,7 +1048,7 @@ export const App: React.FC = () => {
     !isSysmlWorkspace;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100">
+    <div className="si-app-shell flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100" data-engineering-environment={visualWorkspace}>
       <SparkTransitionOverlay transition={sparkTransition} onDismiss={dismissTransition} />
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
@@ -1047,6 +1062,7 @@ export const App: React.FC = () => {
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
         onToggleTheme={toggleTheme}
         onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         geminiConfig={geminiConfig}
         copilotOpen={copilotOpen}
         consoleOpen={consoleOpen}
@@ -1538,6 +1554,12 @@ export const App: React.FC = () => {
           </Suspense>
         )}
       </div>
+
+      <WorkspaceCommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={handleSelectWorkshop}
+      />
 
       {/* Bottom Live Telemetry Console & Integrated Muse CLI */}
       {(consoleOpen || activeWorkshop !== 'home') && (

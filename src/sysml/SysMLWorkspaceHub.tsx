@@ -32,6 +32,7 @@ import React, {
 import {
   Bot,
   ChevronDown,
+  CheckCircle2,
   Code2,
   Download,
   FilePlus2,
@@ -141,6 +142,7 @@ import { SysMLSeqCanvas } from '../engines/sysml/SysMLSeqCanvas';
 import { SysMLRightInspector } from '../engines/sysml/SysMLRightInspector';
 import { SysMLTraceMatrix } from '../engines/sysml/SysMLTraceMatrix';
 import { SysMLLabOverview } from '../engines/sysml/SysMLLabOverview';
+import { WorkspaceCommandHeader } from '../extensions/design-system/WorkspaceCommandHeader';
 
 const SysMLGuidedStudioPanel = lazy(() =>
   import('./copilot/SysMLGuidedStudioPanel').then((m) => ({
@@ -1469,8 +1471,32 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const showThreePane = isDiagramTab(view);
 
   return (
-    <div className="sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100">
-      {/* ── Top Slim MBSE Navigation & Action Toolbar (44px) ────── */}
+    <div className="sysml-workbench-shell sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100">
+      <WorkspaceCommandHeader
+        kind="sysml"
+        Icon={Shapes}
+        index="02"
+        eyebrow="FORMAL SYSTEMS MODELING · OMG SYSML v1.6 / v2"
+        title={project.name || 'Modèle sans titre'}
+        description="Atelier de modélisation · exigences, structure, interfaces et comportements"
+        status="ÉDITION ACTIVE"
+        metrics={[
+          { label: 'Exigences', value: project.requirements.length },
+          { label: 'Blocs', value: project.bddBlocks.length },
+          { label: 'Parts', value: project.ibd.parts.length },
+        ]}
+      >
+        <button type="button" onClick={handleSyncIsoNonDestructive} className="eng-action eng-action--sysml-secondary">
+          <RefreshCw aria-hidden="true" /> Sync ISO 3952
+        </button>
+        <button type="button" onClick={() => handleQuickCreateFromLab('req')} className="eng-action eng-action--sysml-primary">
+          <FilePlus2 aria-hidden="true" /> Exigence
+        </button>
+        <button type="button" onClick={onOpenQcAudit} className="eng-action eng-action--sysml-quiet">
+          <CheckCircle2 aria-hidden="true" /> Audit
+        </button>
+      </WorkspaceCommandHeader>
+      {/* ── Modeling navigation and operation toolbar ────── */}
       <header className="z-30 flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#060c18]/98 px-2.5 py-1">
         {/* Diagram Tabs */}
         <nav className="flex items-center gap-0.5 overflow-x-auto" aria-label="Diagrammes SysML">
@@ -2066,6 +2092,10 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
           </>
         )}
       </div>
+      <footer className="sysml-command-statusbar" aria-live="polite">
+        <span><strong>{view.toUpperCase()}</strong> · {selection.kind === 'none' ? 'Aucun élément sélectionné' : `${selection.kind} · ${selection.id ?? 'élément actif'}`}</span>
+        <span>{project.requirements.length} exigences · {project.bddBlocks.length} blocs · Ctrl+Z annuler</span>
+      </footer>
 
       {/* ── Bidirectional SysML v2 Textual Notation Drawer ─────── */}
       {showV2Drawer && (

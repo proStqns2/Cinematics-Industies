@@ -154,7 +154,7 @@ const SDCustomFlowNode: React.FC<NodeProps> = ({ data, selected }) => {
 
   return (
     <div
-      className={`min-w-[178px] max-w-[218px] rounded-2xl border-2 bg-[#081021]/95 px-3 py-2.5 shadow-xl transition ${
+      className={`sd-architecture-node min-w-[178px] max-w-[218px] rounded-2xl border-2 bg-[#081021]/95 px-3 py-2.5 shadow-xl transition ${
         selected ? 'ring-2 ring-[#00F5D4]/60' : ''
       }`}
       style={{
@@ -505,7 +505,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
 
   return (
     <div
-      className={`flex overflow-hidden rounded-2xl border border-cyan-500/25 bg-[#050912] ${
+      className={`architecture-canvas-shell flex overflow-hidden rounded-2xl border border-cyan-500/25 bg-[#050912] ${
         compact ? 'h-[470px]' : 'h-[620px]'
       }`}
     >

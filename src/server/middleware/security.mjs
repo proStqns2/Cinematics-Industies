@@ -3,61 +3,95 @@ import cors from 'cors';
 import helmet from 'helmet';
 
 /**
- * Modular Express 5 security, CORS, request-ID & sliding-window rate-limit middleware.
+ * Express 5 security primitives. Rate-limit identity comes from Express req.ip; configure
+ * trust proxy explicitly at the app boundary rather than trusting a caller-supplied header.
  */
 export function buildHelmetMiddleware() {
   return helmet({
-    contentSecurityPolicy: false, // SPA bundle includes inline Mermaid/KaTeX/Three.js blobs
+    // The current SPA uses inline SVG/KaTeX/Three.js patterns; CSP remains a separate rollout.
+    contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   });
 }
 
-export function buildCorsMiddleware(allowedOrigin = process.env.SI_STUDIO_CORS_ORIGIN || '*') {
-  if (allowedOrigin === '*') {
-    return cors({ origin: true, credentials: false });
-  }
-  const allowList = allowedOrigin
+function defaultCorsOrigin() {
+  const configured = String(process.env.SI_STUDIO_CORS_ORIGIN || '').trim();
+  if (configured) return configured;
+  // Same-origin browser calls do not need CORS. Keep local development convenient;
+  // Vercel production defaults to the real site rather than reflecting every origin.
+  return process.env.VERCEL ? 'https://cinematics-industies.vercel.app' : '*';
+}
+
+export function buildCorsMiddleware(allowedOrigin = defaultCorsOrigin()) {
+  if (allowedOrigin === '*') return cors({ origin: true, credentials: false });
+  const allowList = String(allowedOrigin)
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   return cors({
     origin(origin, cb) {
       if (!origin || allowList.includes(origin)) return cb(null, true);
-      return cb(new Error(`Origin not allowed by CORS: ${origin}`));
+      return cb(new Error('Origin not allowed by CORS'));
     },
+    credentials: false,
   });
 }
 
 export function requestContextMiddleware(req, res, next) {
-  const reqId = req.headers['x-request-id'] || crypto.randomUUID().slice(0, 12);
-  req.requestId = String(reqId);
+  const supplied = String(req.headers['x-request-id'] || '').trim();
+  const reqId = /^[A-Za-z0-9._:-]{1,128}$/.test(supplied) ? supplied : crypto.randomUUID();
+  req.requestId = reqId;
   req.startedAt = Date.now();
-  res.setHeader('X-Request-Id', req.requestId);
-  res.setHeader('X-Powered-By', 'SI-Studio-Express-V6');
+  res.setHeader('X-Request-Id', reqId);
   next();
 }
 
-export function createRateLimiter({ windowMs = 60_000, max = 180 } = {}) {
+export function createRateLimiter({ windowMs = 60_000, max = 180, maxBuckets = 10_000 } = {}) {
+  const safeWindowMs = Number.isFinite(windowMs) && windowMs > 0 ? windowMs : 60_000;
+  const safeMax = Number.isInteger(max) && max > 0 ? max : 180;
+  const bucketLimit = Number.isInteger(maxBuckets) && maxBuckets >= 100 ? maxBuckets : 10_000;
   const buckets = new Map();
+  let lastSweepAt = 0;
+
+  function sweepExpired(now) {
+    if (now - lastSweepAt < safeWindowMs) return;
+    lastSweepAt = now;
+    for (const [key, bucket] of buckets) {
+      if (now >= bucket.resetAt) buckets.delete(key);
+    }
+  }
+
   return function rateLimit(req, res, next) {
     if (req.path === '/health' || req.path.endsWith('/stream')) return next();
-    const key = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
     const now = Date.now();
-    const b = buckets.get(key) || { count: 0, resetAt: now + windowMs };
-    if (now > b.resetAt) {
-      b.count = 0;
-      b.resetAt = now + windowMs;
+    sweepExpired(now);
+
+    // req.ip honors the explicitly configured trusted proxy chain. Never key directly on
+    // X-Forwarded-For: clients can forge it when proxy trust is disabled.
+    let key = String(req.ip || req.socket?.remoteAddress || 'local').slice(0, 128);
+    if (!buckets.has(key) && buckets.size >= bucketLimit) {
+      sweepExpired(now);
+      if (buckets.size >= bucketLimit) key = '__rate_limit_capacity__';
     }
-    b.count += 1;
-    buckets.set(key, b);
-    res.setHeader('X-RateLimit-Limit', String(max));
-    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, max - b.count)));
-    if (b.count > max) {
+
+    const bucket = buckets.get(key) || { count: 0, resetAt: now + safeWindowMs };
+    if (now >= bucket.resetAt) {
+      bucket.count = 0;
+      bucket.resetAt = now + safeWindowMs;
+    }
+    bucket.count += 1;
+    buckets.set(key, bucket);
+
+    res.setHeader('X-RateLimit-Limit', String(safeMax));
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, safeMax - bucket.count)));
+    if (bucket.count > safeMax) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
       return res.status(429).json({
         ok: false,
         error: 'Rate limit exceeded. Retry shortly.',
-        retryAfterSec: Math.ceil((b.resetAt - now) / 1000),
+        retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+        requestId: req.requestId || 'unknown',
       });
     }
     return next();
@@ -67,20 +101,44 @@ export function createRateLimiter({ windowMs = 60_000, max = 180 } = {}) {
 export function optionalBearerAuth(apiToken = (process.env.SI_STUDIO_API_TOKEN || '').trim()) {
   return function requireBearer(req, res, next) {
     if (!apiToken) return next();
+    // The workspace project API authenticates with Supabase user JWT + RLS; do not
+    // make it depend on the separate optional server-to-server token.
+    if (/^\/api\/v1\/workspace-projects(?:\/|$)/.test(req.path)) return next();
     if (req.method === 'GET' && (req.path === '/health' || req.path === '/catalog/joints')) {
       return next();
     }
     const auth = String(req.headers.authorization || '');
     if (auth === `Bearer ${apiToken}`) return next();
-    return res.status(401).json({ ok: false, error: 'Missing or invalid Bearer token.' });
+    return res.status(401).json({
+      ok: false,
+      error: 'Missing or invalid Bearer token.',
+      requestId: req.requestId || 'unknown',
+    });
   };
 }
 
 export function errorBoundaryMiddleware(err, req, res, _next) {
-  const status = Number(err?.status || err?.statusCode || 500);
-  res.status(status).json({
+  if (res.headersSent) return;
+  const candidateStatus = Number(err?.status || err?.statusCode || 500);
+  const status = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+    ? candidateStatus
+    : 500;
+  const requestId = req.requestId || 'unknown';
+  if (status >= 500) {
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'http_request_failed',
+      requestId,
+      method: req.method,
+      path: req.path,
+      status,
+      errorType: err?.name || 'Error',
+    }));
+  }
+  const clientError = status < 500;
+  return res.status(status).json({
     ok: false,
-    requestId: req.requestId || 'unknown',
-    error: err?.message || 'Internal Server Error',
+    requestId,
+    error: clientError ? (err?.message || 'Bad Request') : 'Internal Server Error',
   });
 }

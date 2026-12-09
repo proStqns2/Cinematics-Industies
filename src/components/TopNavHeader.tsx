@@ -33,6 +33,7 @@ import {
   Cpu,
   Layers,
   Sparkles,
+  Command,
 } from 'lucide-react';
 import type {
   GeminiConfig,
@@ -74,6 +75,7 @@ interface TopNavHeaderProps {
   onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
+  onOpenCommandPalette?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
   onOpenApiModal: () => void;
   onOpenAuthModal: () => void;
@@ -144,6 +146,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onOpenAdvancedModeling,
   onToggleTheme,
   onOpenLiveCommandDeck,
+  onOpenCommandPalette,
   onSelectWorkshop,
   onOpenApiModal,
   onOpenAuthModal,
@@ -568,6 +571,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
         {/* ═══ ZONE 3: CLEAN ALIGNED UTILITY CLUSTER ═══ */}
         <div className="si-header-tools flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            title="Ouvrir la palette de commandes (Ctrl/Cmd+K)"
+            aria-label="Ouvrir la palette de commandes"
+            className="si-header-action inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700/70 bg-[#101419]/80 px-2 font-mono text-[10px] text-slate-300 transition hover:border-slate-500 hover:text-white cursor-pointer"
+          >
+            <Command className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Commandes</span>
+            <kbd className="hidden rounded border border-white/10 px-1 py-0.5 text-[8px] 2xl:inline">⌘K</kbd>
+          </button>
           {onToggleTheme && isSparkTheme && !isDoomActive && (
             <button
               type="button"

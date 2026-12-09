@@ -12,12 +12,13 @@ export const DOOM_BG_QUALITY_KEY = 'si_spark_doom_bg_quality_v1';
 export type DoomAnimQuality = 'low' | 'medium' | 'high';
 
 export function readStoredDoomBgEnabled(): boolean {
-  if (typeof window === 'undefined') return true;
+  if (typeof window === 'undefined') return false;
   try {
     const v = window.localStorage.getItem(DOOM_BG_ENABLED_KEY);
-    return v === null ? true : v === '1';
+    // The cinematic backdrop is opt-in: the engineering workspace is the default focus surface.
+    return v === null ? false : v === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -196,8 +197,9 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
           <div
             className="absolute inset-0"
             style={{
-              background:
-                activePreset === 'inferno'
+              background: !doomBgOn
+                ? 'linear-gradient(145deg, #171d20 0%, #101514 52%, #0d1111 100%)'
+                : activePreset === 'inferno'
                   ? 'radial-gradient(ellipse 90% 70% at 50% 42%, #24160a 0%, #0d0907 56%, #020403 100%)'
                   : 'radial-gradient(ellipse 90% 70% at 50% 30%, #07291b 0%, #03120b 52%, #020604 100%)',
             }}
