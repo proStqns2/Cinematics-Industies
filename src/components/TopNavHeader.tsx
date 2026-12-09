@@ -567,13 +567,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </nav>
 
         {/* ═══ ZONE 3: CLEAN ALIGNED UTILITY CLUSTER ═══ */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="si-header-tools flex shrink-0 items-center gap-1.5">
           {onToggleTheme && isSparkTheme && !isDoomActive && (
             <button
               type="button"
               onClick={onToggleTheme}
               title="Revenir au thème standard SI-STUDIO"
-              className="hidden h-8 items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-400/10 px-2 font-mono text-[9.5px] font-semibold text-amber-200 transition hover:bg-amber-400/20 sm:inline-flex cursor-pointer"
+              className="si-header-action hidden h-8 items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-400/10 px-2 font-mono text-[9.5px] font-semibold text-amber-200 transition hover:bg-amber-400/20 sm:inline-flex cursor-pointer"
             >
               <Palette className="h-3.5 w-3.5" />
             </button>
@@ -591,7 +591,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                     ? 'Vérification du serveur API Express 5…'
                     : 'Backend Express 5 hors ligne — mode local actif'
               }
-              className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${
+              className={`si-header-action hidden h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${
                 backendHealth.status === 'online'
                   ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400'
                   : backendHealth.status === 'checking'
@@ -616,7 +616,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuditTab}
-              className={`hidden items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${statusPill.cls}`}
+              className={`si-header-action hidden items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold transition 2xl:inline-flex cursor-pointer ${statusPill.cls}`}
               title={`Hyperstaticité ${statusPill.text} · Audit SysML ${auditReport.score}/100`}
             >
               <StatusIcon className="h-3 w-3" />
@@ -642,7 +642,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleConsole}
-            className={`relative hidden items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition sm:inline-flex cursor-pointer ${
+            className={`si-header-action relative hidden items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition sm:inline-flex cursor-pointer ${
               consoleOpen
                 ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
                 : 'border-slate-800 bg-[#101419]/80 text-slate-300 hover:border-[#20B879]/45 hover:text-white'
@@ -657,7 +657,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onOpenApiModal}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
+            className={`si-header-action inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
               hasKey
                 ? 'border-[#087A50]/65 bg-[#063C2C]/45 text-[#20B879] hover:bg-[#063C2C]/75'
                 : 'border-slate-700/90 bg-[#101419]/80 text-slate-300 hover:border-cyan-400/50 hover:text-white'
@@ -675,7 +675,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleCopilot}
-            className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
+            className={`si-header-action relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
               copilotOpen
                 ? isDoomActive
                   ? 'border-[#20B879]/75 bg-[#063C2C]/70 text-[#2ee59d]'
@@ -705,12 +705,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className={`group inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full border pl-1 pr-2.5 text-xs font-semibold transition cursor-pointer ${
+            className={`si-account-button group inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full border pl-1 pr-2.5 text-xs font-semibold transition cursor-pointer ${
               displayName
                 ? 'border-cyan-400/45 bg-gradient-to-r from-[#0a1b2a] to-[#0d2230] text-white shadow-[0_0_16px_-6px_rgba(0,245,212,0.5)] hover:border-cyan-300'
                 : 'border-slate-700/90 bg-[#0d1420]/95 text-slate-100 hover:border-amber-300/60 hover:bg-[#131d2d]'
             }`}
             title={displayName ? `Connecté : ${userEmail}` : 'Créer un compte / Connexion Supabase Cloud'}
+            aria-label={displayName ? `Compte de ${displayName}` : 'Connexion ou création de compte'}
           >
             {displayName ? (
               <>
@@ -750,7 +751,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 lg:hidden cursor-pointer"
+            className="si-header-action inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 lg:hidden cursor-pointer"
             aria-label="Menu navigation"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}

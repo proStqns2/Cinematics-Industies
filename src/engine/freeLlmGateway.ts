@@ -123,8 +123,9 @@ export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
     fallbackModels: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free'],
     freeQuotaNote: 'Modèles communautaires gratuits (:free)',
     signupUrl: 'https://openrouter.ai/keys',
+    // OpenRouter supports multimodal models; actual image support depends on the selected model.
     supportsJson: true,
-    supportsVision: false,
+    supportsVision: true,
     priority: 4,
     serverConfigured: false,
   },

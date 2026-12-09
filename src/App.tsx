@@ -1214,10 +1214,6 @@ export const App: React.FC = () => {
           {activeWorkshop === 'home' && (
             <div className="h-full overflow-y-auto si-stage-reveal">
               <HomePage
-                isAuthenticated={Boolean(userId)}
-                userDisplayName={userProfile?.display_name || userEmail?.split('@')[0] || null}
-                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
-                openTabCount={openTabs.length}
                 backendHealth={backendHealth}
                 onNavigate={handleSelectWorkshop}
                 onOpenProject={(created, openB) => {
@@ -1236,7 +1232,6 @@ export const App: React.FC = () => {
                     preselectJoint: preselect,
                   });
                 }}
-                onOpenAuthModal={() => setAuthModalOpen(true)}
                 onOpenConsole={() => setConsoleOpen(true)}
                 onOpenCopilot={() => setCopilotOpen(true)}
                 onOpenSparkMode={handleOpenSparkMode}

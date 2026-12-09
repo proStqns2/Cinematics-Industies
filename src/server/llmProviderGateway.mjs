@@ -87,7 +87,9 @@ export const FREE_LLM_PROVIDERS = [
     freeQuotaNote: 'Free `:free` community endpoints',
     signupUrl: 'https://openrouter.ai/keys',
     supportsJson: true,
-    supportsVision: false,
+    // OpenRouter is an OpenAI-compatible gateway; vision is model-dependent,
+    // and the selected model (for example Qwen2.5-VL) receives the image payload.
+    supportsVision: true,
     priority: 4,
   },
   {
