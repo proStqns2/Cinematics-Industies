@@ -7,6 +7,7 @@ interface SystemDesignLive3DProps {
   blueprint: SystemDesignBlueprint;
   theme?: 'studio' | 'doom';
   heightClass?: string;
+  minimal?: boolean;
 }
 
 const NODE_HEX: Record<SDNodeKind, number> = {
@@ -71,10 +72,12 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
   blueprint,
   theme = 'studio',
   heightClass = 'h-[520px]',
+  minimal = false,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(!minimal);
   const [paused, setPaused] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [selectedNode, setSelectedNode] = useState<SDNode | null>(null);
   const autoRotateRef = useRef(autoRotate);
   const pausedRef = useRef(paused);
@@ -94,6 +97,8 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
     dragging: false,
     lastX: 0,
     lastY: 0,
+    downX: 0,
+    downY: 0,
   });
 
   const resetCam = () => {
@@ -113,8 +118,10 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
+      setWebglUnavailable(true);
       return;
     }
+    setWebglUnavailable(false);
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -335,6 +342,8 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
       cameraCtrlRef.current.dragging = true;
       cameraCtrlRef.current.lastX = ev.clientX;
       cameraCtrlRef.current.lastY = ev.clientY;
+      cameraCtrlRef.current.downX = ev.clientX;
+      cameraCtrlRef.current.downY = ev.clientY;
     };
     const onMove = (ev: PointerEvent) => {
       if (!cameraCtrlRef.current.dragging) return;
@@ -347,6 +356,7 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
     };
     const onUp = (ev: PointerEvent) => {
       cameraCtrlRef.current.dragging = false;
+      if (Math.hypot(ev.clientX - cameraCtrlRef.current.downX, ev.clientY - cameraCtrlRef.current.downY) > 6) return;
       const rect = dom.getBoundingClientRect();
       pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
@@ -418,7 +428,24 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
       window.removeEventListener('pointermove', onMove);
       dom.removeEventListener('pointerup', onUp);
       dom.removeEventListener('wheel', onWheel);
+      const materials = new Set<THREE.Material>();
+      const textures = new Set<THREE.Texture>();
+      scene.traverse((object) => {
+        const renderable = object as THREE.Mesh;
+        if (renderable.geometry) renderable.geometry.dispose();
+        const attached = renderable.material;
+        if (Array.isArray(attached)) attached.forEach((material) => materials.add(material));
+        else if (attached) materials.add(attached);
+      });
+      materials.forEach((material) => {
+        Object.values(material as unknown as Record<string, unknown>).forEach((value) => {
+          if (value && typeof value === 'object' && 'isTexture' in value && (value as THREE.Texture).isTexture) textures.add(value as THREE.Texture);
+        });
+        material.dispose();
+      });
+      textures.forEach((texture) => texture.dispose());
       renderer.dispose();
+      dom.remove();
     };
   }, [blueprint.nodes, blueprint.edges, theme]);
 
@@ -435,9 +462,12 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
       } ${heightClass}`}
     >
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+      {webglUnavailable && <div role="alert" className="absolute inset-0 flex items-center justify-center bg-[#070b16]/90 p-6 text-center text-sm text-white/70">WebGL 3D n’est pas disponible dans ce navigateur. Revenez à la vue 2D pour continuer l’édition.</div>}
 
-      {/* HUD Top-Left */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2">
+      {/* Compact 3D status: no demo counters or simulation HUD in workspace mode. */}
+      {minimal ? (
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 font-mono text-[10px] text-white/70 backdrop-blur">3D · {blueprint.nodes.length} blocs</div>
+      ) : <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2">
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold backdrop-blur-md ${
             theme === 'doom'
@@ -454,36 +484,19 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
             {spofCount} SPOF (×1)
           </span>
         )}
-      </div>
+      </div>}
 
-      {/* Controls Top-Right */}
+      {/* Keep camera controls minimal in the actual workspace. */}
       <div className="absolute right-3 top-3 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setAutoRotate((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold backdrop-blur ${
-            autoRotate
-              ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100'
-              : 'border-slate-700 bg-slate-900/80 text-slate-300'
-          }`}
-        >
-          <RotateCw className="h-3 w-3" />
-          Orbite
-        </button>
-        <button
-          type="button"
-          onClick={() => setPaused((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/80 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur hover:border-cyan-400"
-        >
-          {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-          {paused ? 'Lire' : 'Pause'}
-        </button>
-        <button
-          type="button"
-          onClick={resetCam}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/80 px-2 py-1 font-mono text-[10px] text-slate-200 backdrop-blur hover:border-cyan-400"
-          title="Recentrer la caméra 3D"
-        >
+        {!minimal && <>
+          <button type="button" onClick={() => setAutoRotate((v) => !v)} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold backdrop-blur ${autoRotate ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100' : 'border-slate-700 bg-slate-900/80 text-slate-300'}`}>
+            <RotateCw className="h-3 w-3" /> Orbite
+          </button>
+          <button type="button" onClick={() => setPaused((v) => !v)} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/80 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur hover:border-cyan-400">
+            {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}{paused ? 'Lire' : 'Pause'}
+          </button>
+        </>}
+        <button type="button" onClick={resetCam} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/80 px-2 py-1 font-mono text-[10px] text-slate-200 backdrop-blur hover:border-cyan-400" title="Recentrer la caméra 3D" aria-label="Recentrer la caméra 3D">
           <Maximize2 className="h-3 w-3" />
         </button>
       </div>
@@ -508,9 +521,7 @@ export const SystemDesignLive3D: React.FC<SystemDesignLive3DProps> = ({
         </div>
       )}
 
-      <div className="pointer-events-none absolute bottom-3 right-3 rounded-lg bg-black/55 px-2.5 py-1 font-mono text-[9.5px] text-slate-400">
-        Glisser : orbite · Molette : zoom · Clic nœud : inspecter
-      </div>
+      {!minimal && <div className="pointer-events-none absolute bottom-3 right-3 rounded-lg bg-black/55 px-2.5 py-1 font-mono text-[9.5px] text-slate-400">Glisser : orbite · Molette : zoom · Clic nœud : inspecter</div>}
     </div>
   );
 };

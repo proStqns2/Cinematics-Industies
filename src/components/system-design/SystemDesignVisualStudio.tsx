@@ -215,6 +215,32 @@ const SDCustomFlowNode: React.FC<NodeProps> = ({ data, selected }) => {
 };
 
 const SD_NODE_TYPES = { sdNode: SDCustomFlowNode };
+const createCanvasId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export function createEmptySystemDesignBlueprint(name = 'Nouvelle architecture'): SystemDesignBlueprint {
+  const blueprint = createBlankSystemDesignBlueprint(name);
+  return {
+    ...blueprint,
+    id: `sd-empty-${Date.now().toString(36)}`,
+    name,
+    subtitle: 'Canvas vierge',
+    domainTag: 'Architecture système',
+    sourceLabel: 'SI-Studio',
+    prompt: '',
+    usersAndPlatforms: '',
+    functionalReqs: [],
+    outOfScope: [],
+    nodes: [],
+    edges: [],
+    flows: [],
+    endpoints: [],
+    tables: [],
+    scalingItems: [],
+    tradeoffs: [],
+    extensions10x: [],
+    notes: '',
+  };
+}
 
 export function createBlankSystemDesignBlueprint(name = 'Mon Architecture System Design'): SystemDesignBlueprint {
   return {
@@ -316,6 +342,7 @@ interface SystemDesignVisualStudioProps {
   blueprint: SystemDesignBlueprint;
   spofNodeIds?: string[];
   compact?: boolean;
+  minimal?: boolean;
   onChangeBlueprint: (updater: (prev: SystemDesignBlueprint) => SystemDesignBlueprint) => void;
   onNotify?: (msg: string) => void;
 }
@@ -324,12 +351,15 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
   blueprint,
   spofNodeIds = [],
   compact = false,
+  minimal = false,
   onChangeBlueprint,
   onNotify,
 }) => {
   const [cat, setCat] = useState<'all' | 'edge' | 'network' | 'compute' | 'data' | 'async'>('all');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [templateQuery, setTemplateQuery] = useState('');
 
   const spofSet = useMemo(() => new Set(spofNodeIds), [spofNodeIds]);
 
@@ -337,6 +367,12 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
     () => (cat === 'all' ? SD_PALETTE_TEMPLATES : SD_PALETTE_TEMPLATES.filter((t) => t.category === cat)),
     [cat]
   );
+  const searchedTemplates = useMemo(() => {
+    const query = templateQuery.trim().toLocaleLowerCase();
+    return query
+      ? SD_PALETTE_TEMPLATES.filter((item) => `${item.label} ${item.tech} ${item.role}`.toLocaleLowerCase().includes(query))
+      : SD_PALETTE_TEMPLATES;
+  }, [templateQuery]);
 
   // Convert SDNode -> React Flow Node
   const rfNodes: Node[] = useMemo(
@@ -405,7 +441,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
   const handleConnect = useCallback(
     (conn: Connection) => {
       if (!conn.source || !conn.target) return;
-      const id = `e-${Date.now().toString(36).slice(-5)}`;
+      const id = createCanvasId('e');
       const targetNode = blueprint.nodes.find((n) => n.id === conn.target);
       const protocol: SDProtocol =
         targetNode?.kind === 'sql_db' || targetNode?.kind === 'nosql_db'
@@ -444,7 +480,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
   );
 
   const addNodeFromTemplate = (tpl: PaletteTemplate, pos?: { x: number; y: number }) => {
-    const id = `n-${tpl.key}-${Date.now().toString(36).slice(-4)}`;
+    const id = createCanvasId(`n-${tpl.key}`);
     const idx = blueprint.nodes.length;
     const node: SDNode = {
       id,
@@ -462,7 +498,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
     onChangeBlueprint((prev) => ({ ...prev, nodes: [...prev.nodes, node] }));
     setSelectedNodeId(id);
     setSelectedEdgeId(null);
-    onNotify?.(`Composant « ${tpl.label} » ajouté au schéma 2D & 3D.`);
+    onNotify?.(`Composant « ${tpl.label} » ajouté à l’architecture.`);
   };
 
   const handleAutoLayout = () => {
@@ -505,12 +541,10 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
 
   return (
     <div
-      className={`architecture-canvas-shell flex overflow-hidden rounded-2xl border border-cyan-500/25 bg-[#050912] ${
-        compact ? 'h-[470px]' : 'h-[620px]'
-      }`}
+      className={`architecture-canvas-shell ${minimal ? 'architecture-canvas-shell--minimal relative h-[calc(100vh-142px)] min-h-[520px] overflow-hidden rounded-2xl border border-white/10 bg-[#202124]' : `flex overflow-hidden rounded-2xl border border-cyan-500/25 bg-[#050912] ${compact ? 'h-[470px]' : 'h-[620px]'}`}`}
     >
-      {/* Left Component Palette (24 Cloud/IT Templates) */}
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-800 bg-[#070d1b]">
+      {/* Standard full palette is retained for the advanced workshop. */}
+      {!minimal && <aside className="flex w-60 shrink-0 flex-col border-r border-slate-800 bg-[#070d1b]">
         <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
           <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
             24 Composants IT
@@ -598,11 +632,11 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
             </button>
           ))}
         </div>
-      </aside>
+      </aside>}
 
       {/* Center React Flow Interactive Canvas */}
       <div
-        className="relative min-w-0 flex-1 bg-[#040811]"
+        className={`relative min-w-0 ${minimal ? 'h-full w-full bg-[#202124]' : 'flex-1 bg-[#040811]'}`}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('application/x-si-sd-tpl')) {
             e.preventDefault();
@@ -621,12 +655,50 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
           });
         }}
       >
-        <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#070d1b]/90 px-3 py-1 font-mono text-[9.5px] text-slate-300 backdrop-blur">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          <span>{blueprint.nodes.length} nœuds · {blueprint.edges.length} flux</span>
-          <span className="text-slate-600">|</span>
-          <span className="text-cyan-300">Glissez une poignée ● → ● pour relier</span>
-        </div>
+        {minimal && (
+          <div className="absolute left-3 right-3 top-3 z-20 flex items-center justify-between gap-2">
+            <div className="relative">
+              <button type="button" onClick={() => setAddMenuOpen((open) => !open)} aria-expanded={addMenuOpen} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#303136] px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-[#3b3c42]">
+                <Plus size={15} /> Ajouter un bloc
+              </button>
+              {addMenuOpen && (
+                <div className="absolute left-0 top-12 w-[min(340px,calc(100vw-40px))] overflow-hidden rounded-2xl border border-white/15 bg-[#242529] shadow-2xl">
+                  <label className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5 text-white/45">
+                    <Search size={14} />
+                    <input autoFocus value={templateQuery} onChange={(event) => setTemplateQuery(event.target.value)} placeholder="Rechercher un composant…" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/40" />
+                  </label>
+                  <div className="max-h-[min(420px,60vh)] overflow-y-auto p-1.5">
+                    {searchedTemplates.map((tpl) => (
+                      <button key={tpl.key} type="button" onClick={() => { addNodeFromTemplate(tpl); setAddMenuOpen(false); setTemplateQuery(''); }} className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[.07]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border" style={{ backgroundColor: `${tpl.color}1C`, borderColor: `${tpl.color}55`, color: tpl.color }}>{renderKindIcon(tpl.kind, 'h-4 w-4')}</span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-white/90">{tpl.label}</span><span className="block truncate text-[10px] text-white/40">{tpl.tech}</span></span>
+                        <Plus size={14} className="text-white/35 transition group-hover:text-white" />
+                      </button>
+                    ))}
+                    {searchedTemplates.length === 0 && <p className="px-3 py-5 text-center text-xs text-white/45">Aucun composant trouvé.</p>}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#25262a]/90 px-3 py-2 text-[11px] text-white/55 backdrop-blur">
+              <span className="font-medium text-white/80">{blueprint.nodes.length} bloc{blueprint.nodes.length === 1 ? '' : 's'}</span>
+              <span className="text-white/25">·</span>
+              {blueprint.edges.length} connexion{blueprint.edges.length === 1 ? '' : 's'}
+            </div>
+            {blueprint.nodes.length > 1 && <button type="button" onClick={handleAutoLayout} title="Organiser les blocs automatiquement" className="rounded-lg border border-white/10 bg-[#25262a]/90 px-3 py-2 text-[11px] text-white/70 transition hover:bg-[#35363b]">Organiser</button>}
+          </div>
+        )}
+        {!minimal && <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#070d1b]/90 px-3 py-1 font-mono text-[9.5px] text-slate-300 backdrop-blur"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /><span>{blueprint.nodes.length} nœuds · {blueprint.edges.length} flux</span><span className="text-slate-600">|</span><span className="text-cyan-300">Glissez une poignée ● → ● pour relier</span></div>}
+        {minimal && blueprint.nodes.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center px-8 text-center">
+            <div className="max-w-sm rounded-2xl border border-white/[.08] bg-[#242529]/85 px-7 py-6 shadow-2xl backdrop-blur-sm">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-white/60"><Plus size={20} /></div>
+              <h2 className="text-sm font-semibold text-white/90">Votre canvas est vide</h2>
+              <p className="mt-2 text-xs leading-5 text-white/50">Ajoutez un bloc, déplacez-le, puis reliez ses poignées pour construire votre architecture.</p>
+              <button type="button" onClick={() => setAddMenuOpen(true)} className="pointer-events-auto mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-[#202124] hover:bg-slate-200"><Plus size={14} /> Ajouter le premier bloc</button>
+            </div>
+          </div>
+        )}
 
         <ReactFlow
           className="dark"
@@ -651,18 +723,18 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
           snapToGrid
           snapGrid={[15, 15]}
         >
-          <Background color="#1e293b" gap={24} size={1.2} />
-          <Controls />
-          <MiniMap
+          <Background color={minimal ? '#46474d' : '#1e293b'} gap={minimal ? 22 : 24} size={minimal ? 1.4 : 1.2} />
+          <Controls showInteractive={false} />
+          {!minimal && <MiniMap
             nodeColor={(n) => KIND_COLOR[(n.data?.kind as SDNodeKind) || 'service'] || '#00F5D4'}
             maskColor="rgba(4,8,17,0.8)"
             style={{ background: '#070d1b', border: '1px solid rgba(148,163,184,0.2)' }}
-          />
+          />}
         </ReactFlow>
       </div>
 
-      {/* Right Property Inspector */}
-      <aside className="w-64 shrink-0 space-y-3 overflow-y-auto border-l border-slate-800 bg-[#070d1b] p-3">
+      {/* Property inspector opens only after selecting a node or connection in minimal mode. */}
+      {(!minimal || selNode || selEdge) && <aside className={`space-y-3 overflow-y-auto border-l border-slate-800 bg-[#070d1b] p-3 ${minimal ? 'absolute bottom-0 right-0 top-0 z-30 w-[min(280px,88vw)] shadow-2xl' : 'w-64 shrink-0'}`}>
         {selNode ? (
           <>
             <div className="flex items-center justify-between">
@@ -674,7 +746,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
                   onClick={() => {
                     const dup: SDNode = {
                       ...selNode,
-                      id: `n-${Date.now().toString(36).slice(-5)}`,
+                      id: createCanvasId('n-copy'),
                       label: `${selNode.label} (copie)`,
                       x: selNode.x + 40,
                       y: selNode.y + 40,
@@ -898,7 +970,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
             </div>
           </div>
         )}
-      </aside>
+      </aside>}
     </div>
   );
 };

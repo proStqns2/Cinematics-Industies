@@ -451,7 +451,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             aria-hidden="true"
           />
 
-          {/* 6. DEDICATED PRO WORKSPACE: Advanced Modeling (separate from SI-Spark) */}
+          {/* The two top-level premium destinations are deliberately presented as a matched pair. */}
+          <div className="si-premium-suite-switcher" role="group" aria-label="Les deux espaces Premium SI-Studio">
+          {/* 6. DEDICATED PRO WORKSPACE: Advanced Modeling */}
           <div className="relative inline-flex items-center gap-1">
             <button
               type="button"
@@ -462,10 +464,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               }}
               aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
               title="Ouvrir Advanced Modeling PRO · SI-CAD 3D"
-              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
-                activeWorkshop === 'modeling'
-                  ? 'border-[#00F0FF]/70 bg-gradient-to-r from-[#00F0FF]/20 via-[#0A1128] to-[#7000FF]/25 text-white shadow-[0_0_22px_-6px_rgba(0,240,255,0.75)]'
-                  : 'border-[#00F0FF]/35 bg-[#050b18]/90 text-cyan-100 hover:border-[#00F0FF]/70 hover:bg-[#00F0FF]/10 hover:text-white'
+              className={`si-premium-advanced-button inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
+                activeWorkshop === 'modeling' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
               }`}
             >
               <Layers className="h-3.5 w-3.5 shrink-0 text-[#00F0FF]" />
@@ -534,24 +534,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                       </div>
                     </div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('arduino');
-                      else navClick('modeling');
-                    }}
-                    className="mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 transition hover:bg-emerald-400/10 hover:text-white cursor-pointer"
-                  >
-                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                        <span>03 · Arduino Studio</span>
-                        <span className="rounded bg-emerald-500/15 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-emerald-200">Spark</span>
-                      </div>
-                      <div className="text-[9.5px] text-slate-400">Projets électroniques, firmware et simulation · fondation stage 1</div>
-                    </div>
-                  </button>
                 </DropdownPanel>
               )}
             </AnimatePresence>
@@ -564,11 +546,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             whileTap={{ scale: 0.97 }}
             onClick={triggerDoomSpark}
             title="Ouvrir SI-Spark — Forge IA Multimodale (12 Agents & 14 Providers)"
-            className={`group relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
-              isDoomActive
-                ? 'border-amber-300/75 bg-gradient-to-r from-[#0e6b4a] via-[#13855c] to-[#179668] text-white shadow-[0_0_24px_-6px_rgba(32,184,121,0.8)]'
-                : 'border-emerald-500/55 bg-gradient-to-r from-[#07261c] via-[#0b3426] to-[#12261e] text-emerald-50 hover:border-amber-300/70 hover:shadow-[0_0_20px_-6px_rgba(32,184,121,0.6)]'
-            }`}
+            className={`si-premium-spark-button group relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold tracking-wide text-emerald-50 cursor-pointer ${isDoomActive ? 'is-active' : ''}`}
           >
             <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isDoomActive ? 'text-amber-200' : 'text-emerald-300'}`} />
             <span className="font-display text-[11.5px] font-bold tracking-wider">
@@ -578,6 +556,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               IA
             </span>
           </motion.button>
+          </div>
         </nav>
 
         {/* ═══ ZONE 3: CLEAN ALIGNED UTILITY CLUSTER ═══ */}

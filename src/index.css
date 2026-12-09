@@ -4,6 +4,7 @@
 @import "./extensions/design-system/siButtons.css";
 @import "./extensions/design-system/engineering-workspaces.css";
 @import "./extensions/design-system/modeling-workbenches.css";
+@import "./extensions/design-system/premium-workspaces.css";
 
 @layer base {
   :root {

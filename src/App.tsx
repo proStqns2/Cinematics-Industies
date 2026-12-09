@@ -128,8 +128,8 @@ const SysMLWorkspaceHub = lazy(() =>
   }))
 );
 const SystemDesignWorkshop = lazy(() =>
-  import('./components/workshops/SystemDesignWorkshop').then((m) => ({
-    default: m.SystemDesignWorkshop,
+  import('./components/workshops/SystemDesignCanvasWorkshop').then((m) => ({
+    default: m.SystemDesignCanvasWorkshop,
   }))
 );
 const ExportDossierWorkshop = lazy(() =>
@@ -1496,9 +1496,7 @@ export const App: React.FC = () => {
               <SystemDesignWorkshop
                 project={project}
                 geminiConfig={geminiConfig}
-                onLog={pushLog}
                 onToast={(msg) => notify(msg)}
-                onOpenGeminiModal={() => setApiModalOpen(true)}
               />
             </div>
           )}
