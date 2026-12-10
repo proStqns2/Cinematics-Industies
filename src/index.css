@@ -8,10 +8,16 @@
 
 @layer base {
   :root {
+    --bg-void: #050A12;
+    --surface-card: #09111E;
+    --surface-elevated: #0C1526;
+    --border-subtle: rgba(148, 163, 184, 0.12);
+    --accent-cyan: #38BDF8;
+    --accent-cyan-bright: #22D3EE;
+    --accent-gold: #F59E0B;
     --bg-carbon: #070B14;
     --bg-panel: #0B1120;
     --bg-elevated: #10182B;
-    --accent-cyan: #00F5D4;
     --accent-emerald: #10B981;
     --accent-amber: #F59E0B;
     --accent-magenta: #F43F5E;
@@ -198,8 +204,8 @@ input[type="range"].hud-slider::-moz-range-thumb {
  * ========================================================================== */
 .top-nav-glass {
   background: linear-gradient(180deg, rgba(6, 9, 17, 0.94) 0%, rgba(9, 14, 26, 0.88) 100%);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.75);
 }
@@ -252,11 +258,12 @@ input[type="range"].hud-slider::-moz-range-thumb {
   border: 1px solid rgba(251, 191, 36, 0.22);
 }
 
-.hero-stark-vignette {
+.home-hero-scrim {
   background:
-    linear-gradient(96deg, rgba(4, 6, 12, 0.96) 0%, rgba(5, 8, 15, 0.86) 36%, rgba(6, 9, 17, 0.42) 60%, rgba(4, 6, 12, 0.18) 100%),
-    linear-gradient(180deg, rgba(4, 6, 12, 0.52) 0%, rgba(4, 6, 12, 0.0) 24%, rgba(4, 6, 12, 0.22) 72%, #050810 100%);
+    linear-gradient(90deg, rgba(5, 10, 18, 0.95) 0%, rgba(5, 10, 18, 0.84) 36%, rgba(5, 10, 18, 0.18) 68%, rgba(5, 10, 18, 0.42) 100%),
+    linear-gradient(180deg, rgba(5, 10, 18, 0.50) 0%, rgba(5, 10, 18, 0) 35%, rgba(5, 10, 18, 0.70) 85%, #050A12 100%);
 }
+
 
 @keyframes slowSpinGear {
   from { transform: rotate(0deg); }

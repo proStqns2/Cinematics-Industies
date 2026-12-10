@@ -50,9 +50,6 @@ import {
   WorkshopErrorBoundary,
   WorkshopLoadingFallback,
 } from './extensions/design-system/SiPrimitives';
-const EngineeringOverviewStrip = lazy(() =>
-  import('./extensions/home/EngineeringOverviewStrip').then((module) => ({ default: module.EngineeringOverviewStrip }))
-);
 const LivePresenceBar = lazy(() =>
   import('./live/LivePresenceBar').then((module) => ({ default: module.LivePresenceBar }))
 );
@@ -73,6 +70,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
+import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
 import { AuthModal } from './components/AuthModal';
 import type { CopilotDrawerTab } from './components/CopilotDrawer';
@@ -86,7 +84,7 @@ const CopilotDrawer = lazy(() =>
   import('./components/CopilotDrawer').then((module) => ({ default: module.CopilotDrawer }))
 );
 const HomePage = lazy(() =>
-  import('./components/workshops/HomePage').then((module) => ({ default: module.HomePage }))
+  import('./features/home/HomePage').then((module) => ({ default: module.HomePage }))
 );
 import type { AdvancedModelingTab } from './premium/AdvancedModelingWorkshop';
 
@@ -1033,6 +1031,36 @@ export const App: React.FC = () => {
     handleOpenSparkMode('live');
   }, [handleOpenSparkMode]);
 
+  // Keep the memoized home page callbacks stable while project/runtime telemetry changes.
+  const openProjectInTabRef = useRef(openProjectInTab);
+  openProjectInTabRef.current = openProjectInTab;
+  const handleHomeOpenProject = useCallback((created: MechaProject, openBuilder?: boolean) => {
+    triggerPageTransition('kinematics', activeWorkshop);
+    openProjectInTabRef.current(created, {
+      targetWorkshop: 'kinematics',
+      openBuilder: Boolean(openBuilder),
+      replaceActiveIfClean: true,
+    });
+  }, [activeWorkshop, triggerPageTransition]);
+  const handleHomeStartBlankBuilder = useCallback((preselect?: JointType) => {
+    triggerPageTransition('kinematics', activeWorkshop);
+    openProjectInTabRef.current(createBlankKinematicProject('Nouveau Schéma ISO 3952'), {
+      targetWorkshop: 'kinematics',
+      openBuilder: true,
+      preselectJoint: preselect,
+    });
+  }, [activeWorkshop, triggerPageTransition]);
+  const handleHomeOpenArduinoStudio = useCallback(() => handleOpenAdvancedModeling('arduino'), [handleOpenAdvancedModeling]);
+  const homeRuntimeSnapshot = useMemo(() => ({
+    project,
+    analysis,
+    backendHealth,
+    openTabsCount: openTabs.length,
+    hasGeminiKey: geminiConfig.apiKey.trim().length > 0,
+    workerStates: liveWorkersController.workerStates,
+    liveEnabled: liveWorkersController.liveState.enabled,
+  }), [project, analysis, backendHealth, openTabs.length, geminiConfig.apiKey, liveWorkersController.workerStates, liveWorkersController.liveState.enabled]);
+
   // Auto-join ?room=SI-XXXX collaborative link & subscribe to full-project Yjs CRDT sync
   useEffect(() => {
     const unsub = liveCollabService.subscribeFullProject((remoteProj, meta) => {
@@ -1268,39 +1296,15 @@ export const App: React.FC = () => {
             >
           {activeWorkshop === 'home' && (
             <div className="h-full overflow-y-auto si-stage-reveal">
-              <HomePage
-                backendHealth={backendHealth}
-                onNavigate={handleSelectWorkshop}
-                onOpenProject={(created, openB) => {
-                  triggerPageTransition('kinematics', activeWorkshop);
-                  openProjectInTab(created, {
-                    targetWorkshop: 'kinematics',
-                    openBuilder: Boolean(openB),
-                    replaceActiveIfClean: true,
-                  });
-                }}
-                onStartBlankBuilder={(preselect) => {
-                  triggerPageTransition('kinematics', activeWorkshop);
-                  openProjectInTab(createBlankKinematicProject('Nouveau Schéma ISO 3952'), {
-                    targetWorkshop: 'kinematics',
-                    openBuilder: true,
-                    preselectJoint: preselect,
-                  });
-                }}
-                onOpenConsole={() => setConsoleOpen(true)}
-                onOpenCopilot={() => setCopilotOpen(true)}
-                onOpenSparkMode={handleOpenSparkMode}
-                onOpenArduinoStudio={() => handleOpenAdvancedModeling('arduino')}
-              />
-              <EngineeringOverviewStrip
-                project={project}
-                analysis={analysis}
-                openTabsCount={openTabs.length}
-                hasGeminiKey={geminiConfig.apiKey.trim().length > 0}
-                liveWorkersController={liveWorkersController}
-                onNavigate={handleSelectWorkshop}
-                onOpenSpark={handleActivateSpark}
-              />
+              <HomeRuntimeContext.Provider value={homeRuntimeSnapshot}>
+                <HomePage
+                  onNavigate={handleSelectWorkshop}
+                  onOpenProject={handleHomeOpenProject}
+                  onStartBlankBuilder={handleHomeStartBlankBuilder}
+                  onOpenSparkMode={handleOpenSparkMode}
+                  onOpenArduinoStudio={handleHomeOpenArduinoStudio}
+                />
+              </HomeRuntimeContext.Provider>
             </div>
           )}
 

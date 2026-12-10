@@ -217,9 +217,8 @@ test('7. Real @dimforge/rapier3d-compat Wasm 3D physics integration', async () =
 
 test('8. AAA Visual & Architectural markers present (Home, DOOM Spark, SysML v2/Lucid, Vite chunks)', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
-  const home = fs.readFileSync(path.join(ROOT, 'src/components/workshops/HomePage.tsx'), 'utf8');
-  const homeSpaces = fs.readFileSync(path.join(ROOT, 'src/components/workshops/HomeEngineeringSpaces.tsx'), 'utf8');
-  const homeHero = fs.readFileSync(path.join(ROOT, 'src/components/workshops/HomeHero.tsx'), 'utf8');
+  const home = fs.readFileSync(path.join(ROOT, 'src/features/home/HomePage.tsx'), 'utf8');
+  const homeHero = fs.readFileSync(path.join(ROOT, 'src/features/home/HomeHero.tsx'), 'utf8');
   const buttonsCss = fs.readFileSync(path.join(ROOT, 'src/extensions/design-system/siButtons.css'), 'utf8');
   const doomBg = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   const spark = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkUnifiedForge.tsx'), 'utf8');
@@ -229,8 +228,10 @@ test('8. AAA Visual & Architectural markers present (Home, DOOM Spark, SysML v2/
 
   assert.ok(css.includes('doom-conic-ring') && css.includes('sysml-lucid-canvas'));
   assert.ok(buttonsCss.includes('.si-button-primary') && buttonsCss.includes('.si-header-tools'));
-  assert.ok(homeSpaces.includes('Cinématique ISO 3952 + Suite SysML') && homeHero.includes('Concevez vos systèmes d’ingénierie'));
-  assert.ok(!home.includes('NeuralMeshCanvas') && !homeHero.includes('cursorHud') && !homeHero.includes('tabular-nums'));
+  assert.ok(home.includes('Cinématique ISO 3952') && home.includes('SysML Studio + Copilot'));
+  assert.ok(homeHero.includes('Ingénierie de précision.') && homeHero.includes('fetchPriority="high"'));
+  assert.ok(css.includes('--bg-void: #050A12') && css.includes('--surface-card: #09111E') && css.includes('--accent-cyan: #38BDF8'));
+  assert.ok(!home.includes('NeuralMeshCanvas') && !homeHero.includes('framer-motion') && !homeHero.includes('cursorHud'));
   assert.ok(doomBg.includes('fixed inset-0') && doomBg.includes('doom-godray-a'));
   assert.ok(spark.includes('DoomEmblem') && spark.includes('doom-vision-laser') && spark.includes('MECH_QUICK_CHIPS'));
   assert.ok(hub.includes('SysMLParametricCanvas') && hub.includes('autoLayoutWithElk') && hub.includes('exportProjectToSysMLv2') && hub.includes('LUCID_SYSML_SHAPES'));

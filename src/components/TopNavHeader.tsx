@@ -230,13 +230,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 shrink-0 border-b backdrop-blur-xl transition-colors duration-300 no-print ${
+      className={`sticky top-0 z-40 shrink-0 border-b backdrop-blur-md transition-colors duration-300 no-print ${
         isDoomActive
           ? 'border-[#D4AF37]/20 bg-[#020a06]/65 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
           : 'top-nav-glass border-slate-800/80'
       }`}
     >
-      <div className="mx-auto flex h-14 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
+      <div className="mx-auto flex h-16 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
         {/* ═══ ZONE 1: BRAND — SI-STUDIO + Signature RYAD YAZIDI ═══ */}
         <button
           type="button"
@@ -576,7 +576,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             }`}
           >
             <Box className="h-3.5 w-3.5" />
-            <span className="font-display text-[10px] tracking-wider">SI CAD</span>
+            <span className="font-display text-[10px] tracking-wider">SI-CAD 3D</span>
           </button>
           <button
             type="button"
