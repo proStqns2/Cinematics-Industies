@@ -177,6 +177,9 @@
 .sicad-ai-dock { display: flex; min-height: 100%; flex-direction: column; }
 .sicad-ai-dock .sicad-panel-heading { gap: 6px; }
 .sicad-ai-dock .sicad-panel-heading span { display: flex; align-items: center; gap: 6px; }
+.sicad-ai-mode-switch { display: flex; gap: 4px; margin: 0 11px 8px; padding: 3px; border: 1px solid #394650; border-radius: 5px; background: #141c22; }
+.sicad-ai-mode-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; flex: 1; padding: 6px 4px; border: 0; border-radius: 3px; color: #82919b; background: transparent; font: 8px 'DM Mono', monospace; }
+.sicad-ai-mode-switch button.active { color: #e8d0aa; background: #3a2e20; }
 .sicad-ai-callout { display: flex; gap: 8px; margin: 11px; padding: 9px; border: 1px solid #59472f; border-radius: 5px; color: #bda984; background: #2a241b; font-size: 9px; line-height: 1.55; }
 .sicad-ai-callout svg { flex: 0 0 auto; color: #d8ab67; }
 .sicad-ai-dock > .sicad-field-label { margin: 0 11px; }

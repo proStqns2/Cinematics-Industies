@@ -23,6 +23,7 @@ import './si-cad.css';
 
 const STORAGE_KEY = 'si-cad-studio-scene-v1';
 type BooleanKind = 'union' | 'subtract' | 'intersect';
+type AiMode = 'construct' | 'audit';
 type CopilotResponse = ReturnType<typeof CadCopilotResponseSchema.parse>;
 type OperationProposal = CopilotResponse['data']['proposedOperations'][number];
 
@@ -165,6 +166,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   const [future, setFuture] = useState<CadScene[]>([]);
   const [status, setStatus] = useState('Prêt · aucune géométrie dans la scène');
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<AiMode>('construct');
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiResponse, setAiResponse] = useState<CopilotResponse | null>(null);
@@ -450,17 +452,22 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
 
   const constructWithCopilot = async () => {
     if (aiPrompt.trim().length < 2) return;
+    if (aiMode === 'audit' && scene.objects.length === 0) { setStatus('Audit impossible · la scène ne contient aucun maillage.'); return; }
     setAiBusy(true); setAiResponse(null);
     try {
+      const auditObjects = selected ? [selected] : scene.objects;
+      const auditGeometries = new Map(auditObjects.flatMap((object) => geometries.has(object.id) ? [[object.id, geometries.get(object.id)!] as const] : []));
+      const auditMetrics = computeCadMetrics(auditObjects, auditGeometries);
+      const auditContext = aiMode === 'audit' ? `\n\nGéométrie mesurée localement (pas une preuve formelle) : ${JSON.stringify({ scope: selected ? 'selected-object' : 'entire-scene', mesh: auditMetrics, objects: auditObjects.map((object) => ({ name: object.name, kind: object.kind, material: object.materialId, densityKgM3: object.densityKgM3, modifiers: object.modifiers.map((modifier) => ({ kind: modifier.kind, enabled: modifier.enabled })), triangles: (geometries.get(object.id)?.length ?? 0) / 9 })) })}. Propose uniquement des recommandations compatibles avec ces mesures; ne prétends pas que des faces invisibles ont été examinées.` : '';
       const response = await fetch('/api/v1/si-cad/copilot', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt.trim(), assemblyName: scene.name, parts: [], mates: [], providerPreference: 'auto' }),
+        body: JSON.stringify({ prompt: `${aiPrompt.trim()}${auditContext}`, assemblyName: scene.name, parts: [], mates: [], providerPreference: 'auto' }),
       });
       const json = await response.json();
       const parsed = CadCopilotResponseSchema.safeParse(json);
       if (!response.ok || !parsed.success) throw new Error(`Copilot API/schema ${response.status}`);
       setAiResponse(parsed.data);
-      setStatus(json.mode === 'live-ai' ? `IA serveur · ${json.provider ?? 'provider'} · propositions à valider` : 'Mode déterministe local du serveur · propositions non exécutées');
+      setStatus(json.mode === 'live-ai' ? `${aiMode === 'audit' ? 'Audit' : 'Construct'} IA serveur · ${json.provider ?? 'provider'} · propositions à valider` : `Mode déterministe local · ${aiMode === 'audit' ? 'mesures envoyées au service' : 'propositions non exécutées'}`);
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Copilot indisponible.'); }
     finally { setAiBusy(false); }
   };
@@ -614,7 +621,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
 
         <aside className="sicad-right-panel">
           {aiOpen ? <AiDock
-            prompt={aiPrompt} onPromptChange={setAiPrompt} busy={aiBusy} response={aiResponse}
+            mode={aiMode} onModeChange={setAiMode} prompt={aiPrompt} onPromptChange={setAiPrompt} busy={aiBusy} response={aiResponse}
             onRun={() => void constructWithCopilot()} onApply={applyProposal} onClose={() => setAiOpen(false)}
           /> : <>
             <div className="sicad-panel-heading"><span>INSPECTOR</span><Settings2 size={14} /></div>
@@ -685,9 +692,19 @@ function Diagnostics({ report }: { report: ReturnType<typeof computeCadMetrics> 
   return <div className="sicad-diagnostics-view"><div className="sicad-feature-heading"><div><span>GEOMETRY AUDIT</span><h2>Mesh & mass properties</h2></div><span className={`sicad-audit-badge ${report.isClosedTriangleSoup ? 'pass' : 'warn'}`}>{report.isClosedTriangleSoup ? 'CLOSED MESH' : 'CHECK MESH'}</span></div><div className="sicad-metrics-table">{rows.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><div className="sicad-analysis-note"><ShieldCheck size={15} /><span>Volume is integrated from triangle soup; mass uses assigned density. Inertia is a bounding-box approximation, not FEA.</span></div></div>;
 }
 
-function AiDock({ prompt, onPromptChange, busy, response, onRun, onApply, onClose }: {
-  prompt: string; onPromptChange: (value: string) => void; busy: boolean; response: CopilotResponse | null;
+function AiDock({ mode, onModeChange, prompt, onPromptChange, busy, response, onRun, onApply, onClose }: {
+  mode: AiMode; onModeChange: (mode: AiMode) => void; prompt: string; onPromptChange: (value: string) => void; busy: boolean; response: CopilotResponse | null;
   onRun: () => void; onApply: (proposal: OperationProposal) => void; onClose: () => void;
 }) {
-  return <div className="sicad-ai-dock"><div className="sicad-panel-heading"><span><Sparkles size={13} /> AI CO-DESIGNER</span><button onClick={onClose} title="Close AI panel"><X size={14} /></button></div><div className="sicad-ai-callout"><ShieldCheck size={15} /><span>Requests use the host’s server endpoint. No key is read in the browser. Review each proposal before applying.</span></div><label className="sicad-field-label">Engineering brief<textarea value={prompt} onChange={(event) => onPromptChange(event.target.value)} placeholder="Describe a part with dimensions and material…" rows={5} maxLength={4000} /></label><button className="sicad-ai-run" disabled={busy || prompt.trim().length < 2} onClick={onRun}>{busy ? <LoaderCircle className="sicad-spin" size={14} /> : <Sparkles size={14} />}{busy ? 'Requesting server…' : 'Generate proposals'}</button>{response && <div className="sicad-ai-results"><div className="sicad-ai-status"><span className={response.mode === 'live-ai' ? 'live' : 'local'}>{response.mode === 'live-ai' ? 'SERVER AI' : 'DETERMINISTIC SERVER FALLBACK'}</span>{response.provider && <small>{response.provider}</small>}</div><p>{response.data.summary}</p>{response.warning && <div className="sicad-ai-warning"><AlertTriangle size={13} />{response.warning}</div>}{response.data.assumptions?.map((item) => <small key={item} className="sicad-ai-assumption">Assumption · {item}</small>)}{response.data.proposedOperations.map((proposal) => { const supported = proposal.tool === 'add_part' && ['extrude_box', 'cylinder_shaft'].includes(String(proposal.payload.kind)); return <div className="sicad-ai-proposal" key={proposal.id}><div><b>{proposal.title}</b><span>{proposal.rationale || proposal.tool}</span></div><button disabled={!supported} title={supported ? 'Apply this actual geometry proposal' : 'This proposal requires an unsupported feature'} onClick={() => onApply(proposal)}>{supported ? 'Apply' : 'Unsupported'}</button></div>; })}</div>}<div className="sicad-ai-footer"><span><ShieldCheck size={12} />Human approval required</span><span>No geometry changes from prompt alone</span></div></div>;
+  return (
+    <div className="sicad-ai-dock">
+      <div className="sicad-panel-heading"><span><Sparkles size={13} /> AI CO-DESIGNER</span><button onClick={onClose} title="Close AI panel"><X size={14} /></button></div>
+      <div className="sicad-ai-callout"><ShieldCheck size={15} /><span>Server-side endpoint · aucune clé navigateur. L’audit reçoit les métriques calculées localement, pas les sommets du mesh.</span></div>
+      <div className="sicad-ai-mode-switch"><button className={mode === 'construct' ? 'active' : ''} onClick={() => onModeChange('construct')}><Plus size={12} /> Construct</button><button className={mode === 'audit' ? 'active' : ''} onClick={() => onModeChange('audit')}><Activity size={12} /> Audit selected / scene</button></div>
+      <label className="sicad-field-label">{mode === 'audit' ? 'Engineering audit request' : 'Engineering part brief'}<textarea value={prompt} onChange={(event) => onPromptChange(event.target.value)} placeholder={mode === 'audit' ? 'What should be checked? Measured mesh metrics are attached to the request.' : 'Describe a box or shaft with dimensions and material…'} rows={5} maxLength={4000} /></label>
+      <button className="sicad-ai-run" disabled={busy || prompt.trim().length < 2} onClick={onRun}>{busy ? <LoaderCircle className="sicad-spin" size={14} /> : mode === 'audit' ? <Activity size={14} /> : <Sparkles size={14} />}{busy ? 'Requesting server…' : mode === 'audit' ? 'Analyze measured geometry' : 'Generate proposals'}</button>
+      {response && <div className="sicad-ai-results"><div className="sicad-ai-status"><span className={response.mode === 'live-ai' ? 'live' : 'local'}>{response.mode === 'live-ai' ? 'SERVER AI' : 'DETERMINISTIC SERVER FALLBACK'}</span>{response.provider && <small>{response.provider}</small>}</div><p>{response.data.summary}</p>{response.warning && <div className="sicad-ai-warning"><AlertTriangle size={13} />{response.warning}</div>}{response.data.assumptions?.map((item) => <small key={item} className="sicad-ai-assumption">Assumption · {item}</small>)}{response.data.proposedOperations.map((proposal) => { const supported = mode === 'construct' && proposal.tool === 'add_part' && ['extrude_box', 'cylinder_shaft'].includes(String(proposal.payload.kind)); return <div className="sicad-ai-proposal" key={proposal.id}><div><b>{proposal.title}</b><span>{proposal.rationale || proposal.tool}</span></div><button disabled={!supported} title={supported ? 'Apply this actual geometry proposal' : 'This proposal requires an unsupported feature'} onClick={() => onApply(proposal)}>{supported ? 'Apply' : 'Unsupported'}</button></div>; })}</div>}
+      <div className="sicad-ai-footer"><span><ShieldCheck size={12} />Human approval required</span><span>{mode === 'audit' ? 'No auto-fix; mesh source vertices are not uploaded.' : 'No geometry changes from prompt alone'}</span></div>
+    </div>
+  );
 }
