@@ -1,9 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
+
+const directLucideEntry = fileURLToPath(new URL('./src/lib/lucide-react-direct.ts', import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: [{ find: /^lucide-react$/, replacement: directLucideEntry }],
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

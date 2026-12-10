@@ -13,6 +13,8 @@ export type WorkshopId =
   | 'sysml-seq'
   | 'sysml-uc'
   | 'sysml-act'
+  | 'sysml-advanced'
+  | 'si-cad'
   | 'system-design'
   | 'workspace'
   | 'export';

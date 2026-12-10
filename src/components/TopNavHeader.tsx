@@ -72,6 +72,8 @@ interface TopNavHeaderProps {
   backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
+  onOpenSysmlAdvanced?: () => void;
+  onOpenSiCad?: () => void;
   onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
@@ -143,6 +145,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   backendHealth,
   isSparkTheme = false,
   onActivateSpark,
+  onOpenSysmlAdvanced,
+  onOpenSiCad,
   onOpenAdvancedModeling,
   onToggleTheme,
   onOpenLiveCommandDeck,
@@ -186,7 +190,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         ? 'Ingestion'
         : 'Cinématique';
 
-  const isSysmlActive = activeWorkshop.startsWith('sysml-');
+  const isSysmlActive = activeWorkshop.startsWith('sysml-') && activeWorkshop !== 'sysml-advanced';
   const activeSysmlCode = isSysmlActive ? activeWorkshop.replace('sysml-', '') : null;
 
   const isProjActive = activeWorkshop === 'workspace' || activeWorkshop === 'export';
@@ -556,6 +560,42 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               IA
             </span>
           </motion.button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpenMenu(null);
+              if (onOpenSiCad) onOpenSiCad();
+              else navClick('si-cad');
+            }}
+            aria-label="Ouvrir SI CAD"
+            title="SI CAD · browser-native geometry workbench"
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
+              activeWorkshop === 'si-cad'
+                ? 'border-sky-300/60 bg-sky-400/15 text-sky-100'
+                : 'border-[#31414b] bg-[#111920] text-sky-200 hover:border-sky-400/50 hover:bg-sky-400/[.08]'
+            }`}
+          >
+            <Box className="h-3.5 w-3.5" />
+            <span className="font-display text-[10px] tracking-wider">SI CAD</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpenMenu(null);
+              onOpenSysmlAdvanced?.();
+              if (!onOpenSysmlAdvanced) navClick('sysml-advanced');
+            }}
+            aria-label="Ouvrir SYSML ADVANCED"
+            title="SYSML ADVANCED · atelier MBSE indépendant"
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
+              activeWorkshop === 'sysml-advanced'
+                ? 'border-cyan-300/60 bg-cyan-400/15 text-cyan-100'
+                : 'border-[#263745] bg-[#0d151d] text-cyan-200 hover:border-cyan-400/50 hover:bg-cyan-400/[.08]'
+            }`}
+          >
+            <Boxes className="h-3.5 w-3.5" />
+            <span className="font-display text-[10px] tracking-wider">SYSML ADVANCED</span>
+          </button>
           </div>
         </nav>
 
@@ -842,6 +882,36 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               <span className="rounded-lg border border-emerald-400/55 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[8.5px] font-bold text-emerald-200">
                 OUVRIR
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (onOpenSiCad) onOpenSiCad();
+                else navClick('si-cad');
+              }}
+              className="mb-2.5 flex w-full items-center justify-between border border-sky-400/35 bg-[#10191f] px-3.5 py-2.5 text-left"
+            >
+              <div className="flex items-center gap-2.5">
+                <Box className="h-5 w-5 text-sky-300" />
+                <div><div className="font-display text-xs font-bold tracking-wider text-sky-100">SI CAD</div><div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">Geometry workbench · browser WebGL</div></div>
+              </div>
+              <span className="font-mono text-[8.5px] text-sky-200">OPEN</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (onOpenSysmlAdvanced) onOpenSysmlAdvanced();
+                else navClick('sysml-advanced');
+              }}
+              className="mb-2.5 flex w-full items-center justify-between border border-cyan-400/35 bg-[#0c151c] px-3.5 py-2.5 text-left"
+            >
+              <div className="flex items-center gap-2.5">
+                <Boxes className="h-5 w-5 text-cyan-300" />
+                <div><div className="font-display text-xs font-bold tracking-wider text-cyan-100">SYSML ADVANCED</div><div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">Independent MBSE workspace</div></div>
+              </div>
+              <span className="font-mono text-[8.5px] text-cyan-200">OPEN</span>
             </button>
 
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">

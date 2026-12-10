@@ -127,6 +127,16 @@ const SysMLWorkspaceHub = lazy(() =>
     default: m.SysMLWorkspaceHub,
   }))
 );
+const SysMLAdvancedApp = lazy(() =>
+  import('./apps/sysml-advanced/SysMLAdvancedApp').then((m) => ({
+    default: m.SysMLAdvancedApp,
+  }))
+);
+const SICadApp = lazy(() =>
+  import('./apps/si-cad/SICadApp').then((m) => ({
+    default: m.SICadApp,
+  }))
+);
 const SystemDesignWorkshop = lazy(() =>
   import('./components/workshops/SystemDesignCanvasWorkshop').then((m) => ({
     default: m.SystemDesignCanvasWorkshop,
@@ -221,8 +231,22 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Default to the high-design Home Page with horizontal top navigation
-  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>('home');
+  // The isolated SysML Advanced workspace has one addressable pathname; all host routes keep their existing state-based behavior.
+  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() =>
+    typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/sysml-advanced'
+      ? 'sysml-advanced'
+      : typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/si-cad'
+        ? 'si-cad'
+        : 'home'
+  );
+  useEffect(() => {
+    const syncWorkspaceFromPath = () => {
+      const path = window.location.pathname.replace(/\/$/, '') || '/';
+      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : 'home');
+    };
+    window.addEventListener('popstate', syncWorkspaceFromPath);
+    return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
+  }, []);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
@@ -965,6 +989,13 @@ export const App: React.FC = () => {
     (next: WorkshopId) => {
       triggerPageTransition(next, activeWorkshop);
       setActiveWorkshop(next);
+      if (next === 'sysml-advanced' && window.location.pathname !== '/sysml-advanced') {
+        window.history.pushState({ workspace: next }, '', '/sysml-advanced');
+      } else if (next === 'si-cad' && window.location.pathname !== '/si-cad') {
+        window.history.pushState({ workspace: next }, '', '/si-cad');
+      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad') && next !== 'sysml-advanced' && next !== 'si-cad') {
+        window.history.pushState({ workspace: next }, '', '/');
+      }
     },
     [activeWorkshop, triggerPageTransition]
   );
@@ -1034,7 +1065,11 @@ export const App: React.FC = () => {
 
   const visualWorkspace = activeWorkshop === 'spark'
     ? 'spark'
-    : isSysmlWorkspace
+    : activeWorkshop === 'sysml-advanced'
+      ? 'sysml-advanced'
+      : activeWorkshop === 'si-cad'
+        ? 'si-cad'
+        : isSysmlWorkspace
       ? 'sysml'
       : activeWorkshop === 'system-design'
         ? 'architecture'
@@ -1045,6 +1080,8 @@ export const App: React.FC = () => {
     activeWorkshop !== 'spark' &&
     activeWorkshop !== 'modeling' &&
     activeWorkshop !== 'workspace' &&
+    activeWorkshop !== 'sysml-advanced' &&
+    activeWorkshop !== 'si-cad' &&
     !isSysmlWorkspace;
 
   return (
@@ -1059,6 +1096,8 @@ export const App: React.FC = () => {
         backendHealth={backendHealth}
         isSparkTheme={isSparkTheme}
         onActivateSpark={handleActivateSpark}
+        onOpenSysmlAdvanced={() => handleSelectWorkshop('sysml-advanced')}
+        onOpenSiCad={() => handleSelectWorkshop('si-cad')}
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
         onToggleTheme={toggleTheme}
         onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
@@ -1472,6 +1511,9 @@ export const App: React.FC = () => {
             />
             </div>
           )}
+
+          {activeWorkshop === 'sysml-advanced' && <SysMLAdvancedApp />}
+          {activeWorkshop === 'si-cad' && <SICadApp key={userId ?? 'local'} userId={userId} />}
 
           {isSysmlWorkspace && (
             <SysMLWorkspaceHub

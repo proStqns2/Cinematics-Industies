@@ -185,6 +185,28 @@ export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = 
     isSpark: false,
     workshopId: 'sysml-act',
   },
+  'sysml-advanced': {
+    code: '09 // SYSML ADVANCED',
+    eyebrow: 'INDEPENDENT MBSE WORKBENCH · SYSML V1.6 / UML 2.X',
+    titleLead: 'SYSML ',
+    titleAccent: 'ADVANCED',
+    subtitle: 'Canonical semantic model, traceability and analytical engineering tools',
+    accentHex: '#27D3C2',
+    secondaryHex: '#38BDF8',
+    isSpark: false,
+    workshopId: 'sysml-advanced',
+  },
+  'si-cad': {
+    code: '10 // SI CAD',
+    eyebrow: 'BROWSER-NATIVE WEBGL · PARAMETRIC MESH WORKBENCH',
+    titleLead: 'SI ',
+    titleAccent: 'CAD',
+    subtitle: 'Deterministic geometry operations, worker evaluation and engineering inspection',
+    accentHex: '#53B7E8',
+    secondaryHex: '#E99843',
+    isSpark: false,
+    workshopId: 'si-cad',
+  },
   'system-design': {
     code: '06 // SYSTEM DESIGN',
     eyebrow: 'REACT FLOW 2D · THREE.JS 3D · 10 BASES DE DONNÉES · ERASER DSL',
@@ -226,6 +248,7 @@ function prefersReducedMotion(): boolean {
 }
 
 function getWorkshopGroup(w: WorkshopId): string {
+  if (w === 'sysml-advanced') return 'sysml-advanced';
   if (w.startsWith('sysml-')) return 'sysml';
   return w;
 }
