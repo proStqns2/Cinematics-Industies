@@ -70,6 +70,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
+import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
 import { AuthModal } from './components/AuthModal';
@@ -229,18 +230,19 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // The isolated SysML Advanced workspace has one addressable pathname; all host routes keep their existing state-based behavior.
-  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() =>
-    typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/sysml-advanced'
-      ? 'sysml-advanced'
-      : typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/si-cad'
-        ? 'si-cad'
-        : 'home'
-  );
+  // Standalone addresses are supported for the main PRO apps and the site settings page.
+  const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() => {
+    if (typeof window === 'undefined') return 'home';
+    const path = window.location.pathname.replace(/\/$/, '') || '/';
+    if (path === '/sysml-advanced') return 'sysml-advanced';
+    if (path === '/si-cad') return 'si-cad';
+    if (path === '/settings') return 'settings';
+    return 'home';
+  });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
       const path = window.location.pathname.replace(/\/$/, '') || '/';
-      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : 'home');
+      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
@@ -991,7 +993,9 @@ export const App: React.FC = () => {
         window.history.pushState({ workspace: next }, '', '/sysml-advanced');
       } else if (next === 'si-cad' && window.location.pathname !== '/si-cad') {
         window.history.pushState({ workspace: next }, '', '/si-cad');
-      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad') && next !== 'sysml-advanced' && next !== 'si-cad') {
+      } else if (next === 'settings' && window.location.pathname !== '/settings') {
+        window.history.pushState({ workspace: next }, '', '/settings');
+      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings') {
         window.history.pushState({ workspace: next }, '', '/');
       }
     },
@@ -1000,6 +1004,7 @@ export const App: React.FC = () => {
 
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
+      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'modeling' }, '', '/');
       restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
       triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
@@ -1015,6 +1020,7 @@ export const App: React.FC = () => {
         handleOpenAdvancedModeling(mode);
         return;
       }
+      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'spark' }, '', '/');
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);
@@ -1110,6 +1116,7 @@ export const App: React.FC = () => {
     activeWorkshop !== 'workspace' &&
     activeWorkshop !== 'sysml-advanced' &&
     activeWorkshop !== 'si-cad' &&
+    activeWorkshop !== 'settings' &&
     !isSysmlWorkspace;
 
   return (
@@ -1118,27 +1125,16 @@ export const App: React.FC = () => {
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
         activeWorkshop={activeWorkshop}
-        analysis={analysis}
-        auditReport={auditReport}
-        liveWorkersController={liveWorkersController}
-        backendHealth={backendHealth}
-        isSparkTheme={isSparkTheme}
         onActivateSpark={handleActivateSpark}
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
-        onToggleTheme={toggleTheme}
-        onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        geminiConfig={geminiConfig}
         copilotOpen={copilotOpen}
         consoleOpen={consoleOpen}
-        logCount={logs.length}
         logs={logs}
         openAmbiguitiesCount={openAmbiguitiesCount}
         userProfile={userProfile}
         userEmail={userEmail}
         onlineUsers={onlineUsers}
         onSelectWorkshop={handleSelectWorkshop}
-        onOpenApiModal={() => setApiModalOpen(true)}
         onOpenAuthModal={() => setAuthModalOpen(true)}
         onToggleCopilot={() => setCopilotOpen((v) => !v)}
         onOpenAuditTab={openAuditTab}
@@ -1303,6 +1299,28 @@ export const App: React.FC = () => {
                   onOpenArduinoStudio={handleHomeOpenArduinoStudio}
                 />
               </HomeRuntimeContext.Provider>
+            </div>
+          )}
+
+          {activeWorkshop === 'settings' && (
+            <div className="h-full overflow-hidden si-stage-reveal">
+              <SiteSettingsPage
+                isSparkTheme={isSparkTheme}
+                geminiConfig={geminiConfig}
+                backendHealth={backendHealth}
+                userEmail={userEmail}
+                displayName={userProfile?.display_name ?? null}
+                copilotOpen={copilotOpen}
+                consoleOpen={consoleOpen}
+                onToggleTheme={toggleTheme}
+                onOpenApiSettings={() => setApiModalOpen(true)}
+                onOpenAccount={() => setAuthModalOpen(true)}
+                onToggleCopilot={() => setCopilotOpen((v) => !v)}
+                onToggleConsole={() => setConsoleOpen((v) => !v)}
+                onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
+                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                onOpenAudit={openAuditTab}
+              />
             </div>
           )}
 

@@ -27,7 +27,9 @@ export interface ThemeTransitionState {
 const STORAGE_THEME_KEY = 'si_studio_theme_v1';
 const STORAGE_PIN_KEY = 'si_studio_theme_pin_spark_v1';
 
-/** Short premium hand-off reserved for the SI-CAD and SysML Advanced workbenches. */
+/** Normal editorial transitions remain active across every main workspace. */
+export const STANDARD_PAGE_TRANSITION_DURATION_MS = 2000;
+/** PRO workbenches use a tighter, more technical entry. */
 export const PAGE_TRANSITION_DURATION_MS = 1120;
 
 export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = {
@@ -240,17 +242,22 @@ export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = 
     isSpark: false,
     workshopId: 'export',
   },
+  settings: {
+    code: '09 // PARAMÈTRES SITE',
+    eyebrow: 'SI-STUDIO · PRÉFÉRENCES & CONFIGURATION',
+    titleLead: 'SITE ',
+    titleAccent: 'SETTINGS',
+    subtitle: 'Apparence, configuration IA, compte cloud et outils transversaux',
+    accentHex: '#38BDF8',
+    secondaryHex: '#A78BFA',
+    isSpark: false,
+    workshopId: 'settings',
+  },
 };
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function getWorkshopGroup(w: WorkshopId): string {
-  if (w === 'sysml-advanced') return 'sysml-advanced';
-  if (w.startsWith('sysml-')) return 'sysml';
-  return w;
 }
 
 function readStoredPin(): boolean {
@@ -345,8 +352,9 @@ export function useSiStudioTheme() {
       }
 
       const id = ++transitionIdRef.current;
+      const isPremiumEntry = meta.workshopId === 'si-cad' || meta.workshopId === 'sysml-advanced';
       const revealMs = Math.round(durationMs * 0.16);
-      const closeMs = Math.round(durationMs * 0.78);
+      const closeMs = Math.round(durationMs * (isPremiumEntry ? 0.78 : 0.72));
 
       setTransition({ active: true, target: nextTheme, phase: 'in', id, durationMs, meta });
 
@@ -354,10 +362,13 @@ export function useSiStudioTheme() {
         setTransition((prev) => (prev.id === id ? { ...prev, phase: 'hold' } : prev));
       }, revealMs);
       const closeTimer = window.setTimeout(() => {
-        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'out', active: false } : prev));
+        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'out' } : prev));
       }, closeMs);
+      const endTimer = window.setTimeout(() => {
+        setTransition((prev) => (prev.id === id ? { ...prev, active: false } : prev));
+      }, durationMs);
 
-      timersRef.current = [revealTimer, closeTimer];
+      timersRef.current = [revealTimer, closeTimer, endTimer];
     },
     [clearTimers]
   );
@@ -369,7 +380,9 @@ export function useSiStudioTheme() {
       ? 'si-cad'
       : path === '/sysml-advanced'
         ? 'sysml-advanced'
-        : null;
+        : path === '/settings'
+          ? 'settings'
+          : null;
     if (!initialWorkshop) {
       initialEntryTransitionRef.current = true;
       return;
@@ -378,7 +391,10 @@ export function useSiStudioTheme() {
     const timer = window.setTimeout(() => {
       if (initialEntryTransitionRef.current) return;
       initialEntryTransitionRef.current = true;
-      runOverlay(theme, WORKSHOP_TRANSITION_META[initialWorkshop], PAGE_TRANSITION_DURATION_MS);
+      const duration = initialWorkshop === 'si-cad' || initialWorkshop === 'sysml-advanced'
+        ? PAGE_TRANSITION_DURATION_MS
+        : STANDARD_PAGE_TRANSITION_DURATION_MS;
+      runOverlay(theme, WORKSHOP_TRANSITION_META[initialWorkshop], duration);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [runOverlay, theme]);
@@ -394,37 +410,20 @@ export function useSiStudioTheme() {
     setThemeState(next);
   }, [dismissActiveOverlay]);
 
-  /** Only SI-CAD and SysML Advanced receive the premium entry choreography. */
+  /** Every main workspace keeps its entry transition; only the two PRO workbenches get the compact technical cut. */
   const triggerPageTransition = useCallback(
     (nextWorkshop: WorkshopId, prevWorkshop?: WorkshopId) => {
       const nextTheme: SiThemeMode =
         nextWorkshop === 'spark' ? 'si-spark' : pinSparkTheme ? 'si-spark' : 'si-studio';
-      const isPremiumEntry = nextWorkshop === 'si-cad' || nextWorkshop === 'sysml-advanced';
-
       if (prevWorkshop === nextWorkshop) {
         setThemeState(nextTheme);
         return;
       }
-
-      if (!isPremiumEntry) {
-        dismissActiveOverlay();
-        setThemeState(nextTheme);
-        return;
-      }
-
-      if (
-        prevWorkshop &&
-        getWorkshopGroup(prevWorkshop) === 'sysml' &&
-        getWorkshopGroup(nextWorkshop) === 'sysml'
-      ) {
-        dismissActiveOverlay();
-        setThemeState(nextTheme);
-        return;
-      }
-
-      runOverlay(nextTheme, WORKSHOP_TRANSITION_META[nextWorkshop], PAGE_TRANSITION_DURATION_MS);
+      const isPremiumEntry = nextWorkshop === 'si-cad' || nextWorkshop === 'sysml-advanced';
+      const duration = isPremiumEntry ? PAGE_TRANSITION_DURATION_MS : STANDARD_PAGE_TRANSITION_DURATION_MS;
+      runOverlay(nextTheme, WORKSHOP_TRANSITION_META[nextWorkshop], duration);
     },
-    [dismissActiveOverlay, pinSparkTheme, runOverlay]
+    [pinSparkTheme, runOverlay]
   );
 
   const activateSparkTheme = useCallback(

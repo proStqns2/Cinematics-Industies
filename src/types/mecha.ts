@@ -17,7 +17,8 @@ export type WorkshopId =
   | 'si-cad'
   | 'system-design'
   | 'workspace'
-  | 'export';
+  | 'export'
+  | 'settings';
 
 export type JointType =
   | 'encastrement'

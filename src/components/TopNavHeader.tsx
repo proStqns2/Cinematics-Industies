@@ -1,50 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Home,
-  Cog,
-  GitFork,
-  Boxes,
-  ClipboardCheck,
-  Workflow,
-  UploadCloud,
-  Network,
-  FolderKanban,
-  FileDown,
-  ChevronDown,
-  KeyRound,
-  MessageSquareCode,
-  Terminal,
-  UserCircle2,
-  Menu,
-  X,
-  CheckCircle2,
-  AlertTriangle,
-  OctagonAlert,
-  Cloud,
-  LayoutDashboard,
-  Palette,
-  GitCommitHorizontal,
-  ArrowRightLeft,
-  UserCheck,
-  Activity,
-  Box,
-  Code2,
-  Cpu,
-  Layers,
-  Sparkles,
-  Command,
+  Home, Cog, GitFork, Boxes, ClipboardCheck, Workflow, UploadCloud, Network,
+  FolderKanban, FileDown, ChevronDown, MessageSquareCode, Terminal, UserCircle2,
+  Menu, X, Cloud, LayoutDashboard, GitCommitHorizontal, ArrowRightLeft, UserCheck,
+  Activity, Box, Code2, Cpu, Layers, Sparkles, Settings2,
 } from 'lucide-react';
-import type {
-  GeminiConfig,
-  MechanicalAnalysis,
-  SysMLAuditReport,
-  TelemetryLog,
-  WorkshopId,
-} from '../types/mecha';
+import type { TelemetryLog, WorkshopId } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
-import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
-import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
 
 export interface BackendHealthSnapshot {
@@ -57,27 +20,16 @@ export interface BackendHealthSnapshot {
 
 interface TopNavHeaderProps {
   activeWorkshop: WorkshopId;
-  analysis: MechanicalAnalysis;
-  auditReport: SysMLAuditReport;
-  geminiConfig: GeminiConfig;
   copilotOpen: boolean;
   consoleOpen: boolean;
-  logCount: number;
   logs?: TelemetryLog[];
   openAmbiguitiesCount: number;
   userProfile: UserProfile | null;
   userEmail: string | null;
   onlineUsers: OnlineCollaborator[];
-  liveWorkersController?: LiveAndWorkersController;
-  backendHealth?: BackendHealthSnapshot;
-  isSparkTheme?: boolean;
   onActivateSpark?: () => void;
   onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
-  onToggleTheme?: () => void;
-  onOpenLiveCommandDeck?: () => void;
-  onOpenCommandPalette?: () => void;
   onSelectWorkshop: (id: WorkshopId) => void;
-  onOpenApiModal: () => void;
   onOpenAuthModal: () => void;
   onToggleCopilot: () => void;
   onOpenAuditTab: () => void;
@@ -111,7 +63,6 @@ const SYSML_ITEMS: Array<{
   { id: 'sysml-seq', code: 'seq', label: 'Séquence', desc: 'Lignes de vie & messages SVG', Icon: ArrowRightLeft },
   { id: 'sysml-uc', code: 'uc', label: 'Cas d’Utilisation', desc: 'Acteurs, Frontière & include/extend', Icon: UserCheck },
   { id: 'sysml-act', code: 'act', label: 'Activités', desc: 'Actions, décisions & flux contrôle', Icon: Activity },
-  { id: 'sysml-advanced', code: 'PRO', label: 'SysML Advanced', desc: 'Espace MBSE avancé · modèle sémantique et traçabilité', Icon: Boxes },
 ];
 
 const PROJECT_ITEMS: Array<{
@@ -129,27 +80,16 @@ type OpenMenu = 'kin' | 'sysml' | 'proj' | 'modeling' | null;
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   activeWorkshop,
-  analysis,
-  auditReport,
-  geminiConfig,
   copilotOpen,
   consoleOpen,
-  logCount,
   logs = [],
   openAmbiguitiesCount,
   userProfile,
   userEmail,
   onlineUsers,
-  liveWorkersController,
-  backendHealth,
-  isSparkTheme = false,
   onActivateSpark,
   onOpenAdvancedModeling,
-  onToggleTheme,
-  onOpenLiveCommandDeck,
-  onOpenCommandPalette,
   onSelectWorkshop,
-  onOpenApiModal,
   onOpenAuthModal,
   onToggleCopilot,
   onOpenAuditTab,
@@ -194,16 +134,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   const activeProjLabel = activeWorkshop === 'export' ? 'Exports' : activeWorkshop === 'workspace' ? 'Multi-Work' : 'Projet';
 
   const isDoomActive = activeWorkshop === 'spark';
-  const hasKey = geminiConfig.apiKey.trim().length > 0;
-  const isHome = activeWorkshop === 'home';
-
-  const statusPill =
-    analysis.status === 'isostatique'
-      ? { text: `h=0`, cls: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300', Icon: CheckCircle2 }
-      : analysis.status === 'bloque' || analysis.status === 'hyperstatique_critique'
-        ? { text: analysis.status === 'bloque' ? 'BLOQUÉ' : `h=${analysis.h}`, cls: 'border-rose-500/40 bg-rose-500/10 text-rose-300', Icon: OctagonAlert }
-        : { text: `h=${analysis.h}`, cls: 'border-amber-500/40 bg-amber-500/10 text-amber-300', Icon: AlertTriangle };
-  const StatusIcon = statusPill.Icon;
 
   const navClick = (id: WorkshopId) => {
     onSelectWorkshop(id);
@@ -270,7 +200,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         <nav
           ref={navRef}
           aria-label="Navigation principale SI-STUDIO"
-          className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] lg:flex ${
+          className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] xl:flex ${
             isDoomActive
               ? 'border-[#303943] bg-[#101419]/95'
               : 'border-slate-800/90 bg-[#070e1b]/88'
@@ -453,7 +383,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           />
 
           {/* The two top-level premium destinations are deliberately presented as a matched pair. */}
-          <div className="si-premium-suite-switcher" role="group" aria-label="Les deux espaces Premium SI-Studio">
+          <div className="si-premium-suite-switcher" role="group" aria-label="SI-CAD, Advanced Modeling, SysML Advanced et SI-Spark">
+          <NavTab
+            active={activeWorkshop === 'si-cad'}
+            doom={isDoomActive}
+            onClick={() => navClick('si-cad')}
+            icon={<Box className="h-3.5 w-3.5" />}
+            label="SI-CAD"
+          />
+          {/* Advanced Modeling groups the SI-CAD and IDE Pro 3D workspaces. */}
           {/* 6. DEDICATED PRO WORKSPACE: Advanced Modeling */}
           <div className="relative inline-flex items-center gap-1">
             <button
@@ -466,7 +404,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
               title="Ouvrir Advanced Modeling PRO · SI-CAD 3D"
               className={`si-premium-advanced-button inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
-                activeWorkshop === 'modeling' || activeWorkshop === 'si-cad' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
+                activeWorkshop === 'modeling' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
               }`}
             >
               <Layers className="h-3.5 w-3.5 shrink-0 text-[#00F0FF]" />
@@ -484,7 +422,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               aria-haspopup="menu"
               aria-expanded={openMenu === 'modeling'}
               title="Choisir SI-CAD, IDE Pro 3D ou Arduino Studio"
-              className={`inline-flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${activeWorkshop === 'modeling' || activeWorkshop === 'si-cad' ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-cyan-100' : 'border-slate-700/75 bg-[#050b18]/90 text-slate-400 hover:border-[#00F0FF]/55 hover:text-white'}`}
+              className={`inline-flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${activeWorkshop === 'modeling' ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-cyan-100' : 'border-slate-700/75 bg-[#050b18]/90 text-slate-400 hover:border-[#00F0FF]/55 hover:text-white'}`}
             >
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${openMenu === 'modeling' ? 'rotate-180' : ''}`} />
             </button>
@@ -571,129 +509,18 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               IA
             </span>
           </motion.button>
+          <NavTab
+            active={activeWorkshop === 'sysml-advanced'}
+            doom={isDoomActive}
+            onClick={() => navClick('sysml-advanced')}
+            icon={<Boxes className="h-3.5 w-3.5" />}
+            label="SysML Advanced"
+          />
           </div>
         </nav>
 
         {/* ═══ ZONE 3: CLEAN ALIGNED UTILITY CLUSTER ═══ */}
         <div className="si-header-tools flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            title="Ouvrir la palette de commandes (Ctrl/Cmd+K)"
-            aria-label="Ouvrir la palette de commandes"
-            className="si-header-action inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700/70 bg-[#101419]/80 px-2 font-mono text-[10px] text-slate-300 transition hover:border-slate-500 hover:text-white cursor-pointer"
-          >
-            <Command className="h-3.5 w-3.5" />
-            <span className="hidden 2xl:inline">Commandes</span>
-            <kbd className="hidden rounded border border-white/10 px-1 py-0.5 text-[8px] 2xl:inline">⌘K</kbd>
-          </button>
-          {onToggleTheme && isSparkTheme && !isDoomActive && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              title="Revenir au thème standard SI-STUDIO"
-              className="si-header-action hidden h-8 items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-400/10 px-2 font-mono text-[9.5px] font-semibold text-amber-200 transition hover:bg-amber-400/20 sm:inline-flex cursor-pointer"
-            >
-              <Palette className="h-3.5 w-3.5" />
-            </button>
-          )}
-
-          {/* Live Express 5 Backend Heartbeat Indicator */}
-          {backendHealth && (
-            <button
-              type="button"
-              onClick={onToggleConsole}
-              aria-label={`État API : ${backendHealth.status === 'online' ? 'en ligne' : backendHealth.status === 'checking' ? 'vérification' : 'hors ligne'}`}
-              title={
-                backendHealth.status === 'online'
-                  ? `Backend Express 5 EN LIGNE (${backendHealth.latencyMs ?? 0} ms · ${backendHealth.node ?? 'Node'} · ${backendHealth.configuredProviders ?? 0}/${backendHealth.totalProviders ?? 14} providers)`
-                  : backendHealth.status === 'checking'
-                    ? 'Vérification du serveur API Express 5…'
-                    : 'Backend Express 5 hors ligne — mode local actif'
-              }
-              className={`si-header-action si-header-health hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[10px] font-semibold transition xl:inline-flex cursor-pointer ${
-                backendHealth.status === 'online'
-                  ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400'
-                  : backendHealth.status === 'checking'
-                    ? 'border-slate-700 bg-slate-900/70 text-slate-400'
-                    : 'border-amber-500/40 bg-amber-950/35 text-amber-300'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  backendHealth.status === 'online'
-                    ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
-                    : backendHealth.status === 'checking'
-                      ? 'animate-pulse bg-slate-400'
-                      : 'bg-amber-400'
-                }`}
-              />
-              <span>API</span>
-            </button>
-          )}
-
-          {!isHome && (
-            <button
-              type="button"
-              onClick={onOpenAuditTab}
-              className={`si-header-action si-header-qc hidden items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition xl:inline-flex cursor-pointer ${statusPill.cls}`}
-              aria-label={`Ouvrir le contrôle qualité : ${statusPill.text}, score ${auditReport.score} sur 100`}
-              title={`Hyperstaticité ${statusPill.text} · Audit SysML ${auditReport.score}/100`}
-            >
-              <StatusIcon className="h-3 w-3" />
-              <span>{statusPill.text}</span>
-              <span className="opacity-40">·</span>
-              <span>QC {auditReport.score}</span>
-            </button>
-          )}
-
-          {liveWorkersController && (
-            <div className="hidden xl:block">
-              <LiveWorkersHudWidget
-                controller={liveWorkersController}
-                onOpenCommandDeck={() => {
-                  if (onOpenLiveCommandDeck) onOpenLiveCommandDeck();
-                  else navClick('spark');
-                }}
-              />
-            </div>
-          )}
-
-          {/* Terminal / Muse CLI toggle — accessible from EVERY page */}
-          <button
-            type="button"
-            onClick={onToggleConsole}
-            className={`si-header-action si-header-cli relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-semibold transition cursor-pointer ${
-              consoleOpen
-                ? 'border-[#20B879]/70 bg-[#063C2C]/60 text-[#20B879]'
-                : 'border-slate-800 bg-[#101419]/80 text-slate-300 hover:border-[#20B879]/45 hover:text-white'
-            }`}
-            aria-label={`Ouvrir Terminal et Muse CLI, ${logCount} journaux`}
-            title={`Ouvrir Terminal & Muse CLI (${logCount} logs)`}
-          >
-            <Terminal className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">CLI</span>
-          </button>
-
-          {/* API Key quick trigger */}
-          <button
-            type="button"
-            onClick={onOpenApiModal}
-            className={`si-header-action si-header-api-key inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[10.5px] font-medium transition cursor-pointer ${
-              hasKey
-                ? 'border-[#087A50]/65 bg-[#063C2C]/45 text-[#20B879] hover:bg-[#063C2C]/75'
-                : 'border-slate-700/90 bg-[#101419]/80 text-slate-300 hover:border-cyan-400/50 hover:text-white'
-            }`}
-            aria-label={hasKey ? `Gemini actif, modèle ${geminiConfig.model}` : 'Configurer la clé API Gemini'}
-            title={hasKey ? `Gemini actif (${geminiConfig.model})` : 'Configurer la clé API Gemini'}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${hasKey ? 'bg-[#20B879]' : 'bg-amber-400/75'}`}
-              aria-hidden="true"
-            />
-          </button>
-
           {/* Copilot IA — accessible from EVERY page */}
           <button
             type="button"
@@ -769,12 +596,21 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               </>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => navClick('settings')}
+            className="si-header-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-[#101419]/80 text-slate-300 transition hover:border-cyan-300/45 hover:text-cyan-100 cursor-pointer"
+            aria-label="Ouvrir les paramètres du site"
+            title="Paramètres du site"
+          >
+            <Settings2 className="h-4 w-4" />
+          </button>
 
           {/* Mobile Menu Toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="si-header-action inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 lg:hidden cursor-pointer"
+            className="si-header-action inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 xl:hidden cursor-pointer"
             aria-label="Menu navigation"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -790,7 +626,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 lg:hidden"
+            className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 xl:hidden"
           >
             <div className="mb-2.5 flex items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
               <span>Développement de RYAD YAZIDI</span>
@@ -800,8 +636,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
-                  else navClick('modeling');
+                  navClick('si-cad');
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#00F0FF]/45 bg-[#00F0FF]/12 px-3 py-2 font-mono text-[10.5px] font-bold text-[#00F0FF]"
               >
@@ -870,6 +705,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 { id: 'sysml-bdd' as WorkshopId, label: 'SysML · bdd', Icon: Boxes },
                 { id: 'sysml-ibd' as WorkshopId, label: 'SysML · ibd', Icon: Workflow },
                 { id: 'system-design' as WorkshopId, label: 'System Design', Icon: Network },
+                { id: 'settings' as WorkshopId, label: 'Paramètres', Icon: Settings2 },
                 ...PROJECT_ITEMS,
               ].map((item) => {
                 const Icon = item.Icon;
