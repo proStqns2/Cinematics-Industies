@@ -687,9 +687,11 @@ function Diagnostics({ report }: { report: ReturnType<typeof computeCadMetrics> 
     ['Volume', `${format(report.volumeMm3)} mm³`], ['Surface area', `${format(report.surfaceAreaMm2)} mm²`], ['Mass', `${format(report.massKg, 4)} kg`],
     ['Center of mass', report.centerOfMassMm.map((value) => format(value, 2)).join(' · ') + ' mm'],
     ['Bounding envelope', report.boundsMm.map((value) => format(value, 1)).join(' × ') + ' mm'],
-    ['Inertia diagonal', report.inertiaDiagonalKgMm2.map((value) => format(value, 1)).join(' · ') + ' kg·mm²'],
+    ['Inertia tensor [Ixx, Iyy, Izz]', report.inertiaDiagonalKgMm2.map((value) => format(value, 6)).join(' · ') + ' kg·mm²'],
+    ['Principal moments', report.principalMomentsKgMm2.map((value) => format(value, 6)).join(' · ') + ' kg·mm²'],
+    ['Products [Ixy, Iyz, Izx]', [report.inertiaTensorKgMm2[0][1], report.inertiaTensorKgMm2[1][2], report.inertiaTensorKgMm2[0][2]].map((value) => format(value, 6)).join(' · ') + ' kg·mm²'],
   ];
-  return <div className="sicad-diagnostics-view"><div className="sicad-feature-heading"><div><span>GEOMETRY AUDIT</span><h2>Mesh & mass properties</h2></div><span className={`sicad-audit-badge ${report.isClosedTriangleSoup ? 'pass' : 'warn'}`}>{report.isClosedTriangleSoup ? 'CLOSED MESH' : 'CHECK MESH'}</span></div><div className="sicad-metrics-table">{rows.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><div className="sicad-analysis-note"><ShieldCheck size={15} /><span>Volume is integrated from triangle soup; mass uses assigned density. Inertia is a bounding-box approximation, not FEA.</span></div></div>;
+  return <div className="sicad-diagnostics-view"><div className="sicad-feature-heading"><div><span>GEOMETRY AUDIT</span><h2>Mesh & mass properties</h2></div><span className={`sicad-audit-badge ${report.isClosedTriangleSoup ? 'pass' : 'warn'}`}>{report.isClosedTriangleSoup ? 'CLOSED MESH' : 'CHECK MESH'}</span></div><div className="sicad-metrics-table">{rows.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><div className="sicad-analysis-note"><ShieldCheck size={15} /><span>Volume, centre de masse et tenseur d’inertie sont intégrés sur le maillage triangulé transformé. Le calcul suppose un mesh fermé et orienté; ce n’est pas une analyse FEA.</span></div></div>;
 }
 
 function AiDock({ mode, onModeChange, prompt, onPromptChange, busy, response, onRun, onApply, onClose }: {

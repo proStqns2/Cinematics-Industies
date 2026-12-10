@@ -20,7 +20,7 @@ const WORKSHOPS = [
   { id: 'spark', title: 'SI-Spark Studio IA', eyebrow: 'SYNTHÈSE MULTIMODALE', text: 'Du texte et du croquis vers des schémas ISO 3952, des modèles SysML et des architectures système.', action: 'Lancer SI-Spark', Icon: Sparkles, run: (props: HomePageProps) => props.onOpenSparkMode('forge') },
   { id: 'sysml', title: 'SysML Studio + Copilot', eyebrow: 'INGÉNIERIE SYSTÈME', text: 'Sept vues REQ, BDD, IBD, STM, SEQ, UC et ACT avec matrice de traçabilité.', action: 'Ouvrir SysML', Icon: Boxes, run: (props: HomePageProps) => props.onNavigate('sysml-home') },
   { id: 'design', title: 'System Design 2D & 3D', eyebrow: 'ARCHITECTURE', text: 'Topologies distribuées sur canevas React Flow et inspection spatiale WebGL avec Three.js.', action: 'Concevoir', Icon: Network, run: (props: HomePageProps) => props.onNavigate('system-design') },
-  { id: 'cad-arduino', title: 'SI-CAD 3D & Arduino Studio', eyebrow: 'CONCEPTION & PROTOTYPAGE', text: 'Modélisation paramétrique CSG/Three.js, atelier Arduino et IDE Pro 3D.', action: 'Ouvrir SI-CAD', Icon: Box, run: (props: HomePageProps) => props.onNavigate('si-cad') },
+  { id: 'cad-arduino', title: 'Modélisation paramétrique 3D', eyebrow: 'ADVANCED MODELING · PRO', text: 'Conception de solides CSG, inspection spatiale Three.js et flux direct vers l’IDE Pro 3D.', action: 'Ouvrir SI-CAD', Icon: Box, run: (props: HomePageProps) => props.onNavigate('si-cad') },
 ] as const;
 
 function HomePageView(props: HomePageProps) {

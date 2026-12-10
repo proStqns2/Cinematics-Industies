@@ -39,7 +39,7 @@ function HomeHeroView({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpen
               <button type="button" className="hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" onClick={() => onNavigate('kinematics')}><GitFork className="mr-1 inline" size={14} aria-hidden="true" />Cinématique ISO 3952</button>
               <button type="button" className="hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" onClick={() => onNavigate('sysml-home')}><Boxes className="mr-1 inline" size={14} aria-hidden="true" />SysML Studio (7 vues)</button>
               <button type="button" className="hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" onClick={() => onNavigate('system-design')}><Network className="mr-1 inline" size={14} aria-hidden="true" />System Design 2D/3D</button>
-              <button type="button" className="hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" onClick={onOpenArduinoStudio}><Cpu className="mr-1 inline" size={14} aria-hidden="true" />Arduino Studio</button>
+              <button type="button" aria-label="Arduino Studio — قيد الصيانة" title="Arduino Studio — قيد الصيانة" className="hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300" onClick={onOpenArduinoStudio}><Cpu className="mr-1 inline" size={14} aria-hidden="true" /><span lang="ar" dir="rtl">قيد الصيانة</span></button>
             </nav>
           </div>
         </div>

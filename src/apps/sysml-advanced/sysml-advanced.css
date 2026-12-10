@@ -32,5 +32,47 @@
 .sa-flow .react-flow__minimap { border: 1px solid #27323e; border-radius: 0; background: #10161e; }
 .sa-flow .react-flow__attribution { display: none; }
 .sa-flow .react-flow__edge-text { font-family: ui-monospace, monospace; }
-@media (max-width: 1280px) { .sa-app > div:nth-child(3) > aside { display: none; } }
-@media (prefers-reduced-motion: reduce) { .sa-app *, .sa-app *::before, .sa-app *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+/* Dense MBSE workstation surfaces: clear hierarchy, opaque panels, GPU-safe micro-feedback. */
+.sa-app {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% -18%, rgba(39, 211, 194, .085), transparent 42%),
+    linear-gradient(145deg, #0b1118 0%, #090d13 54%, #0a1016 100%);
+}
+.sa-app > header {
+  background: linear-gradient(180deg, rgba(13, 19, 27, .98), rgba(9, 14, 20, .98));
+  box-shadow: 0 1px 0 rgba(117, 152, 166, .045), 0 10px 28px -24px rgba(0, 0, 0, .9);
+}
+.sa-app > div:nth-child(2) {
+  background: linear-gradient(180deg, #111821, #0e141c);
+}
+.sa-app > div:nth-child(3) > aside {
+  background: #0c1219;
+}
+.sa-app button:not(:disabled) { transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
+.sa-app button:not(:disabled):active { transform: scale(.985); }
+.sa-app button:focus-visible, .sa-app input:focus-visible, .sa-app select:focus-visible, .sa-app textarea:focus-visible {
+  outline: 2px solid rgba(39, 211, 194, .72);
+  outline-offset: 2px;
+}
+.sa-tool-button, .sa-mini-button, .sa-icon-button { border-radius: 5px; }
+.sa-app .sa-area-tab, .sa-app .sa-diagram-tab, .sa-app .sa-drawer-tab { transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease; }
+.sa-field-input { border-radius: 4px; background: #0a1017; }
+.sa-field-input:focus { box-shadow: 0 0 0 2px rgba(39, 211, 194, .12); }
+.sa-flow { background-color: #0b1118; }
+.sa-flow .react-flow__controls { border-radius: 7px; }
+.sa-flow .react-flow__controls-button:first-child { border-radius: 6px 6px 0 0; }
+.sa-flow .react-flow__controls-button:last-child { border-radius: 0 0 6px 6px; }
+.sa-flow .react-flow__minimap { border-radius: 7px; }
+.sa-flow .react-flow__node { transition: box-shadow 140ms ease; }
+.sa-app > footer { background: linear-gradient(90deg, #080c11, #0c1219 50%, #080c11); }
+@media (prefers-reduced-motion: reduce) {
+  .sa-app *, .sa-app *::before, .sa-app *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

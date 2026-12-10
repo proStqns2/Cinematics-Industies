@@ -12,6 +12,7 @@ import {
 import type { GeminiConfig, MechaProject } from '../types/mecha';
 import type { CadFeaturePart } from './si-cad/siCadSchema';
 import { LatticeLoader } from '../components/ui/LatticeLoader';
+import { ProWorkstationShell } from '../shared/ui/ProWorkstationShell';
 
 const SiCadStudio = lazy(() =>
   import('./si-cad/SiCadStudio').then((m) => ({ default: m.SiCadStudio }))
@@ -99,19 +100,16 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
 
   if (tab === 'arduino') {
     return (
-      <main lang="ar" dir="rtl" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05080c] px-6 text-center text-white">
-        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(16,185,129,.14),transparent_55%)]" />
-        <div className="relative z-10 flex max-w-xl flex-col items-center gap-7">
-          <img src="/si-studio-premium-mark.png" alt="SI Studio" className="h-24 w-auto object-contain opacity-90 drop-shadow-[0_0_24px_rgba(16,185,129,.22)]" />
-          <span className="h-px w-16 bg-gradient-to-l from-transparent via-emerald-300/70 to-transparent" />
-          <h1 className="font-display text-4xl font-bold tracking-wide text-emerald-50 sm:text-5xl">قيد الصيانة</h1>
-        </div>
+      <main lang="ar" dir="rtl" aria-label="Arduino Studio" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05080c] px-6 text-center text-white">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(16,185,129,.09),transparent_52%)]" />
+        <h1 className="relative z-10 font-display text-4xl font-semibold tracking-wide text-emerald-50 drop-shadow-[0_0_22px_rgba(16,185,129,.22)] sm:text-5xl">قيد الصيانة</h1>
       </main>
     );
   }
 
   return (
-    <div className="advanced-modeling-shell relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100" data-active-engine={tab}>
+    <ProWorkstationShell workstation="cad">
+      <div className="advanced-modeling-shell relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100" data-active-engine={tab}>
       {/* Subtle architectural deep-tech radial halo */}
       <div aria-hidden="true" className="advanced-modeling-atmosphere pointer-events-none fixed inset-0 z-0" />
 
@@ -288,7 +286,8 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
           </Suspense>
         </main>
       </div>
-    </div>
+      </div>
+    </ProWorkstationShell>
   );
 };
 

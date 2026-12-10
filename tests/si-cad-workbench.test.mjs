@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CadSceneSchema, createBlankCadScene, createCadObject } from '../src/apps/si-cad/model.ts';
 import { computeCadMetrics } from '../src/apps/si-cad/analysis.ts';
 import { createDxfTopProjection, createSvgTopProjection } from '../src/apps/si-cad/drawingExport.ts';
+import * as THREE from 'three';
 
 function cubeSoup() {
   const faces = [
@@ -44,6 +45,30 @@ test('mesh audit integrates closed cube volume, surface area, mass and topology'
   assert.ok(Math.abs(report.surfaceAreaMm2 - 24) < 1e-6);
   assert.ok(Math.abs(report.massKg - 0.0000216) < 1e-9);
   assert.deepEqual(report.centerOfMassMm, [0, 0, 0]);
+  for (const moment of report.inertiaDiagonalKgMm2) assert.ok(Math.abs(moment - 1.44e-5) < 1e-10);
+  assert.ok(Math.abs(report.principalMomentsKgMm2[0] - 1.44e-5) < 1e-10);
+  assert.deepEqual(report.inertiaTensorKgMm2.map((row) => row.map((value) => Math.round(value * 1e12))), [
+    [14400000, 0, 0], [0, 14400000, 0], [0, 0, 14400000],
+  ]);
+});
+
+test('faceted cylinder mesh integrates analytic volume, centroid and axial inertia', () => {
+  const object = createCadObject('mesh', 'Cylinder R2 h5');
+  const geometry = new THREE.CylinderGeometry(2, 2, 5, 128, 1, false).toNonIndexed();
+  const attribute = geometry.getAttribute('position');
+  const positions = new Float32Array(attribute.count * 3);
+  for (let index = 0; index < attribute.count; index += 1) {
+    positions[index * 3] = attribute.getX(index);
+    positions[index * 3 + 1] = attribute.getY(index);
+    positions[index * 3 + 2] = attribute.getZ(index);
+  }
+  geometry.dispose();
+  const report = computeCadMetrics([object], new Map([[object.id, positions]]));
+  const expectedVolume = 0.5 * 128 * 4 * Math.sin((2 * Math.PI) / 128) * 5;
+  assert.ok(Math.abs(report.volumeMm3 - expectedVolume) < 1e-4);
+  assert.ok(Math.abs(report.centerOfMassMm[1]) < 1e-6);
+  assert.ok(Math.abs(report.inertiaDiagonalKgMm2[1] / report.massKg - 2) < 0.002);
+  assert.equal(report.isClosedTriangleSoup, true);
 });
 
 test('a missing geometry buffer is never reported as a closed solid', () => {

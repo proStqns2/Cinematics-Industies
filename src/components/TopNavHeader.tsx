@@ -72,8 +72,6 @@ interface TopNavHeaderProps {
   backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
-  onOpenSysmlAdvanced?: () => void;
-  onOpenSiCad?: () => void;
   onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
@@ -113,6 +111,7 @@ const SYSML_ITEMS: Array<{
   { id: 'sysml-seq', code: 'seq', label: 'Séquence', desc: 'Lignes de vie & messages SVG', Icon: ArrowRightLeft },
   { id: 'sysml-uc', code: 'uc', label: 'Cas d’Utilisation', desc: 'Acteurs, Frontière & include/extend', Icon: UserCheck },
   { id: 'sysml-act', code: 'act', label: 'Activités', desc: 'Actions, décisions & flux contrôle', Icon: Activity },
+  { id: 'sysml-advanced', code: 'PRO', label: 'SysML Advanced', desc: 'Espace MBSE avancé · modèle sémantique et traçabilité', Icon: Boxes },
 ];
 
 const PROJECT_ITEMS: Array<{
@@ -145,8 +144,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   backendHealth,
   isSparkTheme = false,
   onActivateSpark,
-  onOpenSysmlAdvanced,
-  onOpenSiCad,
   onOpenAdvancedModeling,
   onToggleTheme,
   onOpenLiveCommandDeck,
@@ -190,7 +187,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         ? 'Ingestion'
         : 'Cinématique';
 
-  const isSysmlActive = activeWorkshop.startsWith('sysml-') && activeWorkshop !== 'sysml-advanced';
+  const isSysmlActive = activeWorkshop.startsWith('sysml-');
   const activeSysmlCode = isSysmlActive ? activeWorkshop.replace('sysml-', '') : null;
 
   const isProjActive = activeWorkshop === 'workspace' || activeWorkshop === 'export';
@@ -469,7 +466,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
               title="Ouvrir Advanced Modeling PRO · SI-CAD 3D"
               className={`si-premium-advanced-button inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
-                activeWorkshop === 'modeling' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
+                activeWorkshop === 'modeling' || activeWorkshop === 'si-cad' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
               }`}
             >
               <Layers className="h-3.5 w-3.5 shrink-0 text-[#00F0FF]" />
@@ -487,7 +484,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               aria-haspopup="menu"
               aria-expanded={openMenu === 'modeling'}
               title="Choisir SI-CAD, IDE Pro 3D ou Arduino Studio"
-              className={`inline-flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${activeWorkshop === 'modeling' ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-cyan-100' : 'border-slate-700/75 bg-[#050b18]/90 text-slate-400 hover:border-[#00F0FF]/55 hover:text-white'}`}
+              className={`inline-flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${activeWorkshop === 'modeling' || activeWorkshop === 'si-cad' ? 'border-[#00F0FF]/35 bg-[#00F0FF]/10 text-cyan-100' : 'border-slate-700/75 bg-[#050b18]/90 text-slate-400 hover:border-[#00F0FF]/55 hover:text-white'}`}
             >
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${openMenu === 'modeling' ? 'rotate-180' : ''}`} />
             </button>
@@ -534,9 +531,23 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                         </span>
                       </div>
                       <div className="text-[9.5px] text-slate-400">
-                        Éditeur 0ms + Monaco, AST C# zéro-eval, CSG en code, shaders GLSL, → SI-CAD
+                        Éditeur natif, AST C# sûr, géométrie CSG et shaders GLSL.
                       </div>
                     </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Arduino Studio — قيد الصيانة"
+                    title="Arduino Studio — قيد الصيانة"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('arduino');
+                      else navClick('modeling');
+                    }}
+                    className="mt-1 flex w-full items-center gap-2.5 rounded-lg border border-emerald-300/15 bg-emerald-400/[.035] px-2.5 py-2 text-left text-emerald-100 transition hover:border-emerald-300/35 hover:bg-emerald-400/[.07] cursor-pointer"
+                  >
+                    <Cpu className="h-4 w-4 shrink-0 text-emerald-300/80" />
+                    <span lang="ar" dir="rtl" className="font-mono text-[11px] tracking-wide">قيد الصيانة</span>
                   </button>
                 </DropdownPanel>
               )}
@@ -560,42 +571,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               IA
             </span>
           </motion.button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpenMenu(null);
-              if (onOpenSiCad) onOpenSiCad();
-              else navClick('si-cad');
-            }}
-            aria-label="Ouvrir SI CAD"
-            title="SI CAD · browser-native geometry workbench"
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
-              activeWorkshop === 'si-cad'
-                ? 'border-sky-300/60 bg-sky-400/15 text-sky-100'
-                : 'border-[#31414b] bg-[#111920] text-sky-200 hover:border-sky-400/50 hover:bg-sky-400/[.08]'
-            }`}
-          >
-            <Box className="h-3.5 w-3.5" />
-            <span className="font-display text-[10px] tracking-wider">SI-CAD 3D</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpenMenu(null);
-              onOpenSysmlAdvanced?.();
-              if (!onOpenSysmlAdvanced) navClick('sysml-advanced');
-            }}
-            aria-label="Ouvrir SYSML ADVANCED"
-            title="SYSML ADVANCED · atelier MBSE indépendant"
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold tracking-wide transition cursor-pointer ${
-              activeWorkshop === 'sysml-advanced'
-                ? 'border-cyan-300/60 bg-cyan-400/15 text-cyan-100'
-                : 'border-[#263745] bg-[#0d151d] text-cyan-200 hover:border-cyan-400/50 hover:bg-cyan-400/[.08]'
-            }`}
-          >
-            <Boxes className="h-3.5 w-3.5" />
-            <span className="font-display text-[10px] tracking-wider">SYSML ADVANCED</span>
-          </button>
           </div>
         </nav>
 
@@ -845,6 +820,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               </button>
               <button
                 type="button"
+                aria-label="Arduino Studio — قيد الصيانة"
+                title="Arduino Studio — قيد الصيانة"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   if (onOpenAdvancedModeling) onOpenAdvancedModeling('arduino');
@@ -852,7 +829,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 }}
                 className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300/35 bg-emerald-400/[.08] px-3 py-2 font-mono text-[10.5px] font-bold text-emerald-100"
               >
-                <Cpu className="h-3.5 w-3.5" /> Arduino Studio · Spark
+                <Cpu className="h-3.5 w-3.5" /> <span lang="ar" dir="rtl">قيد الصيانة</span>
               </button>
             </div>
             <div className="hidden items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
@@ -883,42 +860,12 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 OUVRIR
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                if (onOpenSiCad) onOpenSiCad();
-                else navClick('si-cad');
-              }}
-              className="mb-2.5 flex w-full items-center justify-between border border-sky-400/35 bg-[#10191f] px-3.5 py-2.5 text-left"
-            >
-              <div className="flex items-center gap-2.5">
-                <Box className="h-5 w-5 text-sky-300" />
-                <div><div className="font-display text-xs font-bold tracking-wider text-sky-100">SI CAD</div><div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">Geometry workbench · browser WebGL</div></div>
-              </div>
-              <span className="font-mono text-[8.5px] text-sky-200">OPEN</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                if (onOpenSysmlAdvanced) onOpenSysmlAdvanced();
-                else navClick('sysml-advanced');
-              }}
-              className="mb-2.5 flex w-full items-center justify-between border border-cyan-400/35 bg-[#0c151c] px-3.5 py-2.5 text-left"
-            >
-              <div className="flex items-center gap-2.5">
-                <Boxes className="h-5 w-5 text-cyan-300" />
-                <div><div className="font-display text-xs font-bold tracking-wider text-cyan-100">SYSML ADVANCED</div><div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">Independent MBSE workspace</div></div>
-              </div>
-              <span className="font-mono text-[8.5px] text-cyan-200">OPEN</span>
-            </button>
-
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {[
                 { id: 'home' as WorkshopId, label: 'Accueil', Icon: Home },
                 ...KINEMATIC_ITEMS,
                 { id: 'sysml-home' as WorkshopId, label: 'SysML Lab (7)', Icon: LayoutDashboard },
+                { id: 'sysml-advanced' as WorkshopId, label: 'SysML Advanced', Icon: Boxes },
                 { id: 'sysml-req' as WorkshopId, label: 'SysML · req', Icon: ClipboardCheck },
                 { id: 'sysml-bdd' as WorkshopId, label: 'SysML · bdd', Icon: Boxes },
                 { id: 'sysml-ibd' as WorkshopId, label: 'SysML · ibd', Icon: Workflow },

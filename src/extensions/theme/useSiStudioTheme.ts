@@ -27,8 +27,8 @@ export interface ThemeTransitionState {
 const STORAGE_THEME_KEY = 'si_studio_theme_v1';
 const STORAGE_PIN_KEY = 'si_studio_theme_pin_spark_v1';
 
-/** Duration requested by the user: smooth, refined 2.0 second page-opening animation */
-export const PAGE_TRANSITION_DURATION_MS = 2000;
+/** Short premium hand-off reserved for the SI-CAD and SysML Advanced workbenches. */
+export const PAGE_TRANSITION_DURATION_MS = 1120;
 
 export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = {
   home: {
@@ -284,6 +284,7 @@ export function useSiStudioTheme() {
 
   const timersRef = useRef<number[]>([]);
   const transitionIdRef = useRef(0);
+  const initialEntryTransitionRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     for (const t of timersRef.current) window.clearTimeout(t);
@@ -344,86 +345,103 @@ export function useSiStudioTheme() {
       }
 
       const id = ++transitionIdRef.current;
-      const inMs = Math.round(durationMs * 0.16);   // ~320ms smooth veil entrance
-      const holdMs = Math.round(durationMs * 0.72); // ~1440ms crisp editorial reveal & progress
-      const endMs = durationMs;                     // 2000ms complete graceful dissolve
+      const revealMs = Math.round(durationMs * 0.16);
+      const closeMs = Math.round(durationMs * 0.78);
 
       setTransition({ active: true, target: nextTheme, phase: 'in', id, durationMs, meta });
 
-      const t1 = window.setTimeout(() => {
+      const revealTimer = window.setTimeout(() => {
         setTransition((prev) => (prev.id === id ? { ...prev, phase: 'hold' } : prev));
-      }, inMs);
+      }, revealMs);
+      const closeTimer = window.setTimeout(() => {
+        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'out', active: false } : prev));
+      }, closeMs);
 
-      const t2 = window.setTimeout(() => {
-        setTransition((prev) => (prev.id === id ? { ...prev, phase: 'out' } : prev));
-      }, holdMs);
-
-      const t3 = window.setTimeout(() => {
-        setTransition((prev) => (prev.id === id ? { ...prev, active: false } : prev));
-      }, endMs);
-
-      timersRef.current = [t1, t2, t3];
+      timersRef.current = [revealTimer, closeTimer];
     },
     [clearTimers]
   );
 
-  const triggerTransition = useCallback(
-    (next: SiThemeMode) => {
-      const meta = next === 'si-spark' ? WORKSHOP_TRANSITION_META.spark : WORKSHOP_TRANSITION_META.home;
-      runOverlay(next, meta, PAGE_TRANSITION_DURATION_MS);
-    },
-    [runOverlay]
-  );
+  useEffect(() => {
+    if (initialEntryTransitionRef.current || typeof window === 'undefined') return;
+    const path = window.location.pathname.replace(/\/$/, '');
+    const initialWorkshop: WorkshopId | null = path === '/si-cad'
+      ? 'si-cad'
+      : path === '/sysml-advanced'
+        ? 'sysml-advanced'
+        : null;
+    if (!initialWorkshop) {
+      initialEntryTransitionRef.current = true;
+      return;
+    }
+    // Defer one tick so React StrictMode's development-only effect replay can cleanly cancel its first setup.
+    const timer = window.setTimeout(() => {
+      if (initialEntryTransitionRef.current) return;
+      initialEntryTransitionRef.current = true;
+      runOverlay(theme, WORKSHOP_TRANSITION_META[initialWorkshop], PAGE_TRANSITION_DURATION_MS);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [runOverlay, theme]);
 
-  /**
-   * Triggers the refined 2.0s page-opening transition when opening any distinct page/workshop.
-   * Intra-SysML tab switches (e.g. req -> bdd) stay snappy unless entering SysML from outside.
-   */
+  const dismissActiveOverlay = useCallback(() => {
+    clearTimers();
+    setTransition((prev) => (prev.active ? { ...prev, active: false, phase: 'out' } : prev));
+  }, [clearTimers]);
+
+  const triggerTransition = useCallback((next: SiThemeMode) => {
+    // Theme changes are immediate; editorial entry choreography is reserved for the two PRO workbenches.
+    dismissActiveOverlay();
+    setThemeState(next);
+  }, [dismissActiveOverlay]);
+
+  /** Only SI-CAD and SysML Advanced receive the premium entry choreography. */
   const triggerPageTransition = useCallback(
     (nextWorkshop: WorkshopId, prevWorkshop?: WorkshopId) => {
       const nextTheme: SiThemeMode =
         nextWorkshop === 'spark' ? 'si-spark' : pinSparkTheme ? 'si-spark' : 'si-studio';
+      const isPremiumEntry = nextWorkshop === 'si-cad' || nextWorkshop === 'sysml-advanced';
 
-      if (prevWorkshop && prevWorkshop === nextWorkshop) {
+      if (prevWorkshop === nextWorkshop) {
         setThemeState(nextTheme);
         return;
       }
 
-      // When switching between sub-diagrams inside SysML Studio, keep editing instantaneous
+      if (!isPremiumEntry) {
+        dismissActiveOverlay();
+        setThemeState(nextTheme);
+        return;
+      }
+
       if (
         prevWorkshop &&
         getWorkshopGroup(prevWorkshop) === 'sysml' &&
         getWorkshopGroup(nextWorkshop) === 'sysml'
       ) {
+        dismissActiveOverlay();
         setThemeState(nextTheme);
         return;
       }
 
-      const meta = WORKSHOP_TRANSITION_META[nextWorkshop] ?? WORKSHOP_TRANSITION_META.home;
-      runOverlay(nextTheme, meta, PAGE_TRANSITION_DURATION_MS);
+      runOverlay(nextTheme, WORKSHOP_TRANSITION_META[nextWorkshop], PAGE_TRANSITION_DURATION_MS);
     },
-    [pinSparkTheme, runOverlay]
+    [dismissActiveOverlay, pinSparkTheme, runOverlay]
   );
 
   const activateSparkTheme = useCallback(
-    (forceReplay = false) => {
-      if (theme === 'si-spark' && !forceReplay) return;
-      runOverlay('si-spark', WORKSHOP_TRANSITION_META.spark, PAGE_TRANSITION_DURATION_MS);
+    (_forceReplay = false) => {
+      dismissActiveOverlay();
+      setThemeState('si-spark');
     },
-    [theme, runOverlay]
+    [dismissActiveOverlay]
   );
 
   const restoreStudioTheme = useCallback(
-    (force = false, targetWorkshop?: WorkshopId) => {
+    (force = false, _targetWorkshop?: WorkshopId) => {
       if (!force && pinSparkTheme) return;
-      if (theme === 'si-spark') {
-        const meta = targetWorkshop
-          ? WORKSHOP_TRANSITION_META[targetWorkshop]
-          : WORKSHOP_TRANSITION_META.home;
-        runOverlay('si-studio', meta, PAGE_TRANSITION_DURATION_MS);
-      }
+      dismissActiveOverlay();
+      setThemeState('si-studio');
     },
-    [pinSparkTheme, theme, runOverlay]
+    [dismissActiveOverlay, pinSparkTheme]
   );
 
   const toggleTheme = useCallback(() => {

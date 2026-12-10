@@ -8,9 +8,8 @@ interface SparkTransitionOverlayProps {
 }
 
 /**
- * Refined 2.0-second architectural page-opening transition for SI-STUDIO & SI-Spark.
- * Uses Framer Motion choreography, per-page accent illumination, drifting drafting grid,
- * chamfered HUD brackets, real brand mark, and click/Escape instant skip.
+ * Short premium entry choreography reserved for SI-CAD and SysML Advanced.
+ * Uses one-shot transform/opacity motion, restrained drafting geometry, and an Escape/click skip.
  */
 export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
   transition,
@@ -20,7 +19,10 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
   const isFadingOut = phase === 'out';
   const accent = meta.accentHex;
   const secondary = meta.secondaryHex;
-  const barDurationSec = Math.max(0.6, (durationMs * 0.72) / 1000);
+  const durationSec = Math.max(0.45, durationMs / 1000);
+  const isPremiumWorkshop = meta.workshopId === 'si-cad' || meta.workshopId === 'sysml-advanced';
+
+  if (!isPremiumWorkshop) return null;
 
   return (
     <AnimatePresence mode="wait">
@@ -29,7 +31,7 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           key={`page-transition-${id}`}
           role="button"
           tabIndex={0}
-          aria-label={`Ouverture de ${meta.titleLead}${meta.titleAccent} — cliquer ou appuyer sur Échap pour passer`}
+          aria-label={`Ouverture de ${meta.titleLead}${meta.titleAccent}`}
           onClick={onDismiss}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') onDismiss?.();
@@ -38,36 +40,33 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           animate={{ opacity: isFadingOut ? 0 : 1 }}
           exit={{ opacity: 0 }}
           transition={{
-            duration: isFadingOut ? 0.56 : 0.3,
+            duration: isFadingOut ? 0.24 : 0.18,
             ease: [0.22, 1, 0.36, 1],
           }}
           className="fixed inset-0 z-[120] flex cursor-pointer select-none items-center justify-center overflow-hidden"
           style={{
-            background: meta.isSpark
-              ? `radial-gradient(ellipse 75% 65% at 50% 42%, rgba(8, 72, 50, 0.78) 0%, rgba(7, 15, 13, 0.96) 56%, rgba(4, 7, 8, 0.99) 100%)`
-              : `radial-gradient(ellipse 75% 65% at 50% 42%, ${accent}22 0%, rgba(6, 10, 18, 0.96) 54%, rgba(4, 6, 12, 0.99) 100%)`,
-            backdropFilter: 'blur(14px)',
+            background: `radial-gradient(ellipse 75% 65% at 50% 42%, ${accent}20 0%, rgba(6, 10, 18, 0.97) 54%, rgba(4, 6, 12, 0.995) 100%)`,
           }}
         >
-          {/* Optional atmospheric preview image behind SI-Spark transitions */}
-          {meta.isSpark && (
-            <motion.img
-              src="/doom-spark-bg.jpg"
-              alt=""
+          {meta.workshopId === 'sysml-advanced' && (
+            <motion.div
               aria-hidden="true"
-              initial={{ scale: 1.08, opacity: 0 }}
-              animate={{ scale: 1.0, opacity: isFadingOut ? 0 : 0.28 }}
-              transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+              initial={{ opacity: 0, scale: 1.035 }}
+              animate={{ opacity: isFadingOut ? 0 : 0.34, scale: 1 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+              className="pointer-events-none absolute inset-0 bg-cover bg-center"
+              style={{
+                backgroundImage: 'linear-gradient(rgba(3, 8, 18, .68), rgba(3, 8, 18, .84)), url(/images/sysml-advanced-blueprint.png)',
+                mixBlendMode: 'screen',
+              }}
             />
           )}
-
           {/* Architectural drifting blueprint grid */}
           <motion.div
             aria-hidden="true"
             initial={{ opacity: 0, scale: 0.985 }}
             animate={{ opacity: isFadingOut ? 0 : 0.34, scale: 1.02 }}
-            transition={{ duration: 1.9, ease: 'easeOut' }}
+            transition={{ duration: durationSec * 0.82, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute inset-0"
             style={{
               backgroundImage: `linear-gradient(to right, ${accent}20 1px, transparent 1px), linear-gradient(to bottom, ${accent}20 1px, transparent 1px)`,
@@ -82,8 +81,8 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           <motion.div
             aria-hidden="true"
             initial={{ opacity: 0, scale: 0.82, rotate: -18 }}
-            animate={{ opacity: isFadingOut ? 0 : 0.55, scale: 1.08, rotate: 24 }}
-            transition={{ duration: 2.0, ease: [0.22, 1, 0.36, 1] }}
+            animate={{ opacity: isFadingOut ? 0 : 0.55, scale: 1.04, rotate: 10 }}
+            transition={{ duration: durationSec, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute h-[420px] w-[420px] rounded-full sm:h-[540px] sm:w-[540px]"
             style={{
               border: `1px solid ${accent}28`,
@@ -94,9 +93,9 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           {/* Precision second dashed telemetry ring */}
           <motion.div
             aria-hidden="true"
-            initial={{ opacity: 0, scale: 1.12, rotate: 14 }}
-            animate={{ opacity: isFadingOut ? 0 : 0.28, scale: 0.96, rotate: -14 }}
-            transition={{ duration: 2.0, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, scale: 1.08, rotate: 8 }}
+            animate={{ opacity: isFadingOut ? 0 : 0.22, scale: 0.98, rotate: -5 }}
+            transition={{ duration: durationSec, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute h-[320px] w-[320px] rounded-full border border-dashed sm:h-[400px] sm:w-[400px]"
             style={{ borderColor: `${secondary}45` }}
           />
@@ -105,8 +104,8 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           <motion.div
             aria-hidden="true"
             initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: isFadingOut ? 1.15 : 1, opacity: isFadingOut ? 0 : 0.6 }}
-            transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+            animate={{ scaleX: isFadingOut ? 1.05 : 1, opacity: isFadingOut ? 0 : 0.45 }}
+            transition={{ duration: durationSec * 0.68, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute inset-x-0 top-1/2 h-px"
             style={{
               background: `linear-gradient(90deg, transparent 5%, ${accent}55 32%, ${secondary}70 50%, ${accent}55 68%, transparent 95%)`,
@@ -222,23 +221,14 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
               {meta.subtitle}
             </motion.p>
 
-            {/* Smooth 2.0-second progress hairline */}
-            <div className="mt-2 flex flex-col items-center gap-2">
-              <div className="h-[2.5px] w-60 overflow-hidden rounded-full bg-white/10 sm:w-72">
-                <motion.div
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: barDurationSec, ease: [0.25, 0.46, 0.45, 0.94] }}
-                  className="h-full w-full origin-left rounded-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${accent}, ${secondary}, #ffffff)`,
-                    boxShadow: `0 0 14px ${accent}`,
-                  }}
-                />
-              </div>
-              <span className="font-mono text-[9.5px] tracking-[0.2em] text-slate-400/80">
-                OUVERTURE DE L’ATELIER · CLIQUER OU ÉCHAP POUR PASSER
-              </span>
+            <div aria-hidden="true" className="mt-2 h-px w-48 overflow-hidden rounded-full bg-white/10 sm:w-56">
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: isFadingOut ? 1 : 0.72 }}
+                transition={{ duration: durationSec * 0.72, ease: [0.16, 1, 0.3, 1] }}
+                className="h-full w-full origin-left rounded-full"
+                style={{ background: `linear-gradient(90deg, ${accent}, ${secondary})` }}
+              />
             </div>
           </motion.div>
         </motion.div>

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import {
   Background, BackgroundVariant, Controls, Handle, MiniMap, Position, ReactFlow,
   type Connection, type Edge, type Node, type NodeProps,
@@ -19,8 +20,10 @@ import {
 } from './model';
 import './sysml-advanced.css';
 import { PhysicsLab } from './physics-lab';
+import { ProWorkstationShell } from '../../shared/ui/ProWorkstationShell';
 
 const STORAGE_KEY = 'cinematics.sysml-advanced.projects.v1';
+const INDEXED_DB_KEY = 'cinematics.sysml-advanced.projects.indexeddb.v1';
 const ACTIVE_KEY = 'cinematics.sysml-advanced.active.v1';
 const CONSOLE_KEY = 'cinematics.sysml-advanced.console.v1';
 const areaSummaries: Record<WorkspaceArea, string> = {
@@ -109,14 +112,19 @@ function safeAlias(id: string): string { return `e_${id.replace(/[^a-z0-9]/gi, '
 
 export const SysMLAdvancedApp: React.FC = () => {
   const [projects, setProjects] = useState<SysMLAdvancedProject[]>(() => loadProjects());
+  const initialProjectsRef = useRef(projects);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageDriver, setStorageDriver] = useState<'indexeddb' | 'localStorage'>('indexeddb');
   const [activeProjectId, setActiveProjectId] = useState(readActiveId);
   const [activeArea, setActiveArea] = useState<WorkspaceArea>('project');
   const [diagram, setDiagram] = useState<SaDiagramKind>('bdd');
   const [relationOverride, setRelationOverride] = useState<SaRelationKind | ''>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reuseElementId, setReuseElementId] = useState('');
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1280);
+  const [rightOpen, setRightOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1536);
   const [drawer, setDrawer] = useState<'console' | 'plantuml' | null>('console');
   const [filter, setFilter] = useState('');
   const [logs, setLogs] = useState<LogEntry[]>(() => {
@@ -139,32 +147,81 @@ export const SysMLAdvancedApp: React.FC = () => {
     if (!activeProjectId && projects[0]) setActiveProjectId(projects[0].id);
     if (activeProjectId && !projects.some((project) => project.id === activeProjectId) && projects[0]) setActiveProjectId(projects[0].id);
   }, [activeProjectId, projects]);
+
+  // Hydrate the existing localStorage projects once, then migrate them to IndexedDB without blocking edits.
   useEffect(() => {
+    let cancelled = false;
+    const hydrate = async () => {
+      try {
+        const stored: unknown = await idbGet(INDEXED_DB_KEY);
+        const valid: SysMLAdvancedProject[] = [];
+        if (Array.isArray(stored)) {
+          for (const candidate of stored) {
+            try { valid.push(SysMLAdvancedProjectSchema.parse(candidate)); } catch { /* discard invalid records */ }
+          }
+        }
+        const editedDuringHydration = projectsRef.current !== initialProjectsRef.current;
+        const restored = valid.length && !editedDuringHydration ? valid : projectsRef.current;
+        if (!valid.length || editedDuringHydration) await idbSet(INDEXED_DB_KEY, restored);
+        if (cancelled) return;
+        if (valid.length && !editedDuringHydration) setProjects(restored);
+        setStorageDriver('indexeddb');
+        setStorageReady(true);
+      } catch {
+        if (!cancelled) {
+          setStorageDriver('localStorage');
+          setStorageReady(true);
+        }
+      }
+    };
+    void hydrate();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
       if (activeProjectId) localStorage.setItem(ACTIVE_KEY, activeProjectId);
-      const timer = window.setTimeout(() => setSavedAt(new Date().toISOString()), 400);
-      return () => window.clearTimeout(timer);
+      if (storageDriver === 'localStorage') localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     } catch {
       setSavedAt(null);
-      return undefined;
     }
-  }, [projects, activeProjectId]);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (storageDriver === 'indexeddb') {
+        void idbSet(INDEXED_DB_KEY, projects)
+          .then(() => { if (!cancelled) setSavedAt(new Date().toISOString()); })
+          .catch(() => {
+            if (cancelled) return;
+            setStorageDriver('localStorage');
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+              setSavedAt(new Date().toISOString());
+            } catch { setSavedAt(null); }
+          });
+      } else {
+        setSavedAt(new Date().toISOString());
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [projects, activeProjectId, storageReady, storageDriver]);
   useEffect(() => { try { localStorage.setItem(CONSOLE_KEY, JSON.stringify(logs.slice(-80))); } catch { /* console log is best effort */ } }, [logs]);
 
   const log = useCallback((text: string, level: LogEntry['level'] = 'info') => {
     setLogs((items) => [...items.slice(-79), { id: newId(), time: new Date().toLocaleTimeString(), level, text }]);
   }, []);
   const commit = useCallback((updater: (project: SysMLAdvancedProject) => SysMLAdvancedProject, entry?: string) => {
-    setProjects((list) => list.map((project) => {
-      if (project.id !== activeProjectId) return project;
-      setHistory((past) => [...past.slice(-29), project]);
-      setFuture([]);
-      const next = updater(project);
-      return { ...next, updatedAt: new Date().toISOString() };
-    }));
+    if (!activeProject) return;
+    const current = activeProject;
+    const next = { ...updater(current), updatedAt: new Date().toISOString() };
+    setHistory((past) => [...past.slice(-29), current]);
+    setFuture([]);
+    setProjects((list) => list.map((project) => project.id === current.id ? next : project));
     if (entry) log(entry, 'ok');
-  }, [activeProjectId, log]);
+  }, [activeProject, log]);
 
   const addModelElement = useCallback((kind: SaElementKind, targetDiagram: SaDiagramKind = diagram) => {
     if (!activeProject) return;
@@ -317,12 +374,30 @@ export const SysMLAdvancedApp: React.FC = () => {
     setProjects((items) => items.map((project) => project.id === activeProject.id ? next : project)); log('Modification rétablie.', 'info');
   };
 
+  useEffect(() => {
+    const onWorkbenchShortcut = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]'))) return;
+      if (event.key === '[') {
+        event.preventDefault();
+        setLeftOpen((open) => !open);
+      } else if (event.key === ']') {
+        event.preventDefault();
+        setRightOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onWorkbenchShortcut);
+    return () => window.removeEventListener('keydown', onWorkbenchShortcut);
+  }, []);
+
   const exportPlantUml = () => {
     const blob = new Blob([plantuml], { type: 'text/plain;charset=utf-8' }); const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'model.puml'; a.click(); URL.revokeObjectURL(url);
   };
 
   return (
+    <ProWorkstationShell workstation="sysml-advanced" className="h-full min-h-0">
     <div className="sa-app h-full min-h-0 bg-[#0b0e14] text-slate-200" data-testid="sysml-advanced-app">
       <header className="flex h-12 items-center gap-3 border-b border-[#1e2633] bg-[#0b0e14] px-3">
         <div className="flex min-w-0 items-center gap-2"><span className="font-mono text-[10px] tracking-[.22em] text-[#27d3c2]">MBSE / 01</span><h1 className="truncate text-xs font-semibold tracking-wide text-slate-100">SYSML ADVANCED</h1></div>
@@ -345,8 +420,8 @@ export const SysMLAdvancedApp: React.FC = () => {
       <div className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-[#1e2633] bg-[#10141b] px-2">
         {WORKSPACE_AREAS.map((item) => <button key={item.id} onClick={() => setActiveArea(item.id)} className={`sa-area-tab ${area === item.id ? 'is-active' : ''}`}><span>{item.short}</span>{item.label}</button>)}
       </div>
-      <div className="flex h-[calc(100%-5.5rem)] min-h-0">
-        {leftOpen && <aside className="hidden w-56 shrink-0 flex-col border-r border-[#1e2633] bg-[#0e131a] xl:flex">
+      <div className="relative flex h-[calc(100%-5.5rem)] min-h-0">
+        {leftOpen && <aside className="absolute inset-y-0 left-0 z-20 flex w-[min(16rem,42vw)] shrink-0 flex-col border-r border-[#1e2633] bg-[#0e131a] shadow-2xl xl:static xl:z-auto xl:w-56 xl:shadow-none">
           <div className="flex h-9 items-center justify-between border-b border-[#1e2633] px-3 font-mono text-[9px] uppercase tracking-[.16em] text-slate-400"><span>Model Explorer</span><button onClick={() => setLeftOpen(false)} className="text-slate-500 hover:text-white"><X size={13} /></button></div>
           <div className="flex gap-1 p-2"><button className="sa-mini-button" onClick={() => createProject('blank')}><FilePlus2 size={12} /> Blank</button><button className="sa-mini-button" onClick={() => createProject('magicgrid')}><Grid2X2 size={12} /> MagicGrid</button></div>
           <label className="mx-2 flex items-center gap-1.5 border border-[#26303a] bg-[#0b0e14] px-2 py-1"><Search size={12} className="text-slate-500" /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter model" className="w-full bg-transparent font-mono text-[10px] text-white outline-none" /></label>
@@ -458,7 +533,7 @@ export const SysMLAdvancedApp: React.FC = () => {
               {area === 'uml' && <div className="pointer-events-none absolute bottom-3 left-3 z-10 border border-indigo-400/20 bg-[#0b0e14]/95 px-2 py-1 font-mono text-[9px] text-indigo-200">UML 2.x · independent element types; only Class view is implemented in this increment.</div>}
             </section>
 
-            {rightOpen && <aside className="hidden w-[270px] shrink-0 flex-col border-l border-[#1e2633] bg-[#0e131a] 2xl:flex"><div className="flex h-9 items-center justify-between border-b border-[#1e2633] px-3 font-mono text-[9px] uppercase tracking-[.16em] text-slate-400"><span>Specification / Properties</span><button onClick={() => setRightOpen(false)} className="text-slate-500 hover:text-white"><X size={13} /></button></div>{selected ? <div className="min-h-0 flex-1 overflow-auto p-3"><div className="mb-3 flex items-center gap-2"><span className="border border-[#35545a] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#39d4c5]">{selected.kind}</span><span className="font-mono text-[9px] text-slate-600">{selected.id.slice(0, 8)}</span></div><label className="sa-field-label">Name<input value={selected.name} onChange={(event) => updateElement(selected.id, { name: event.target.value })} className="sa-field-input" /></label><label className="sa-field-label">Description<textarea value={selected.description} onChange={(event) => updateElement(selected.id, { description: event.target.value })} className="sa-field-input min-h-20 resize-y" /></label>{selected.kind === 'requirement' && <label className="sa-field-label">Requirement text<textarea value={String(selected.properties.text ?? '')} onChange={(event) => updateElement(selected.id, { properties: { text: event.target.value } })} className="sa-field-input min-h-28 resize-y" placeholder="The system shall ..." /></label>}{selected.kind === 'port' && <><label className="sa-field-label">Direction<select value={String(selected.properties.direction ?? 'inout')} onChange={(event) => updateElement(selected.id, { properties: { direction: event.target.value } })} className="sa-field-input"><option>in</option><option>out</option><option>inout</option></select></label><label className="sa-field-label">Interface type<input value={String(selected.properties.interfaceType ?? '')} onChange={(event) => updateElement(selected.id, { properties: { interfaceType: event.target.value } })} className="sa-field-input" /></label><label className="mt-3 flex items-center gap-2 text-[10px] text-slate-400"><input type="checkbox" checked={Boolean(selected.properties.conjugated)} onChange={(event) => updateElement(selected.id, { properties: { conjugated: event.target.checked } })} />Conjugated port</label></>}{selected.kind === 'valueProperty' && <><label className="sa-field-label">Value<input type="number" value={Number(selected.properties.value ?? 0)} onChange={(event) => updateElement(selected.id, { properties: { value: Number(event.target.value) } })} className="sa-field-input" /></label><label className="sa-field-label">Unit<input value={String(selected.properties.unit ?? '1')} onChange={(event) => updateElement(selected.id, { properties: { unit: event.target.value } })} className="sa-field-input" /></label></>}{selected.kind === 'constraint' && <label className="sa-field-label">Expression<input value={String(selected.properties.expression ?? '')} onChange={(event) => updateElement(selected.id, { properties: { expression: event.target.value } })} className="sa-field-input" /></label>}<label className="sa-field-label">Package<select value={selected.packageId ?? ''} onChange={(event) => updateElement(selected.id, { packageId: event.target.value || null })} className="sa-field-input"><option value="">No package</option>{activeProject?.semantic.packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name} / {pkg.level}</option>)}</select></label><button className="sa-tool-button mt-3 w-full justify-center" onClick={() => { commit((project) => ({ ...project, views: project.views.map((view) => view.kind === diagram ? { ...view, elementIds: view.elementIds.filter((id) => id !== selected.id) } : view) }), `${selected.name} retiré de ${diagram.toUpperCase()} ; l’élément sémantique est conservé.`); setSelectedId(null); }}>Remove from this diagram</button><button className="sa-tool-button mt-2 w-full justify-center text-rose-300" onClick={() => { if (!window.confirm(`Remove ${selected.name} from the model?`)) return; commit((project) => ({ ...project, semantic: { ...project.semantic, elements: project.semantic.elements.filter((item) => item.id !== selected.id), relationships: project.semantic.relationships.filter((relation) => relation.sourceId !== selected.id && relation.targetId !== selected.id) }, views: project.views.map((view) => ({ ...view, elementIds: view.elementIds.filter((id) => id !== selected.id) })) }), `${selected.name} removed from the model.`); setSelectedId(null); }}><Trash2 size={12} /> Delete from model</button></div> : <div className="p-3 text-[10px] leading-5 text-slate-600">Select a model element to inspect its specification. Diagram positions are presentation data; identity and relationships belong to the semantic model.</div>}<div className="border-t border-[#1e2633] p-3"><div className="mb-2 font-mono text-[9px] uppercase tracking-wider text-slate-500">Relationships</div>{activeProject?.semantic.relationships.filter((relation) => relation.sourceId === selected?.id || relation.targetId === selected?.id).map((relation) => <div key={relation.id} className="mb-1 border-l border-[#33515b] pl-2 text-[9px] text-slate-400">{relation.kind} → {activeProject.semantic.elements.find((item) => item.id === (relation.sourceId === selected?.id ? relation.targetId : relation.sourceId))?.name}</div>)}</div></aside>}
+            {rightOpen && <aside className="absolute inset-y-0 right-0 z-20 flex w-[min(270px,82vw)] shrink-0 flex-col border-l border-[#1e2633] bg-[#0e131a] shadow-2xl 2xl:static 2xl:z-auto 2xl:w-[270px] 2xl:shadow-none"><div className="flex h-9 items-center justify-between border-b border-[#1e2633] px-3 font-mono text-[9px] uppercase tracking-[.16em] text-slate-400"><span>Specification / Properties</span><button onClick={() => setRightOpen(false)} className="text-slate-500 hover:text-white"><X size={13} /></button></div>{selected ? <div className="min-h-0 flex-1 overflow-auto p-3"><div className="mb-3 flex items-center gap-2"><span className="border border-[#35545a] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#39d4c5]">{selected.kind}</span><span className="font-mono text-[9px] text-slate-600">{selected.id.slice(0, 8)}</span></div><label className="sa-field-label">Name<input value={selected.name} onChange={(event) => updateElement(selected.id, { name: event.target.value })} className="sa-field-input" /></label><label className="sa-field-label">Description<textarea value={selected.description} onChange={(event) => updateElement(selected.id, { description: event.target.value })} className="sa-field-input min-h-20 resize-y" /></label>{selected.kind === 'requirement' && <label className="sa-field-label">Requirement text<textarea value={String(selected.properties.text ?? '')} onChange={(event) => updateElement(selected.id, { properties: { text: event.target.value } })} className="sa-field-input min-h-28 resize-y" placeholder="The system shall ..." /></label>}{selected.kind === 'port' && <><label className="sa-field-label">Direction<select value={String(selected.properties.direction ?? 'inout')} onChange={(event) => updateElement(selected.id, { properties: { direction: event.target.value } })} className="sa-field-input"><option>in</option><option>out</option><option>inout</option></select></label><label className="sa-field-label">Interface type<input value={String(selected.properties.interfaceType ?? '')} onChange={(event) => updateElement(selected.id, { properties: { interfaceType: event.target.value } })} className="sa-field-input" /></label><label className="mt-3 flex items-center gap-2 text-[10px] text-slate-400"><input type="checkbox" checked={Boolean(selected.properties.conjugated)} onChange={(event) => updateElement(selected.id, { properties: { conjugated: event.target.checked } })} />Conjugated port</label></>}{selected.kind === 'valueProperty' && <><label className="sa-field-label">Value<input type="number" value={Number(selected.properties.value ?? 0)} onChange={(event) => updateElement(selected.id, { properties: { value: Number(event.target.value) } })} className="sa-field-input" /></label><label className="sa-field-label">Unit<input value={String(selected.properties.unit ?? '1')} onChange={(event) => updateElement(selected.id, { properties: { unit: event.target.value } })} className="sa-field-input" /></label></>}{selected.kind === 'constraint' && <label className="sa-field-label">Expression<input value={String(selected.properties.expression ?? '')} onChange={(event) => updateElement(selected.id, { properties: { expression: event.target.value } })} className="sa-field-input" /></label>}<label className="sa-field-label">Package<select value={selected.packageId ?? ''} onChange={(event) => updateElement(selected.id, { packageId: event.target.value || null })} className="sa-field-input"><option value="">No package</option>{activeProject?.semantic.packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name} / {pkg.level}</option>)}</select></label><button className="sa-tool-button mt-3 w-full justify-center" onClick={() => { commit((project) => ({ ...project, views: project.views.map((view) => view.kind === diagram ? { ...view, elementIds: view.elementIds.filter((id) => id !== selected.id) } : view) }), `${selected.name} retiré de ${diagram.toUpperCase()} ; l’élément sémantique est conservé.`); setSelectedId(null); }}>Remove from this diagram</button><button className="sa-tool-button mt-2 w-full justify-center text-rose-300" onClick={() => { if (!window.confirm(`Remove ${selected.name} from the model?`)) return; commit((project) => ({ ...project, semantic: { ...project.semantic, elements: project.semantic.elements.filter((item) => item.id !== selected.id), relationships: project.semantic.relationships.filter((relation) => relation.sourceId !== selected.id && relation.targetId !== selected.id) }, views: project.views.map((view) => ({ ...view, elementIds: view.elementIds.filter((id) => id !== selected.id) })) }), `${selected.name} removed from the model.`); setSelectedId(null); }}><Trash2 size={12} /> Delete from model</button></div> : <div className="p-3 text-[10px] leading-5 text-slate-600">Select a model element to inspect its specification. Diagram positions are presentation data; identity and relationships belong to the semantic model.</div>}<div className="border-t border-[#1e2633] p-3"><div className="mb-2 font-mono text-[9px] uppercase tracking-wider text-slate-500">Relationships</div>{activeProject?.semantic.relationships.filter((relation) => relation.sourceId === selected?.id || relation.targetId === selected?.id).map((relation) => <div key={relation.id} className="mb-1 border-l border-[#33515b] pl-2 text-[9px] text-slate-400">{relation.kind} → {activeProject.semantic.elements.find((item) => item.id === (relation.sourceId === selected?.id ? relation.targetId : relation.sourceId))?.name}</div>)}</div></aside>}
           </div>
 
           {drawer && <div className="flex h-[145px] shrink-0 flex-col border-t border-[#1e2633] bg-[#0b1016]"><div className="flex h-8 shrink-0 items-center gap-2 border-b border-[#1e2633] px-3"><button onClick={() => setDrawer('console')} className={`sa-drawer-tab ${drawer === 'console' ? 'is-active' : ''}`}><TerminalSquare size={12} /> Engineering Console</button><button onClick={() => setDrawer('plantuml')} className={`sa-drawer-tab ${drawer === 'plantuml' ? 'is-active' : ''}`}><Code2 size={12} /> PlantUML / Copilot</button><button className="ml-auto text-slate-500 hover:text-white" onClick={() => setDrawer(null)}><X size={13} /></button></div>{drawer === 'console' ? <div className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[9px]">{logs.slice(-14).reverse().map((entry) => <div key={entry.id} className="mb-1 flex gap-2"><span className="text-slate-600">{entry.time}</span><span className={entry.level === 'error' ? 'text-rose-300' : entry.level === 'warn' ? 'text-amber-300' : entry.level === 'ok' ? 'text-emerald-300' : 'text-slate-300'}>{entry.text}</span></div>)}{!logs.length && <div className="text-slate-600">No execution events recorded.</div>}</div> : <div className="flex min-h-0 flex-1"><div className="flex w-[140px] shrink-0 flex-col border-r border-[#1e2633] p-2"><button onClick={() => setPlantUmlTab('plantuml')} className={`sa-mini-button ${plantUmlTab === 'plantuml' ? 'is-active' : ''}`}><Code2 size={11} /> PlantUML View</button><button onClick={() => setPlantUmlTab('chat')} className={`sa-mini-button ${plantUmlTab === 'chat' ? 'is-active' : ''}`}><Activity size={11} /> Chat Copilot</button></div>{plantUmlTab === 'plantuml' ? <><pre className="min-w-0 flex-1 overflow-auto p-2 font-mono text-[9px] leading-4 text-slate-300">{plantuml}</pre><button className="sa-tool-button m-2 self-start" onClick={exportPlantUml}><ArrowDownToLine size={12} /> .puml</button></> : <div className="flex min-w-0 flex-1 flex-col p-2"><div className="mb-2 text-[9px] leading-4 text-amber-200/70">Secure server-side Copilot integration is not active in this increment. No browser Gemini key is read or stored.</div><div className="mt-auto flex gap-2"><input value={chatText} onChange={(event) => setChatText(event.target.value)} disabled placeholder="Copilot not yet connected" className="min-w-0 flex-1 border border-[#26303b] bg-[#10161e] px-2 py-1 font-mono text-[10px] text-slate-400" /><button disabled title="Requires phase H secure endpoint" className="sa-tool-button opacity-50">Send</button></div></div>}</div>}</div>}
@@ -466,6 +541,7 @@ export const SysMLAdvancedApp: React.FC = () => {
       </div>
       <footer className="flex h-6 shrink-0 items-center justify-between border-t border-[#1e2633] bg-[#090c11] px-3 font-mono text-[8px] uppercase tracking-wider text-slate-600"><span>SysML Advanced · schema v{1} · local workspace</span><span>{issues.length ? `${issues.length} model diagnostic${issues.length > 1 ? 's' : ''}` : 'No model diagnostics'}</span></footer>
     </div>
+    </ProWorkstationShell>
   );
 };
 

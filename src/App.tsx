@@ -1000,8 +1000,8 @@ export const App: React.FC = () => {
 
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
-      restoreStudioTheme(false, 'modeling');
-      triggerPageTransition('modeling', activeWorkshop);
+      restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
+      triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
       setModelingTabToken((n) => n + 1);
       setActiveWorkshop('modeling');
@@ -1124,8 +1124,6 @@ export const App: React.FC = () => {
         backendHealth={backendHealth}
         isSparkTheme={isSparkTheme}
         onActivateSpark={handleActivateSpark}
-        onOpenSysmlAdvanced={() => handleSelectWorkshop('sysml-advanced')}
-        onOpenSiCad={() => handleSelectWorkshop('si-cad')}
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
         onToggleTheme={toggleTheme}
         onOpenLiveCommandDeck={handleOpenLiveCommandDeck}
