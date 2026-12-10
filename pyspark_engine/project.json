@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "name": "pyspark-engine",
+  "projectType": "library",
+  "root": "pyspark_engine",
+  "sourceRoot": "pyspark_engine",
+  "tags": ["tier:3", "scope:distributed", "framework:pyspark"],
+  "targets": {
+    "syntax-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "python3 -m compileall -q -f pyspark_engine && rm -rf pyspark_engine/__pycache__"
+      }
+    }
+  }
+}

@@ -1,0 +1,189 @@
+/* Shared SI-STUDIO controls: restrained surfaces, clear focus and consistent icon geometry. */
+:where(button, a, [role='button']) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid #67d9e8;
+  outline-offset: 2px;
+}
+
+button svg,
+a svg,
+[role='button'] svg {
+  flex: 0 0 auto;
+  stroke-width: 1.85;
+}
+
+.si-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  color: #e9f0f7;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.si-button > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.si-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.si-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.si-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.si-button-primary {
+  border-color: #71ded1;
+  background: #57d0c0;
+  color: #06131a;
+  box-shadow: 0 5px 18px -13px rgba(87, 208, 192, 0.7);
+}
+
+.si-button-primary:hover:not(:disabled) {
+  border-color: #9ae9df;
+  background: #74ddcf;
+  box-shadow: 0 7px 22px -13px rgba(87, 208, 192, 0.8);
+}
+
+.si-button-secondary {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 34, 0.88);
+  color: #e4ebf3;
+}
+
+.si-button-secondary:hover:not(:disabled) {
+  border-color: rgba(148, 163, 184, 0.55);
+  background: #182331;
+  color: #fff;
+}
+
+.si-button-accent-emerald {
+  border-color: rgba(88, 190, 147, 0.45);
+  background: rgba(12, 43, 34, 0.9);
+  color: #b8f1d7;
+}
+
+.si-button-accent-emerald:hover:not(:disabled) {
+  border-color: rgba(112, 220, 171, 0.72);
+  background: rgba(17, 61, 46, 0.96);
+  color: #e1fff0;
+}
+
+.si-button-link {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: #aebdca;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.si-button-link:hover {
+  color: #f3f7fb;
+}
+
+.si-button-link > svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: #67c9d8;
+}
+
+.si-header-tools {
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.17);
+  border-radius: 0.9rem;
+  background: rgba(9, 15, 24, 0.84);
+  box-shadow: 0 8px 24px -20px rgba(0, 0, 0, 0.8);
+}
+
+.si-header-tools .si-header-action {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  justify-content: center;
+  border-radius: 0.65rem;
+  box-shadow: none;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.si-header-tools .si-header-action:hover:not(:disabled) {
+  background-color: rgba(148, 163, 184, 0.10);
+  box-shadow: none;
+}
+
+.si-header-tools .si-header-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.si-header-tools .si-account-button {
+  min-height: 2.25rem;
+  margin-left: 0.2rem;
+  padding-inline: 0.35rem 0.65rem;
+  border-color: rgba(148, 163, 184, 0.24);
+  border-radius: 0.7rem;
+  background: #121b27;
+  box-shadow: none;
+}
+
+.si-header-tools .si-account-button:hover:not(:disabled) {
+  border-color: rgba(103, 217, 232, 0.55);
+  background: #182533;
+  box-shadow: none;
+}
+
+.si-home-hero {
+  isolation: isolate;
+}
+
+.si-bento-card::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: '';
+  pointer-events: none;
+  background: radial-gradient(ellipse at 18% 0%, var(--si-card-accent), transparent 68%);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.si-bento-card:hover::before,
+.si-bento-card:focus-visible::before {
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .si-button,
+  .si-button-link,
+  .si-header-tools .si-header-action {
+    transition: none;
+  }
+  .si-button:hover:not(:disabled) {
+    transform: none;
+  }
+}

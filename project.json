@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/nx/schemas/project-schema.json",
+  "name": "si-studio-web",
+  "projectType": "application",
+  "root": ".",
+  "sourceRoot": "src",
+  "tags": ["tier:1", "scope:frontend", "framework:react-vite", "orchestrator:si-studio-core"],
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npm run dev"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist"],
+      "options": {
+        "command": "npm run build"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npm run typecheck"
+      }
+    },
+    "preview": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npm run preview"
+      }
+    }
+  }
+}

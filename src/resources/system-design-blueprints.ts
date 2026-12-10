@@ -1,0 +1,337 @@
+/**
+ * SI-STUDIO // Base de Ressources System Design 2D & 3D WebGL
+ *  - 24 composants IT / Cloud avec spécifications authentiques (latence p99, débit max QPS,
+ *    protocoles, mode CAP, règles de scaling).
+ *  - 5 architectures cloud de référence projetables en 2D (React Flow) et 3D WebGL :
+ *    1) Streaming Vidéo type Netflix
+ *    2) Paiement Distribué ACID (Double-Entry Ledger)
+ *    3) IoT Télémétrie Temps Réel
+ *    4) Plateforme IA RAG Multimodale
+ *    5) Chat Temps Réel Distribué
+ */
+
+import type {
+  SDCapMode,
+  SDNodeKind,
+  SDProtocol,
+  SystemDesignBlueprint,
+} from '../types/systemDesign';
+
+export interface ITComponentSpec {
+  id: string;
+  name: string;
+  tech: string;
+  kind: SDNodeKind;
+  category: 'Edge & Réseau' | 'Compute & API' | 'Stockage SQL/NoSQL' | 'Cache & Search' | 'Streaming & Async' | 'IA & Observabilité';
+  protocol: SDProtocol;
+  capMode: SDCapMode;
+  latencyP99Ms: number;
+  maxQpsPerNode: number;
+  scalingRule: string;
+  spofRisk: 'low' | 'medium' | 'high';
+  description: string;
+}
+
+export const IT_COMPONENTS_24: ITComponentSpec[] = [
+  // Edge & Réseau (4)
+  { id: 'it-dns', name: 'GeoDNS Anycast', tech: 'Route53 / Cloudflare DNS', kind: 'dns', category: 'Edge & Réseau', protocol: 'HTTPS', capMode: 'Edge', latencyP99Ms: 12, maxQpsPerNode: 500000, scalingRule: 'Global Anycast BGP multi-PoP', spofRisk: 'low', description: 'Routage géographique vers la région la plus proche avec health-checks.' },
+  { id: 'it-cdn', name: 'CDN Edge Cache', tech: 'CloudFront / Fastly', kind: 'cdn', category: 'Edge & Réseau', protocol: 'Signed/Range', capMode: 'Edge', latencyP99Ms: 18, maxQpsPerNode: 250000, scalingRule: 'Auto-edge > 300 PoPs, hit ratio 85–97%', spofRisk: 'low', description: 'Distribution de segments HLS/DASH, images et bundles statiques.' },
+  { id: 'it-waf-lb', name: 'Load Balancer L4/L7', tech: 'Envoy / AWS ALB', kind: 'lb', category: 'Edge & Réseau', protocol: 'HTTPS', capMode: 'Stateless', latencyP99Ms: 3.5, maxQpsPerNode: 65000, scalingRule: 'Actif-Actif multi-AZ + TLS termination', spofRisk: 'medium', description: 'Répartition de charge, circuit-breaker, retries bornés et WAF.' },
+  { id: 'it-apigw', name: 'API Gateway', tech: 'Kong / KrakenD', kind: 'gateway', category: 'Edge & Réseau', protocol: 'HTTPS', capMode: 'Stateless', latencyP99Ms: 6, maxQpsPerNode: 35000, scalingRule: 'Scale horizontal CPU > 65%, rate-limit Redis', spofRisk: 'medium', description: 'Auth JWT/mTLS, quotas token-bucket, routage et agrégation.' },
+  // Compute & API (4)
+  { id: 'it-ws-gw', name: 'WebSocket Gateway', tech: 'Go / Netty / Phoenix', kind: 'ws_gateway', category: 'Compute & API', protocol: 'WebSocket', capMode: 'AP', latencyP99Ms: 9, maxQpsPerNode: 120000, scalingRule: '100k connexions persistantes / pod (epoll)', spofRisk: 'medium', description: 'Terminaison full-duplex temps réel + heartbeat présence.' },
+  { id: 'it-grpc-svc', name: 'Microservice gRPC', tech: 'Go / Rust / Java 21', kind: 'service', category: 'Compute & API', protocol: 'gRPC', capMode: 'Stateless', latencyP99Ms: 11, maxQpsPerNode: 18000, scalingRule: 'HPA Kubernetes (RPS + latence p95)', spofRisk: 'low', description: 'Logique métier sérialisée Protobuf avec mTLS inter-services.' },
+  { id: 'it-node-bff', name: 'BFF / GraphQL API', tech: 'Node.js / Express 5', kind: 'service', category: 'Compute & API', protocol: 'HTTPS', capMode: 'Stateless', latencyP99Ms: 22, maxQpsPerNode: 7500, scalingRule: 'Scale horizontal + DataLoader batching', spofRisk: 'low', description: 'Façade orientée UI agrégeant les microservices aval.' },
+  { id: 'it-worker', name: 'Async Worker Pool', tech: 'Temporal / Celery / Go', kind: 'worker', category: 'Compute & API', protocol: 'Kafka', capMode: 'Stateless', latencyP99Ms: 180, maxQpsPerNode: 4500, scalingRule: 'Autoscaling KEDA sur lag de partition', spofRisk: 'low', description: 'Traitements idempotents, workflows durables et transcodage.' },
+  // Stockage SQL/NoSQL (6)
+  { id: 'it-postgres', name: 'PostgreSQL ACID', tech: 'PostgreSQL 17', kind: 'sql_db', category: 'Stockage SQL/NoSQL', protocol: 'SQL', capMode: 'CP', latencyP99Ms: 14, maxQpsPerNode: 9500, scalingRule: 'Read replicas + Citus/shard par tenant_id', spofRisk: 'high', description: 'Base relationnelle stricte MVCC, contraintes FK et pgvector.' },
+  { id: 'it-cockroach', name: 'NewSQL Distribué', tech: 'CockroachDB / Spanner', kind: 'sql_db', category: 'Stockage SQL/NoSQL', protocol: 'SQL', capMode: 'CP', latencyP99Ms: 32, maxQpsPerNode: 15000, scalingRule: 'Consensus Raft multi-région, sharding auto', spofRisk: 'low', description: 'Transactions ACID sérialisables géo-distribuées.' },
+  { id: 'it-cassandra', name: 'Wide-Column Store', tech: 'Cassandra / ScyllaDB', kind: 'nosql_db', category: 'Stockage SQL/NoSQL', protocol: 'gRPC', capMode: 'AP', latencyP99Ms: 8, maxQpsPerNode: 85000, scalingRule: 'Anneau cohérent, RF=3, quorum LOCAL_QUORUM', spofRisk: 'low', description: 'Écritures massives LSM-tree pour messages & time-series.' },
+  { id: 'it-dynamo', name: 'Key-Value Serverless', tech: 'DynamoDB', kind: 'nosql_db', category: 'Stockage SQL/NoSQL', protocol: 'HTTPS', capMode: 'AP', latencyP99Ms: 9, maxQpsPerNode: 40000, scalingRule: 'Partitionnement automatique par hash key', spofRisk: 'low', description: 'Latence prédictible à 1 chiffre sur clé primaire + DAX.' },
+  { id: 'it-clickhouse', name: 'OLAP Colonnaire', tech: 'ClickHouse', kind: 'nosql_db', category: 'Stockage SQL/NoSQL', protocol: 'SQL', capMode: 'AP', latencyP99Ms: 65, maxQpsPerNode: 12000, scalingRule: 'Sharding par date + compression ZSTD ×10', spofRisk: 'medium', description: 'Agrégations analytiques temps réel sur milliards de lignes.' },
+  { id: 'it-s3', name: 'Object Storage S3', tech: 'AWS S3 / MinIO', kind: 'blob', category: 'Stockage SQL/NoSQL', protocol: 'Signed/Range', capMode: 'AP', latencyP99Ms: 48, maxQpsPerNode: 5500, scalingRule: 'Durabilité 11×9, tiering Glacier auto', spofRisk: 'low', description: 'Stockage immuable vidéos, PDF, datasets Parquet et backups.' },
+  // Cache & Search (4)
+  { id: 'it-redis', name: 'Redis Cluster', tech: 'Redis 7 / Valkey', kind: 'cache', category: 'Cache & Search', protocol: 'RESP', capMode: 'AP', latencyP99Ms: 1.8, maxQpsPerNode: 140000, scalingRule: '16 384 hash slots + Sentinel / replica', spofRisk: 'medium', description: 'Cache hot-set, locks distribués, rate-limiting et Pub/Sub.' },
+  { id: 'it-memcached', name: 'Memcached L1', tech: 'Memcached', kind: 'cache', category: 'Cache & Search', protocol: 'RESP', capMode: 'AP', latencyP99Ms: 1.2, maxQpsPerNode: 200000, scalingRule: 'Consistent hashing multithread pur RAM', spofRisk: 'low', description: 'Cache objets éphémères ultra-rapide à faible surcharge.' },
+  { id: 'it-elastic', name: 'Moteur Full-Text', tech: 'OpenSearch / Elastic', kind: 'search', category: 'Cache & Search', protocol: 'HTTPS', capMode: 'AP', latencyP99Ms: 38, maxQpsPerNode: 6500, scalingRule: 'Indexation asynchrone via CDC Kafka', spofRisk: 'medium', description: 'Recherche plein texte BM25, facettes et autocomplétion.' },
+  { id: 'it-qdrant', name: 'Vector DB (HNSW)', tech: 'Qdrant / pgvector', kind: 'search', category: 'Cache & Search', protocol: 'gRPC', capMode: 'AP', latencyP99Ms: 24, maxQpsPerNode: 8000, scalingRule: 'Quantification scalaire int8 + shards', spofRisk: 'medium', description: 'Recherche sémantique ANN pour pipelines RAG / IA.' },
+  // Streaming & Async (3)
+  { id: 'it-kafka', name: 'Event Log Kafka', tech: 'Apache Kafka / Redpanda', kind: 'queue', category: 'Streaming & Async', protocol: 'Kafka', capMode: 'CP', latencyP99Ms: 12, maxQpsPerNode: 250000, scalingRule: 'Partitions = max consumers, RF=3, min.isr=2', spofRisk: 'medium', description: 'Journal distribué rejouable, découplage et CDC Debezium.' },
+  { id: 'it-mqtt', name: 'Broker IoT MQTT', tech: 'EMQX / Mosquitto Cluster', kind: 'iot', category: 'Streaming & Async', protocol: 'MQTT', capMode: 'AP', latencyP99Ms: 15, maxQpsPerNode: 180000, scalingRule: 'Cluster Erlang/BEAM QoS 0/1/2 + TLS', spofRisk: 'medium', description: 'Ingestion massive capteurs basse consommation.' },
+  { id: 'it-push', name: 'Notification Relay', tech: 'APNs / FCM Gateway', kind: 'worker', category: 'Streaming & Async', protocol: 'Push', capMode: 'AP', latencyP99Ms: 120, maxQpsPerNode: 25000, scalingRule: 'Dead-letter queue + backoff exponentiel', spofRisk: 'low', description: 'Livraison mobile asynchrone et e-mails transactionnels.' },
+  // IA & Observabilité (3)
+  { id: 'it-payment', name: 'PSP / HSM Vault', tech: 'Stripe / Adyen / HSM', kind: 'payment', category: 'IA & Observabilité', protocol: 'HTTPS', capMode: 'CP', latencyP99Ms: 240, maxQpsPerNode: 2500, scalingRule: 'Clé d’idempotence UUIDv7 + double-entry', spofRisk: 'high', description: 'Exécution PCI-DSS, tokenisation carte et réconciliation.' },
+  { id: 'it-llm-gw', name: 'LLM Inference Router', tech: 'Gemini / vLLM Cascade', kind: 'service', category: 'IA & Observabilité', protocol: 'HTTPS', capMode: 'Stateless', latencyP99Ms: 850, maxQpsPerNode: 120, scalingRule: 'Cascade multi-provider + cache sémantique', spofRisk: 'medium', description: 'Orchestration modèles fondation avec sorties Zod strictes.' },
+  { id: 'it-otel', name: 'Observability Stack', tech: 'OTel + Prometheus + Grafana', kind: 'monitoring', category: 'IA & Observabilité', protocol: 'gRPC', capMode: 'AP', latencyP99Ms: 45, maxQpsPerNode: 90000, scalingRule: 'Sampling adaptatif traces 1–10%', spofRisk: 'low', description: 'Golden signals (latence, trafic, erreurs, saturation) & SLO.' },
+];
+
+export const REFERENCE_SYSTEM_DESIGN_BLUEPRINTS: SystemDesignBlueprint[] = [
+  {
+    id: 'bp-netflix-streaming',
+    name: 'Streaming Vidéo Global (type Netflix)',
+    subtitle: 'Plan de contrôle microservices + Open Connect CDN ABR (HLS/DASH)',
+    domainTag: 'Media / Streaming',
+    sourceLabel: 'SI-STUDIO Resources Library',
+    videoStartSec: 0,
+    interviewDurationMin: 60,
+    prompt: 'Concevoir une plateforme de streaming vidéo 4K adaptatif pour 120M DAU avec pipeline de transcodage asynchrone et reprise de lecture multi-appareils.',
+    usersAndPlatforms: 'Web, Smart TV, iOS, Android, Consoles (120M DAU)',
+    functionalReqs: [
+      { id: 'fr1', text: 'Streaming adaptatif ABR (480p → 4K HDR) via URLs signées', priority: 'P0', done: true },
+      { id: 'fr2', text: 'Upload studio → transcodage multi-bitrate par segments 4s', priority: 'P0', done: true },
+      { id: 'fr3', text: 'Reprise exacte de lecture (heartbeat toutes les 30s)', priority: 'P1', done: true },
+    ],
+    outOfScope: ['Facturation publicitaire temps réel', 'Live sports ultra-low-latency'],
+    nonFunctional: {
+      availabilitySla: '99.99 %',
+      latencyP99Ms: 120,
+      consistencyModel: 'Eventual (catalogue/vues) · Strong (droits DRM)',
+      durability: '99.999999999 % (S3 11×9)',
+      architectureStyle: 'Microservices Complets',
+      checkpointQuestion: 'Pourquoi séparer le Control Plane du Data Plane vidéo ?',
+      checkpointValidated: true,
+    },
+    capacity: {
+      dau: 120_000_000,
+      actionsPerUserPerDay: 18,
+      readToWriteRatio: 40,
+      peakMultiplier: 3.2,
+      avgPayloadKb: 14,
+      mediaWritePct: 0.02,
+      avgMediaMb: 4500,
+      retentionYears: 5,
+      replicationFactor: 3,
+      cacheHitRatioPct: 94,
+      hotSetPct: 12,
+      qpsPerServer: 6000,
+    },
+    nodes: [
+      { id: 'client', kind: 'client', label: 'Apps TV / Mobile', tech: 'HLS / DASH Player', role: 'Lecture ABR', x: 40, y: 180, width: 155, height: 76, capMode: 'Edge', replicas: 1 },
+      { id: 'cdn', kind: 'cdn', label: 'Open Connect CDN', tech: 'Edge PoP NVMe', role: '95% trafic vidéo', x: 260, y: 60, width: 170, height: 76, capMode: 'Edge', replicas: 320, ttl: '24h' },
+      { id: 'gw', kind: 'gateway', label: 'API Gateway', tech: 'Zuul / Envoy', role: 'Auth JWT + DRM', x: 260, y: 270, width: 165, height: 76, capMode: 'Stateless', replicas: 18 },
+      { id: 'play', kind: 'service', label: 'Playback Service', tech: 'Java / gRPC', role: 'Manifest + URLs signées', x: 500, y: 200, width: 170, height: 76, capMode: 'Stateless', replicas: 24 },
+      { id: 'redis', kind: 'cache', label: 'Cache Catalogue', tech: 'EVCache / Redis', role: 'Hot metadata + sessions', x: 500, y: 340, width: 165, height: 74, capMode: 'AP', replicas: 12, ttl: '15m' },
+      { id: 'cass', kind: 'nosql_db', label: 'Watch History DB', tech: 'Cassandra RF=3', role: 'Positions de lecture', x: 750, y: 310, width: 175, height: 76, capMode: 'AP', replicas: 18, shardKey: 'user_id' },
+      { id: 'kafka', kind: 'queue', label: 'Ingest Pipeline', tech: 'Kafka', role: 'Jobs transcodage & QoE', x: 750, y: 170, width: 165, height: 74, capMode: 'CP', replicas: 9 },
+      { id: 'worker', kind: 'worker', label: 'FFmpeg Workers', tech: 'GPU Spot Fleet', role: 'Encodage AV1/HEVC', x: 980, y: 170, width: 165, height: 76, capMode: 'Stateless', replicas: 48 },
+      { id: 's3', kind: 'blob', label: 'Origin Video S3', tech: 'S3 Multi-Region', role: 'Segments maîtres 4K', x: 750, y: 45, width: 170, height: 76, capMode: 'AP', replicas: 3 },
+    ],
+    edges: [
+      { id: 'e1', from: 'client', to: 'cdn', protocol: 'Signed/Range', flowKind: 'media', label: 'Chunks 4s AV1', encrypted: true },
+      { id: 'e2', from: 'cdn', to: 's3', protocol: 'Signed/Range', flowKind: 'media', label: 'Origin fill (5%)', encrypted: true },
+      { id: 'e3', from: 'client', to: 'gw', protocol: 'HTTPS', flowKind: 'read', label: 'GET /play', encrypted: true },
+      { id: 'e4', from: 'gw', to: 'play', protocol: 'gRPC', flowKind: 'read', label: 'Authorize & sign', encrypted: true },
+      { id: 'e5', from: 'play', to: 'redis', protocol: 'RESP', flowKind: 'read', label: 'Cache manifest' },
+      { id: 'e6', from: 'play', to: 'cass', protocol: 'gRPC', flowKind: 'write', label: 'Heartbeat 30s' },
+      { id: 'e7', from: 'play', to: 'kafka', protocol: 'Kafka', flowKind: 'async', label: 'QoE events' },
+      { id: 'e8', from: 'kafka', to: 'worker', protocol: 'Kafka', flowKind: 'async', label: 'Transcode chunks' },
+      { id: 'e9', from: 'worker', to: 's3', protocol: 'HTTPS', flowKind: 'write', label: 'Put segments' },
+    ],
+    flows: [{ id: 'f-play', name: 'Lecture vidéo 4K', kind: 'read', steps: [{ nodeId: 'client', title: 'Clic Play', detail: 'Demande manifeste ABR' }, { nodeId: 'play', title: 'URL signée', detail: 'Vérifie licence DRM et choisit le PoP optimal' }, { nodeId: 'cdn', title: 'Stream Range', detail: 'Livre les segments 4s depuis NVMe edge' }] }],
+    endpoints: [{ id: 'ep1', method: 'POST', path: '/v1/playback/manifest', summary: 'Délivre manifest DASH signé + licence DRM', auth: 'JWT', idempotent: true, rateLimit: '60/min' }],
+    tables: [{ id: 't1', name: 'watch_history', engine: 'Cassandra', storageType: 'NoSQL', consistency: 'Eventual', partitionKey: 'user_id', estRowBytes: 240, indexes: ['updated_at'], columns: [{ name: 'user_id', type: 'UUID', key: 'PK' }, { name: 'title_id', type: 'TEXT', key: 'PK' }, { name: 'position_sec', type: 'INT' }] }],
+    scalingItems: [{ id: 'sc1', category: 'sharding', title: 'Pré-positionnement nocturne CDN', symptom: 'Saturation origine aux sorties phares', mitigation: 'Push prédictif sur Open Connect en heures creuses', severity: 'high', mitigated: true }],
+    tradeoffs: [{ id: 'tr1', topic: 'Encodage AV1 vs H.264', chosen: 'Double encodage per-title', rejected: 'Bitrate fixe unique', rationale: '−35 % bande passante à qualité VMAF égale', sacrificed: 'Coût CPU/GPU transcodage initial' }],
+    extensions10x: ['Multi-CDN failover dynamique basé sur la télémétrie QoE client', 'Encodage par scène (per-shot optimization)'],
+    notes: 'Architecture de référence Control Plane / Data Plane découplée.',
+  },
+  {
+    id: 'bp-distributed-payment',
+    name: 'Paiement Distribué ACID (Double-Entry)',
+    subtitle: 'Idempotence stricte, Outbox transactionnel et Grand Livre immuable',
+    domainTag: 'FinTech / ACID',
+    sourceLabel: 'SI-STUDIO Resources Library',
+    videoStartSec: 0,
+    interviewDurationMin: 60,
+    prompt: 'Concevoir un moteur de paiement zéro double-débit supportant 15 000 TPS au pic avec réconciliation comptable en partie double.',
+    usersAndPlatforms: 'E-commerce API, POS, Mobile Checkout',
+    functionalReqs: [
+      { id: 'fr1', text: 'Exactement un débit par clé Idempotency-Key (UUIDv7)', priority: 'P0', done: true },
+      { id: 'fr2', text: 'Grand livre comptable en partie double (Σ débits = Σ crédits)', priority: 'P0', done: true },
+    ],
+    outOfScope: ['Émission de cartes physiques'],
+    nonFunctional: {
+      availabilitySla: '99.995 %',
+      latencyP99Ms: 320,
+      consistencyModel: 'Strong ACID (Serializable)',
+      durability: 'Zéro perte (RPO = 0, sync replication)',
+      architectureStyle: 'Microservices Pragmatiques',
+      checkpointQuestion: 'Comment éviter un double débit si le PSP répond après timeout ?',
+      checkpointValidated: true,
+    },
+    capacity: { dau: 18_000_000, actionsPerUserPerDay: 2.5, readToWriteRatio: 3, peakMultiplier: 6, avgPayloadKb: 4, mediaWritePct: 0, avgMediaMb: 0, retentionYears: 10, replicationFactor: 3, cacheHitRatioPct: 50, hotSetPct: 10, qpsPerServer: 2500 },
+    nodes: [
+      { id: 'c', kind: 'client', label: 'Merchant SDK', tech: 'HTTPS + UUIDv7', role: 'Envoi paiement', x: 40, y: 170, width: 150, height: 74, capMode: 'Edge', replicas: 1 },
+      { id: 'gw', kind: 'gateway', label: 'PCI API Gateway', tech: 'Envoy mTLS', role: 'Rate-limit & auth', x: 250, y: 170, width: 160, height: 74, capMode: 'Stateless', replicas: 8 },
+      { id: 'pay', kind: 'service', label: 'Payment Orchestrator', tech: 'Go / Temporal', role: 'Machine à états', x: 470, y: 170, width: 180, height: 78, capMode: 'CP', replicas: 12 },
+      { id: 'redis', kind: 'cache', label: 'Idempotency Lock', tech: 'Redis Cluster', role: 'Verrou court 30s', x: 470, y: 45, width: 170, height: 70, capMode: 'CP', replicas: 6, ttl: '24h' },
+      { id: 'ledger', kind: 'sql_db', label: 'Ledger ACID DB', tech: 'PostgreSQL / Cockroach', role: 'Double-entry + Outbox', x: 730, y: 170, width: 180, height: 78, capMode: 'CP', replicas: 5, shardKey: 'account_id' },
+      { id: 'psp', kind: 'payment', label: 'PSP / Réseaux CB', tech: 'Stripe / Adyen / HSM', role: 'Autorisation & capture', x: 730, y: 310, width: 175, height: 74, capMode: 'CP', replicas: 2 },
+      { id: 'kafka', kind: 'queue', label: 'CDC Outbox Kafka', tech: 'Debezium + Kafka', role: 'Webhooks & fraude', x: 970, y: 170, width: 165, height: 74, capMode: 'CP', replicas: 6 },
+    ],
+    edges: [
+      { id: 'pe1', from: 'c', to: 'gw', protocol: 'HTTPS', flowKind: 'write', label: 'Idempotency-Key', encrypted: true },
+      { id: 'pe2', from: 'gw', to: 'pay', protocol: 'gRPC', flowKind: 'write', label: 'Authorize', encrypted: true },
+      { id: 'pe3', from: 'pay', to: 'redis', protocol: 'RESP', flowKind: 'write', label: 'NX lock' },
+      { id: 'pe4', from: 'pay', to: 'ledger', protocol: 'SQL', flowKind: 'write', label: 'Tx Debit+Credit', encrypted: true },
+      { id: 'pe5', from: 'pay', to: 'psp', protocol: 'HTTPS', flowKind: 'write', label: 'Capture PSP', encrypted: true },
+      { id: 'pe6', from: 'ledger', to: 'kafka', protocol: 'Kafka', flowKind: 'async', label: 'Outbox CDC' },
+    ],
+    flows: [{ id: 'fp1', name: 'Autorisation + Capture ACID', kind: 'write', steps: [{ nodeId: 'pay', title: 'Clé unique', detail: 'Vérifie contrainte UNIQUE(idempotency_key) en DB' }, { nodeId: 'psp', title: 'Appel PSP', detail: 'Transmet la même clé au PSP externe' }, { nodeId: 'ledger', title: 'Écriture double', detail: 'Insert immuable + ligne outbox dans la même transaction' }] }],
+    endpoints: [{ id: 'ep-p1', method: 'POST', path: '/v1/payments', summary: 'Crée et exécute un paiement idempotent', auth: 'mTLS', idempotent: true, rateLimit: '500/s' }],
+    tables: [{ id: 'tp1', name: 'ledger_entries', engine: 'PostgreSQL 17', storageType: 'SQL', consistency: 'Strong (ACID)', partitionKey: 'account_id', estRowBytes: 180, indexes: ['tx_id', 'idempotency_key'], columns: [{ name: 'entry_id', type: 'UUID', key: 'PK' }, { name: 'amount_cents', type: 'BIGINT' }, { name: 'direction', type: 'CHAR(1)' }] }],
+    scalingItems: [{ id: 'scp1', category: 'concurrency', title: 'Hot merchant account contention', symptom: 'Verrous ligne sur compte marchand majeur', mitigation: 'Sous-comptes sharded (N=16) agrégés en fin de lot', severity: 'critical', mitigated: true }],
+    tradeoffs: [{ id: 'trp1', topic: '2PC vs Saga + Outbox', chosen: 'Outbox + réconciliation batch', rejected: '2PC synchrone avec PSP', rationale: 'Impossible de verrouiller une banque externe', sacrificed: 'Délai de réconciliation T+1' }],
+    extensions10x: ['Réconciliation automatisée temps réel contre fichiers ISO 20022'],
+    notes: 'Règle d’or : jamais de `float` pour la monnaie (uniquement `BIGINT` en centimes).',
+  },
+  {
+    id: 'bp-iot-telemetry',
+    name: 'IoT Télémétrie Industrielle Temps Réel',
+    subtitle: '2M capteurs MQTT → Kafka → ClickHouse OLAP + alertes anomalies',
+    domainTag: 'Industrie 4.0 / IoT',
+    sourceLabel: 'SI-STUDIO Resources Library',
+    videoStartSec: 0,
+    interviewDurationMin: 45,
+    prompt: 'Ingérer 500 000 mesures/s issues de 2 millions de capteurs industriels (vibration, température, couple) avec alertes < 2 s.',
+    usersAndPlatforms: 'Capteurs MQTT, Automates OPC-UA, Dashboards Grafana',
+    functionalReqs: [
+      { id: 'fi1', text: 'Ingestion MQTT QoS 1 avec TLS mutuel par certificat appareil', priority: 'P0', done: true },
+      { id: 'fi2', text: 'Détection de dérive en fenêtre glissante (Flink / PySpark)', priority: 'P0', done: true },
+    ],
+    outOfScope: ['Mises à jour firmware OTA complètes'],
+    nonFunctional: {
+      availabilitySla: '99.95 %',
+      latencyP99Ms: 85,
+      consistencyModel: 'Eventual (at-least-once + déduplication)',
+      durability: '99.9999 % (Kafka RF=3 + Parquet S3)',
+      architectureStyle: 'Event-Driven',
+      checkpointQuestion: 'Comment éviter l’explosion mémoire lors d’une reconnexion massive (thundering herd) ?',
+      checkpointValidated: true,
+    },
+    capacity: { dau: 2_000_000, actionsPerUserPerDay: 2880, readToWriteRatio: 0.05, peakMultiplier: 2.5, avgPayloadKb: 0.5, mediaWritePct: 0, avgMediaMb: 0, retentionYears: 3, replicationFactor: 3, cacheHitRatioPct: 75, hotSetPct: 5, qpsPerServer: 25000 },
+    nodes: [
+      { id: 'dev', kind: 'iot', label: '2M Capteurs ISO', tech: 'MQTT + mTLS', role: 'Mesures 1 Hz', x: 40, y: 180, width: 155, height: 74, capMode: 'Edge', replicas: 1 },
+      { id: 'emqx', kind: 'ws_gateway', label: 'EMQX Cluster', tech: 'MQTT Broker', role: 'Terminaison 2M sockets', x: 260, y: 180, width: 165, height: 76, capMode: 'AP', replicas: 16 },
+      { id: 'kafka', kind: 'queue', label: 'Telemetry Bus', tech: 'Redpanda / Kafka', role: 'Buffer pics 500k/s', x: 495, y: 180, width: 165, height: 76, capMode: 'CP', replicas: 12 },
+      { id: 'flink', kind: 'worker', label: 'Stream Processor', tech: 'Flink / PySpark', role: 'Fenêtres & Z-score', x: 730, y: 110, width: 170, height: 76, capMode: 'Stateless', replicas: 14 },
+      { id: 'ch', kind: 'nosql_db', label: 'ClickHouse OLAP', tech: 'MergeTree ZSTD', role: 'Requêtes séries temp.', x: 730, y: 260, width: 170, height: 76, capMode: 'AP', replicas: 8, shardKey: 'device_id' },
+      { id: 'mon', kind: 'monitoring', label: 'Alerting & SCADA', tech: 'Grafana + OTel', role: 'P99 & alarmes usine', x: 970, y: 180, width: 165, height: 76, capMode: 'AP', replicas: 3 },
+    ],
+    edges: [
+      { id: 'ie1', from: 'dev', to: 'emqx', protocol: 'MQTT', flowKind: 'realtime', label: 'QoS 1 Protobuf', encrypted: true },
+      { id: 'ie2', from: 'emqx', to: 'kafka', protocol: 'Kafka', flowKind: 'write', label: 'Batch 10ms' },
+      { id: 'ie3', from: 'kafka', to: 'flink', protocol: 'Kafka', flowKind: 'async', label: 'Window 60s' },
+      { id: 'ie4', from: 'kafka', to: 'ch', protocol: 'Kafka', flowKind: 'write', label: 'Bulk insert' },
+      { id: 'ie5', from: 'flink', to: 'mon', protocol: 'gRPC', flowKind: 'realtime', label: 'Anomalie > 3σ' },
+    ],
+    flows: [{ id: 'fi-1', name: 'Flux capteur → alerte', kind: 'realtime', steps: [{ nodeId: 'emqx', title: 'MQTT', detail: 'Valide certificat X.509 appareil' }, { nodeId: 'kafka', title: 'Partition', detail: 'Clé device_id pour préserver l’ordre' }, { nodeId: 'flink', title: 'Score anomalie', detail: 'Déclenche alarme en < 800 ms' }] }],
+    endpoints: [{ id: 'ep-i1', method: 'WS', path: 'mqtts://ingest.si-studio.io:8883', summary: 'Broker MQTT temps réel', auth: 'mTLS', idempotent: false }],
+    tables: [{ id: 'ti1', name: 'sensor_readings', engine: 'ClickHouse', storageType: 'NoSQL', consistency: 'Eventual', partitionKey: 'toYYYYMM(ts)', estRowBytes: 28, indexes: ['device_id', 'ts'], columns: [{ name: 'device_id', type: 'UInt64', key: 'PK' }, { name: 'ts', type: 'DateTime64(3)', key: 'PK' }, { name: 'value', type: 'Float64' }] }],
+    scalingItems: [{ id: 'sci1', category: 'observability', title: 'Jitter sur reconnexion capteurs', symptom: 'Pic de handshakes TLS après coupure usine', mitigation: 'Backoff exponentiel + jitter aléatoire 0–60 s', severity: 'high', mitigated: true }],
+    tradeoffs: [{ id: 'tri1', topic: 'ClickHouse vs PostgreSQL', chosen: 'ClickHouse colonnaire', rejected: 'Row-store classique', rationale: 'Compression ×10 et agrégats 100× plus rapides', sacrificed: 'Mises à jour unitaires coûteuses' }],
+    extensions10x: ['Archivage froid Apache Iceberg sur S3 après 90 jours'],
+    notes: 'Directement couplable avec `pyspark_engine/telemetry_pipeline.py` du dépôt.',
+  },
+  {
+    id: 'bp-rag-ai-platform',
+    name: 'Plateforme IA RAG Multimodale',
+    subtitle: 'Ingestion PDF/CAO → Embeddings → Recherche Hybride BM25+HNSW → Cascade LLM',
+    domainTag: 'IA / GenAI',
+    sourceLabel: 'SI-STUDIO Resources Library',
+    videoStartSec: 0,
+    interviewDurationMin: 45,
+    prompt: 'Concevoir une plateforme RAG d’ingénierie indexant 10M documents techniques (PDF, normes ISO, plans) avec citations vérifiées et latence TTFT < 700 ms.',
+    usersAndPlatforms: 'Web Studio, API SDK, Slack Bot (1M DAU)',
+    functionalReqs: [
+      { id: 'frg1', text: 'Recherche hybride (vecteur HNSW + lexical BM25) + reranking', priority: 'P0', done: true },
+      { id: 'frg2', text: 'Sorties structurées Zod avec citations exactes page/paragraphe', priority: 'P0', done: true },
+    ],
+    outOfScope: ['Fine-tuning complet pré-entraînement'],
+    nonFunctional: {
+      availabilitySla: '99.9 %',
+      latencyP99Ms: 950,
+      consistencyModel: 'Eventual (indexation < 60 s)',
+      durability: '99.999999999 % (corpus S3)',
+      architectureStyle: 'Event-Driven',
+      checkpointQuestion: 'Comment maîtriser les coûts tokens et la latence en pic de charge ?',
+      checkpointValidated: true,
+    },
+    capacity: { dau: 1_000_000, actionsPerUserPerDay: 12, readToWriteRatio: 20, peakMultiplier: 3, avgPayloadKb: 18, mediaWritePct: 5, avgMediaMb: 4, retentionYears: 5, replicationFactor: 3, cacheHitRatioPct: 38, hotSetPct: 15, qpsPerServer: 150 },
+    nodes: [
+      { id: 'ui', kind: 'client', label: 'SI-Studio Copilot', tech: 'SSE Streaming', role: 'Prompt + citations', x: 40, y: 180, width: 155, height: 74, capMode: 'Edge', replicas: 1 },
+      { id: 'gw', kind: 'gateway', label: 'AI Gateway', tech: 'Express 5 + Zod', role: 'Quotas & PII guard', x: 250, y: 180, width: 160, height: 76, capMode: 'Stateless', replicas: 8 },
+      { id: 'cache', kind: 'cache', label: 'Semantic Cache', tech: 'Redis VSS', role: 'Hit cos > 0.96', x: 475, y: 50, width: 165, height: 72, capMode: 'AP', replicas: 4, ttl: '6h' },
+      { id: 'orch', kind: 'service', label: 'LangGraph Supervisor', tech: 'Supervisor + Workers', role: 'Hybride + Rerank', x: 475, y: 180, width: 175, height: 78, capMode: 'Stateless', replicas: 12 },
+      { id: 'vec', kind: 'search', label: 'Vector DB HNSW', tech: 'Qdrant int8', role: 'Embeddings 1536d', x: 730, y: 110, width: 165, height: 74, capMode: 'AP', replicas: 6 },
+      { id: 'es', kind: 'search', label: 'BM25 Lexical', tech: 'OpenSearch', role: 'Codes ISO exacts', x: 730, y: 260, width: 165, height: 74, capMode: 'AP', replicas: 6 },
+      { id: 'llm', kind: 'service', label: 'LLM Router (14)', tech: 'Gemini 2.5 Cascade', role: 'Inférence SSE', x: 965, y: 180, width: 165, height: 76, capMode: 'Stateless', replicas: 6 },
+    ],
+    edges: [
+      { id: 're1', from: 'ui', to: 'gw', protocol: 'HTTPS', flowKind: 'read', label: 'SSE stream', encrypted: true },
+      { id: 're2', from: 'gw', to: 'orch', protocol: 'gRPC', flowKind: 'read', label: 'Query + ACL' },
+      { id: 're3', from: 'orch', to: 'cache', protocol: 'RESP', flowKind: 'read', label: 'Semantic lookup' },
+      { id: 're4', from: 'orch', to: 'vec', protocol: 'gRPC', flowKind: 'read', label: 'Top-30 ANN' },
+      { id: 're5', from: 'orch', to: 'es', protocol: 'HTTPS', flowKind: 'read', label: 'Top-30 BM25' },
+      { id: 're6', from: 'orch', to: 'llm', protocol: 'HTTPS', flowKind: 'read', label: 'Context + Zod', encrypted: true },
+    ],
+    flows: [{ id: 'frg-f1', name: 'Requête RAG hybride', kind: 'read', steps: [{ nodeId: 'cache', title: 'Cache sémantique', detail: 'Court-circuite le LLM si similarité > 0,96' }, { nodeId: 'vec', title: 'Fusion RRF', detail: 'Combine scores BM25 (normes ISO) et vecteurs HNSW' }, { nodeId: 'llm', title: 'Génération', detail: 'Validation schéma Zod + fallback cascade' }] }],
+    endpoints: [{ id: 'ep-r1', method: 'POST', path: '/api/v1/llm/route', summary: 'Routeur IA multi-provider avec cascade', auth: 'API Key', idempotent: false }],
+    tables: [{ id: 'tr1', name: 'doc_chunks', engine: 'Qdrant', storageType: 'Search', consistency: 'Eventual', partitionKey: 'tenant_id', estRowBytes: 2048, indexes: ['hnsw_cosine', 'acl_group'], columns: [{ name: 'chunk_id', type: 'UUID', key: 'PK' }, { name: 'embedding', type: 'FLOAT[1536]' }, { name: 'source_page', type: 'INT' }] }],
+    scalingItems: [{ id: 'scr1', category: 'security', title: 'Fuite ACL entre tenants', symptom: 'Un chunk confidentiel remonte dans un prompt', mitigation: 'Pré-filtrage strict `tenant_id` avant recherche HNSW', severity: 'critical', mitigated: true }],
+    tradeoffs: [{ id: 'trr1', topic: 'Hybride RRF vs Vecteur seul', chosen: 'Hybride BM25 + HNSW', rejected: 'Dense embeddings seuls', rationale: 'Les références exactes (ISO 3952, 42CrMo4) échouent en vecteur pur', sacrificed: 'Double indexation' }],
+    extensions10x: ['Évaluation continue RAGAS (faithfulness & context precision)'],
+    notes: 'Miroir architectural de SI-Spark + routeur 14 providers.',
+  },
+  {
+    id: 'bp-realtime-chat',
+    name: 'Chat & Collaboration Temps Réel (CRDT)',
+    subtitle: 'WebSocket stateful, Yjs CRDT, Redis Pub/Sub & Cassandra RF=3',
+    domainTag: 'Temps Réel / Collab',
+    sourceLabel: 'SI-STUDIO Resources Library',
+    videoStartSec: 0,
+    interviewDurationMin: 45,
+    prompt: 'Concevoir un système de messagerie & curseurs collaboratifs (50M DAU) livrant les messages en < 100 ms avec synchronisation hors-ligne.',
+    usersAndPlatforms: 'Web, Desktop, iOS, Android (50M DAU)',
+    functionalReqs: [
+      { id: 'fc1', text: 'Messages 1:1 & groupes (≤ 500 membres) avec accusés ✓/✓✓', priority: 'P0', done: true },
+      { id: 'fc2', text: 'Présence en ligne, curseurs et fusion sans conflit hors-ligne', priority: 'P1', done: true },
+    ],
+    outOfScope: ['Appels vidéo WebRTC multipoints'],
+    nonFunctional: {
+      availabilitySla: '99.99 %',
+      latencyP99Ms: 95,
+      consistencyModel: 'Causal (Snowflake ID / CRDT Yjs)',
+      durability: '99.999999 % (Cassandra RF=3)',
+      architectureStyle: 'Event-Driven',
+      checkpointQuestion: 'Comment router un message entre deux utilisateurs connectés à deux gateways différents ?',
+      checkpointValidated: true,
+    },
+    capacity: { dau: 50_000_000, actionsPerUserPerDay: 45, readToWriteRatio: 1.5, peakMultiplier: 3.5, avgPayloadKb: 1.2, mediaWritePct: 4, avgMediaMb: 1.5, retentionYears: 5, replicationFactor: 3, cacheHitRatioPct: 82, hotSetPct: 15, qpsPerServer: 15000 },
+    nodes: [
+      { id: 'ua', kind: 'client', label: 'Client A / Yjs', tech: 'WSS + IDB offline', role: 'Émetteur CRDT', x: 40, y: 120, width: 150, height: 72, capMode: 'Edge', replicas: 1 },
+      { id: 'ub', kind: 'client', label: 'Client B / Yjs', tech: 'WSS + Push', role: 'Destinataire', x: 40, y: 260, width: 150, height: 72, capMode: 'Edge', replicas: 1 },
+      { id: 'ws', kind: 'ws_gateway', label: 'WS Gateways', tech: 'Go / Phoenix', role: '100k sockets/pod', x: 270, y: 190, width: 165, height: 76, capMode: 'AP', replicas: 60 },
+      { id: 'redis', kind: 'cache', label: 'Presence & Pub/Sub', tech: 'Redis Cluster', role: 'user_id → gateway_id', x: 520, y: 80, width: 175, height: 74, capMode: 'AP', replicas: 16, ttl: '30s' },
+      { id: 'svc', kind: 'service', label: 'Chat Router Service', tech: 'Rust / gRPC', role: 'Snowflake + fanout', x: 520, y: 240, width: 175, height: 76, capMode: 'Stateless', replicas: 24 },
+      { id: 'cass', kind: 'nosql_db', label: 'Messages Store', tech: 'ScyllaDB / Cassandra', role: 'Historique ordonné', x: 780, y: 240, width: 175, height: 76, capMode: 'AP', replicas: 18, shardKey: 'channel_id' },
+      { id: 'push', kind: 'worker', label: 'Push Relay', tech: 'APNs / FCM', role: 'Clients hors-ligne', x: 780, y: 90, width: 160, height: 72, capMode: 'AP', replicas: 8 },
+    ],
+    edges: [
+      { id: 'ce1', from: 'ua', to: 'ws', protocol: 'WebSocket', flowKind: 'realtime', label: 'WSS Frame', encrypted: true },
+      { id: 'ce2', from: 'ub', to: 'ws', protocol: 'WebSocket', flowKind: 'realtime', label: 'Deliver <95ms', encrypted: true },
+      { id: 'ce3', from: 'ws', to: 'redis', protocol: 'RESP', flowKind: 'realtime', label: 'Heartbeat TTL 30s' },
+      { id: 'ce4', from: 'ws', to: 'svc', protocol: 'gRPC', flowKind: 'write', label: 'SendMessage' },
+      { id: 'ce5', from: 'svc', to: 'cass', protocol: 'gRPC', flowKind: 'write', label: 'Persist' },
+      { id: 'ce6', from: 'svc', to: 'redis', protocol: 'RESP', flowKind: 'realtime', label: 'Pub target_gw' },
+      { id: 'ce7', from: 'svc', to: 'push', protocol: 'Push', flowKind: 'async', label: 'If offline' },
+    ],
+    flows: [{ id: 'fc-1', name: 'Fanout message temps réel', kind: 'realtime', steps: [{ nodeId: 'ws', title: 'Réception WSS', detail: 'Attribue Snowflake ID causal' }, { nodeId: 'cass', title: 'Persistance', detail: 'Écriture LOCAL_QUORUM partitionnée par channel_id' }, { nodeId: 'redis', title: 'Routage', detail: 'Publie sur le gateway hébergeant B ou file Push' }] }],
+    endpoints: [{ id: 'ep-c1', method: 'WS', path: '/v1/realtime/ws', summary: 'Canal WebSocket CRDT + présence', auth: 'Token WS', idempotent: true }],
+    tables: [{ id: 'tc1', name: 'messages_by_channel', engine: 'ScyllaDB', storageType: 'NoSQL', consistency: 'Session / Causal', partitionKey: '(channel_id, bucket)', estRowBytes: 320, indexes: ['message_id DESC'], columns: [{ name: 'channel_id', type: 'UUID', key: 'PK' }, { name: 'message_id', type: 'BIGINT', key: 'PK' }, { name: 'payload', type: 'BLOB' }] }],
+    scalingItems: [{ id: 'scc1', category: 'sharding', title: 'Partitions géantes sur anciens salons', symptom: 'Dégradation compaction SSTable', mitigation: 'Bucketing temporel mensuel `(channel_id, yyyy_mm)`', severity: 'high', mitigated: true }],
+    tradeoffs: [{ id: 'trc1', topic: 'WebSocket vs SSE', chosen: 'WebSocket full-duplex', rejected: 'Long-polling HTTP', rationale: 'Bidirectionnel faible overhead pour curseurs & Yjs', sacrificed: 'Gateways stateful à drainer proprement' }],
+    extensions10x: ['Chiffrement de bout en bout Double Ratchet (Signal Protocol)'],
+    notes: 'Même principe que le module Multi-Work Cloud (`Yjs` + verrous TTL 25 s) de SI-STUDIO.',
+  },
+];

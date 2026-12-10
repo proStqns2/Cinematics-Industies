@@ -1,0 +1,36 @@
+.pro-workstation-shell {
+  --pro-shell-bg: #070b11;
+  --pro-shell-accent: #53b7e8;
+  --pro-shell-secondary: #e99843;
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  color: #e2e8f0;
+  background: var(--pro-shell-bg);
+}
+
+.pro-workstation-shell[data-pro-workstation='sysml-advanced'] {
+  --pro-shell-bg: #080d13;
+  --pro-shell-accent: #27d3c2;
+  --pro-shell-secondary: #38bdf8;
+}
+
+.pro-workstation-shell[data-pro-workstation='cad'] {
+  --pro-shell-bg: #05080c;
+  --pro-shell-accent: #53b7e8;
+  --pro-shell-secondary: #e99843;
+}
+
+.pro-workstation-shell :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--pro-shell-accent) 78%, white);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-workstation-shell *,
+  .pro-workstation-shell *::before,
+  .pro-workstation-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "si-cad-kernel"
+version = "0.1.0"
+edition = "2021"
+description = "Optional Rust + WebAssembly geometric, inertia, AABB interference & Grubler kernel for SI-STUDIO (SI-CAD & IDE Pro 3D)"
+authors = ["RYAD YAZIDI <Cinematics Industries>"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "z"
+lto = true

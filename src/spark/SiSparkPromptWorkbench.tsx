@@ -1,0 +1,401 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowUp, BookOpen, Check, Code2, Globe2, ImagePlus, LoaderCircle, Paperclip, Presentation, Settings2, SlidersHorizontal, Sparkles, Video, X } from 'lucide-react';
+import type { GeminiConfig, MechaProject } from '../types/mecha';
+import type { SystemDesignBlueprint } from '../types/systemDesign';
+import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
+import { readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
+import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
+
+const SystemDesignVisualStudio = React.lazy(() =>
+  import('../components/system-design/SystemDesignVisualStudio').then((module) => ({ default: module.SystemDesignVisualStudio }))
+);
+
+type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Terminé';
+type WorkbenchArtifact = { kind: 'mechanism'; project: MechaProject } | { kind: 'architecture'; blueprint: SystemDesignBlueprint } | { kind: 'json'; data: unknown };
+
+interface Props {
+  geminiConfig: GeminiConfig;
+  initialPrompt?: string;
+  onOpenMechInEditor: (project: MechaProject, target: 'kinematics' | 'joints' | 'sysml-home' | 'sysml-stm', openBuilder?: boolean) => void;
+  onOpenSystemDesign: (blueprint: SystemDesignBlueprint, dim: 'flow2d' | 'live3d') => void;
+  onLog: TelemetryEmitter;
+  onNotify: (message: string) => void;
+}
+
+const EXAMPLES = [
+  'Système bielle-manivelle avec moteur',
+  'Architecture SysML pour un drone autonome',
+  'Backend microservices temps réel et résilient',
+];
+const TARGETS: Array<{ id: SparkTarget; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'kinematics', label: 'Cinématique ISO 3952' },
+  { id: 'sysml', label: 'SysML MBSE' },
+  { id: 'systemDesign', label: 'System Design 2D/3D' },
+  { id: 'cad3d', label: 'Code 3D C#' },
+];
+const MODELS: Array<{ id: SparkQwenModel; label: string }> = [
+  { id: 'qwen-coder', label: 'Qwen 2.5 Coder 32B · Free tier' },
+  { id: 'qwen-vl', label: 'Qwen 2.5 VL Vision · Free tier' },
+  { id: 'ollama', label: 'Qwen Local · Ollama (gateway requis)' },
+  { id: 'gemini', label: 'Gemini 2.5 Flash' },
+];
+
+type QuickToolId = 'slides' | 'image' | 'video' | 'webpage' | 'playbook';
+const QUICK_TOOLS: Array<{ id: QuickToolId; label: string; prompt: string; target: SparkTarget }> = [
+  { id: 'slides', label: 'Slides', prompt: 'Prépare le plan d’une présentation technique claire sur :', target: 'systemDesign' },
+  { id: 'image', label: 'Image', prompt: '', target: 'auto' },
+  { id: 'video', label: 'Video', prompt: 'Élabore un storyboard textuel de démonstration technique pour :', target: 'systemDesign' },
+  { id: 'webpage', label: 'Webpage', prompt: 'Conçois l’architecture d’une application web pour le besoin suivant :', target: 'systemDesign' },
+  { id: 'playbook', label: 'Playbook', prompt: 'Établis un playbook opérationnel détaillé pour :', target: 'systemDesign' },
+];
+
+function prettyJson(value: unknown) {
+  try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+}
+
+export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialPrompt = '', onOpenMechInEditor, onOpenSystemDesign, onLog, onNotify }) => {
+  const [prompt, setPrompt] = useState(initialPrompt);
+  const [target, setTarget] = useState<SparkTarget>('auto');
+  const [model, setModel] = useState<SparkQwenModel>('qwen-coder');
+  const [provider, setProvider] = useState<SparkQwenProvider>('openrouter');
+  const [image, setImage] = useState<UploadedImageInput | null>(null);
+  const [artifact, setArtifact] = useState<WorkbenchArtifact | null>(null);
+  const [envelope, setEnvelope] = useState<SparkEnvelope | null>(null);
+  const [stage, setStage] = useState<Stage>('Analyse de la demande');
+  const [busy, setBusy] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [error, setError] = useState('');
+  const [showJson, setShowJson] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number } | null>(null);
+  const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+  const [selectedQuickTool, setSelectedQuickTool] = useState<QuickToolId | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const imageModel = model === 'gemini' ? 'gemini' : image && model !== 'ollama' ? 'qwen-vl' : model;
+
+  useEffect(() => { if (initialPrompt.trim()) setPrompt(initialPrompt); }, [initialPrompt]);
+  useEffect(() => {
+    if (!busy) { setElapsedSeconds(0); return; }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/v1/llm/providers', { signal: controller.signal, cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error('provider status unavailable')))
+      .then((status) => setProviderStatus({
+        configuredCount: Number(status.configuredCount) || 0,
+        totalProviders: Number(status.totalProviders) || 0,
+      }))
+      .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0 }));
+    return () => controller.abort();
+  }, []);
+
+  const handleImage = async (file?: File) => {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      onNotify('Formats acceptés : PNG, JPG ou WebP.');
+      return;
+    }
+    if (file.size > 3_000_000) {
+      onNotify('Image trop volumineuse pour l’envoi sécurisé (maximum 3 Mo).');
+      return;
+    }
+    try { setImage(await readImageFile(file)); }
+    catch (e) { onNotify(e instanceof Error ? e.message : 'Lecture du croquis impossible.'); }
+  };
+
+  const generate = async (text = prompt) => {
+    const query = text.trim();
+    if ((!query && !image) || busy) return;
+    setBusy(true);
+    const requestController = new AbortController();
+    const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
+    setError('');
+    setArtifact(null);
+    setEnvelope(null);
+    setConversation((items) => [...items, { role: 'user', text: query || 'Analyser le croquis joint.' }]);
+    let aiEnvelope: SparkEnvelope | null = null;
+    let aiProvider = '';
+    let aiError = '';
+    try {
+      const result = await generateQwenSparkEnvelope({
+        prompt: query || 'Analyse ce croquis et propose un modèle d’ingénierie.',
+        target,
+        model: imageModel,
+        provider: model === 'gemini' ? undefined : provider,
+        imageDataUrl: image?.dataUrl,
+        signal: requestController.signal,
+        onStage: (s) => setStage(({ analysis: 'Analyse de la demande', generation: 'Génération JSON', validation: 'Validation Zod', repair: 'Auto-réparation' })[s] as Stage),
+      });
+      aiEnvelope = result.envelope;
+      aiProvider = `${result.provider} · ${result.model}`;
+      setEnvelope(result.envelope);
+      onLog('COPILOTE', 'success', `[SI-Spark/Qwen] ${result.model} · ${result.latencyMs} ms · JSON validé Zod`);
+    } catch (e) {
+      aiError = e instanceof Error ? e.message : 'Moteur IA indisponible.';
+      onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
+    }
+
+    try {
+      const resolved = target === 'auto'
+        ? (/(backend|microservice|architecture|service|cluster|système distribué|plateforme|application web)/i.test(query) ? 'systemDesign' : 'kinematics')
+        : target;
+      if (aiEnvelope) {
+        // Show exactly the validated gateway response. Do not silently replace a successful
+        // AI result with a second, unrelated local/Gemini generation.
+        setArtifact({ kind: 'json', data: aiEnvelope.data });
+        setEnvelope(aiEnvelope);
+        setConversation((items) => [...items, {
+          role: 'assistant',
+          text: `Résultat JSON validé par ${aiProvider}. Consultez-le, téléchargez-le ou ajustez votre demande pour une nouvelle génération.`,
+        }]);
+        onNotify(`Résultat IA réel reçu de ${aiProvider} et validé.`);
+      } else {
+        setStage('Génération locale déterministe');
+        const localOnlyConfig = { ...geminiConfig, apiKey: '' };
+        if (resolved === 'systemDesign') {
+          const generated = await runSparkMission2SystemDesign({ prompt: query, image, geminiConfig: localOnlyConfig, onLog });
+          setArtifact({ kind: 'architecture', blueprint: generated.blueprint });
+          setEnvelope({ type: 'systemDesign', summary: generated.summary, data: generated.blueprint });
+        } else if (resolved === 'kinematics' || resolved === 'sysml' || resolved === 'cad3d') {
+          const generated = await runSparkMission1Mechanical({
+            prompt: query || 'Modèle mécanique dérivé du croquis joint.', image,
+            options: { level: 'cpge', preferIsostatic: true }, generateRasterImage: false, geminiConfig: localOnlyConfig, onLog,
+          });
+          setArtifact({ kind: 'mechanism', project: generated.project });
+          setEnvelope({
+            type: resolved === 'sysml' ? 'sysml' : resolved,
+            summary: generated.summary,
+            data: generated.project,
+          });
+        } else {
+          const data = { note: 'Aucun fournisseur IA configuré. Le résultat reste éditable après configuration du routeur.', prompt: query };
+          setArtifact({ kind: 'json', data });
+          setEnvelope({ type: 'systemDesign', summary: String(data.note), data });
+        }
+        const fallbackNote = image ? ' Le croquis joint n’a pas été interprété par le moteur local.' : '';
+        setConversation((items) => [...items, {
+          role: 'assistant',
+          text: `Réponse IA indisponible (${aiError}). Résultat déterministe local préparé; il ne s’agit pas d’une réponse fournisseur.${fallbackNote}`,
+        }]);
+        onNotify(`Résultat local déterministe prêt. Configurez un fournisseur IA pour activer la génération distante.${fallbackNote}`);
+      }
+      setStage('Terminé');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'La génération a échoué.';
+      setError(message);
+      setConversation((items) => [...items, { role: 'assistant', text: message }]);
+    } finally {
+      window.clearTimeout(generationTimeout);
+      setBusy(false);
+    }
+  };
+
+  const artifactJson = artifact?.kind === 'mechanism' ? artifact.project : artifact?.kind === 'architecture' ? artifact.blueprint : artifact?.data;
+  const apply = () => {
+    if (!artifact) return;
+    if (artifact.kind === 'mechanism') {
+      onOpenMechInEditor(artifact.project, target === 'sysml' ? 'sysml-home' : 'kinematics', true);
+    } else if (artifact.kind === 'architecture') {
+      try { window.localStorage.setItem('mecha_core_sd_blueprint_v1', JSON.stringify(artifact.blueprint)); } catch { /* storage may be disabled */ }
+      onOpenSystemDesign(artifact.blueprint, 'flow2d');
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('si:load-sd-blueprint', { detail: { blueprint: artifact.blueprint, dim: 'flow2d' } })), 120);
+    }
+    onNotify('Résultat transmis à l’atelier SI-Studio.');
+  };
+  const exportResult = () => {
+    if (!artifactJson) return;
+    let content = prettyJson(artifactJson);
+    let mime = 'application/json';
+    let extension = 'json';
+    if (artifact?.kind === 'mechanism') {
+      content = renderEngineeringBlueprintSvg(artifact.project);
+      mime = 'image/svg+xml';
+      extension = 'svg';
+    }
+    const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
+    const a = document.createElement('a'); a.href = url; a.download = `si-spark-resultat.${extension}`; a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+  };
+
+  const chooseQuickTool = (tool: (typeof QUICK_TOOLS)[number]) => {
+    setSelectedQuickTool(tool.id);
+    setTarget(tool.target);
+    if (tool.id === 'image') {
+      fileRef.current?.click();
+      return;
+    }
+    if (tool.prompt) {
+      setPrompt((current) => current.trim() ? current : tool.prompt);
+      window.setTimeout(() => promptRef.current?.focus(), 0);
+    }
+  };
+
+  return (
+    <main className={`spark-innovation-workbench mx-auto w-full max-w-[1500px] px-3 pb-8 text-white sm:px-6 ${artifact ? 'min-h-[calc(100vh-112px)]' : 'flex min-h-[calc(100vh-112px)] flex-col justify-center'}`}>
+      {!artifact ? (
+        <section className="spark-chat-home mx-auto flex w-full max-w-5xl flex-col justify-center">
+          <header className="mb-7 flex flex-col items-center text-center">
+            <div className="mb-4 flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-[1.35rem] border border-white/15 bg-gradient-to-br from-white/10 to-white/[.025] p-3 shadow-[0_16px_48px_rgba(0,0,0,.35)]">
+              <img src="/si-studio-premium-mark.png" alt="Emblème SI Studio" className="h-full w-full object-contain drop-shadow-[0_0_18px_rgba(16,185,129,.2)]" />
+            </div>
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-white/55">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,.8)]" />
+              Premium engineering workspace
+            </div>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">Que concevons-nous aujourd’hui&nbsp;?</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Décrivez un système, une architecture ou un mécanisme. SI-Spark structure votre demande et prépare un résultat vérifiable.</p>
+          </header>
+
+          {conversation.length > 0 && (
+            <div aria-live="polite" className="mb-4 max-h-56 space-y-3 overflow-y-auto rounded-2xl border border-white/10 bg-black/20 p-4">
+              {conversation.map((entry, index) => (
+                <div key={`${index}-${entry.role}`} className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 ${entry.role === 'user' ? 'ml-auto bg-white/[.09] text-white' : 'border border-emerald-300/10 bg-emerald-950/30 text-emerald-50/90'}`}>
+                  <div className="mb-1 text-[9px] font-semibold uppercase tracking-[.18em] text-white/40">{entry.role === 'user' ? 'Vous' : 'SI-Spark'}</div>
+                  {entry.text}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="spark-chat-composer rounded-[1.65rem] border border-white/[.13] bg-[#292a2d]/95 p-3 shadow-[0_24px_70px_rgba(0,0,0,.38)] backdrop-blur-2xl sm:p-4">
+            <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
+              <span className="mr-auto inline-flex items-center gap-2 text-[11px] font-medium text-white/50">
+                <Sparkles size={14} className="text-emerald-300" />
+                SI-Spark · Atelier de conception
+              </span>
+              <select aria-label="Modèle IA" value={model} onChange={(e) => setModel(e.target.value as SparkQwenModel)} className="max-w-[220px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
+                {MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+              <button type="button" onClick={() => setSettingsOpen((v) => !v)} title="Paramètres du fournisseur IA" aria-label="Paramètres du fournisseur IA" aria-expanded={settingsOpen} className="rounded-lg border border-white/10 p-1.5 text-white/55 transition hover:border-white/25 hover:text-white"><Settings2 size={15} /></button>
+            </div>
+
+            <textarea
+              ref={promptRef}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void generate(); } }}
+              rows={3}
+              placeholder="Assignez une tâche ou demandez quelque chose à SI-Spark…"
+              aria-label="Consigne pour SI-Spark"
+              className="min-h-[94px] w-full resize-y bg-transparent px-3 py-2 text-[15px] leading-6 text-white outline-none placeholder:text-white/35"
+            />
+
+            {image && (
+              <div className="mx-2 mb-2 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2">
+                <img src={image.dataUrl} alt="Aperçu du croquis joint" className="h-10 w-10 rounded-lg object-cover" />
+                <span className="max-w-48 truncate text-xs text-white/75">{image.name}</span>
+                <button type="button" onClick={() => setImage(null)} aria-label="Retirer l’image jointe" className="rounded-md p-1 text-white/55 hover:text-white"><X size={14} /></button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/[.08] px-1 pt-3">
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handleImage(e.target.files?.[0])} />
+              <button type="button" onClick={() => fileRef.current?.click()} aria-label="Joindre une image ou un croquis" title="Joindre un croquis (PNG, JPG, WebP)" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/65 transition hover:border-white/25 hover:bg-white/[.06] hover:text-white"><Paperclip size={17} /></button>
+              <span className="h-5 w-px bg-white/10" aria-hidden="true" />
+              <label className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/15 px-3 py-2 text-[10px] text-white/60">
+                <SlidersHorizontal size={13} />
+                <span className="sr-only">Cible de génération</span>
+                <select aria-label="Cible de génération" value={target} onChange={(e) => setTarget(e.target.value as SparkTarget)} className="max-w-[165px] bg-transparent text-white/75 outline-none">
+                  {TARGETS.map((item) => <option key={item.id} value={item.id} className="bg-[#202124]">{item.label}</option>)}
+                </select>
+              </label>
+              <span className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/40 sm:inline-flex" aria-live="polite">
+                <span className={`h-1.5 w-1.5 rounded-full ${providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
+                {providerStatus ? (providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) actif(s)` : 'Mode local disponible') : 'Vérification IA…'}
+              </span>
+              <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label="Envoyer la consigne" title="Lancer SI-Spark · Entrée" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
+                {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
+              </button>
+            </div>
+
+            {settingsOpen && (
+              <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+                <label className="flex flex-wrap items-center gap-2 text-xs text-white/80">Provider Qwen
+                  <select aria-label="Provider Qwen" value={provider} onChange={(e) => setProvider(e.target.value as SparkQwenProvider)} className="rounded-lg border border-white/10 bg-[#202124] px-2.5 py-1.5 text-xs text-white outline-none">
+                    <option value="openrouter">OpenRouter</option><option value="huggingface">Hugging Face · Inference API</option><option value="ollama">Ollama · serveur privé</option>
+                  </select>
+                </label>
+                <p className="text-[11px] leading-5 text-white/45">{providerStatus?.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) sont configurés côté serveur.` : 'Aucun fournisseur distant configuré : SI-Spark indiquera clairement son repli local.'} Les clés restent côté serveur et ne sont jamais intégrées au navigateur.</p>
+              </div>
+            )}
+            {busy && <div className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">La réponse est traitée dans la limite de 60 s.</span></div>}
+            {error && <p role="alert" className="mt-3 px-2 text-sm text-rose-300">{error}</p>}
+          </form>
+
+          <nav aria-label="Outils de création rapide" className="mt-5 flex flex-wrap justify-center gap-2.5">
+            {QUICK_TOOLS.map((tool) => {
+              const Icon = tool.id === 'slides' ? Presentation : tool.id === 'image' ? ImagePlus : tool.id === 'video' ? Video : tool.id === 'webpage' ? Globe2 : BookOpen;
+              const active = selectedQuickTool === tool.id;
+              return (
+                <button key={tool.id} type="button" onClick={() => chooseQuickTool(tool)} className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm transition ${active ? 'border-emerald-300/45 bg-emerald-400/10 text-emerald-100' : 'border-white/[.1] bg-[#202124]/65 text-white/70 hover:border-white/25 hover:bg-white/[.06] hover:text-white'}`}>
+                  <Icon size={15} className="opacity-75" />{tool.label}
+                </button>
+              );
+            })}
+          </nav>
+          <p className="mt-5 text-center text-[10px] text-white/35">Slides, vidéo et playbooks sont préparés comme consignes textuelles. L’analyse d’image accepte les fichiers PNG, JPG et WebP.</p>
+        </section>
+      ) : (
+        <section className="grid min-h-[72vh] gap-4 lg:grid-cols-[minmax(280px,35fr)_minmax(0,65fr)]">
+          <aside
+            className="spark-chat-platform flex min-h-[540px] flex-col rounded-3xl border border-emerald-300/30 p-4 backdrop-blur-[18px]"
+            style={{
+              backgroundImage: "linear-gradient(180deg, rgba(2, 12, 9, .58), rgba(2, 12, 9, .78)), url('/si-spark-chat-background.jpg')",
+              backgroundPosition: 'center 48%',
+              backgroundSize: 'cover',
+            }}
+          >
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/35 bg-black/50 p-1 shadow-[0_0_18px_rgba(16,185,129,.18)]">
+                  <img src="/si-studio-premium-mark.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_5px_rgba(226,232,240,.3)]" />
+                </span>
+                <span className="min-w-0">
+                  <h2 className="font-display text-sm font-bold tracking-wide text-white">Chat Platform</h2>
+                  <span className="font-mono text-[8px] font-semibold uppercase tracking-[.16em] text-emerald-100/70">SI-Spark · Premium workspace</span>
+                </span>
+              </div>
+              <button type="button" onClick={() => { setArtifact(null); setEnvelope(null); setError(''); setConversation([]); setPrompt(''); setImage(null); setSelectedQuickTool(null); }} className="shrink-0 rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-white/85 transition hover:border-emerald-200/60 hover:bg-emerald-950/70">Nouveau</button>
+            </div>
+            <div className="flex-1 space-y-3 overflow-y-auto">{conversation.map((entry, i) => <div key={`${i}-${entry.role}`} className={`rounded-2xl p-3 text-sm ${entry.role === 'user' ? 'ml-5 bg-white/10' : 'mr-3 border border-emerald-300/15 bg-emerald-950/30 text-emerald-50/90'}`}><div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">{entry.role === 'user' ? 'Vous' : 'SI-Spark'}</div>{entry.text}</div>)}{busy && <div className="space-y-2 rounded-2xl border border-emerald-300/20 bg-black/20 p-3 text-xs">{['Analyse de la demande', 'Génération JSON', 'Validation Zod'].map((s) => <div key={s} className={`flex items-center gap-2 ${stage === s ? 'text-emerald-200' : 'text-white/40'}`}>{stage === s ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />}{s}</div>)}</div>}</div>
+            <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-2"><textarea aria-label="Affiner le résultat" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} placeholder="Affiner le résultat…" className="w-full resize-none bg-transparent p-2 text-sm outline-none placeholder:text-white/40" /><button disabled={busy || !prompt.trim()} className="ml-auto flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"><ArrowUp size={14} /> Itérer</button></form>
+          </aside>
+          <article className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-emerald-300/25 bg-[rgba(3,14,10,.56)] backdrop-blur-[18px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300/70">Aperçu résultat · {envelope?.type ?? 'ingénierie'}</div><h2 className="mt-1 text-lg font-bold">{artifact.kind === 'mechanism' ? artifact.project.name : artifact.kind === 'architecture' ? artifact.blueprint.name : 'Modèle généré'}</h2></div><div className="flex gap-2"><button type="button" onClick={() => setShowJson((v) => !v)} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40"><Code2 size={14} />{showJson ? 'Aperçu' : 'Voir JSON / Code'}</button><button type="button" onClick={exportResult} className="rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40">Exporter</button></div></div>
+            {showJson ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : (
+              <div className="flex-1 overflow-auto p-4">
+                {artifact.kind === 'mechanism' ? <div className="overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#06110d]/80"><img alt="Schéma cinématique généré" className="h-auto w-full" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderEngineeringBlueprintSvg(artifact.project))}`} /></div> : artifact.kind === 'architecture' ? (
+                  <div className="spark-workflow-preview overflow-hidden rounded-2xl border border-white/10 bg-[#060b12]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+                      <div className="flex items-center gap-2 text-[10px] font-semibold text-white/70"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Architecture canvas <span className="font-mono text-white/35">{artifact.blueprint.nodes.length} nœuds · {artifact.blueprint.edges.length} flux</span></div>
+                      <span className="font-mono text-[9px] uppercase tracking-[.14em] text-white/35">Glisser · relier · inspecter</span>
+                    </div>
+                    <React.Suspense fallback={<div className="flex h-[470px] items-center justify-center text-xs text-white/45">Préparation du canvas d’architecture…</div>}>
+                      <SystemDesignVisualStudio
+                        blueprint={artifact.blueprint}
+                        compact
+                        onChangeBlueprint={(updater) => setArtifact((previous) => previous?.kind === 'architecture' ? { ...previous, blueprint: updater(previous.blueprint) } : previous)}
+                        onNotify={onNotify}
+                      />
+                    </React.Suspense>
+                  </div>
+                ) : <pre className="whitespace-pre-wrap text-sm text-emerald-50">{prettyJson(artifact.data)}</pre>}
+                <p className="mt-4 text-sm leading-relaxed text-white/75">{envelope?.summary ?? 'Résultat local calculé avec validation des modèles SI-Studio.'}</p>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 p-4">
+              {artifact.kind === 'json' && <span className="mr-auto text-[11px] text-amber-100/75">JSON généré/exportable; conversion automatique vers l’éditeur non prise en charge pour ce format.</span>}
+              <button type="button" onClick={() => { setArtifact(null); setEnvelope(null); setPrompt(''); setImage(null); setConversation([]); setSelectedQuickTool(null); }} className="rounded-xl border border-white/15 px-4 py-2 text-xs text-white/75">Nouvelle conversation</button>
+              <button type="button" onClick={apply} disabled={artifact.kind === 'json'} title={artifact.kind === 'json' ? 'Ce résultat JSON n’est pas encore convertible en projet SI-Studio.' : undefined} className="rounded-xl bg-gradient-to-r from-emerald-400 to-amber-300 px-4 py-2 text-xs font-black text-[#04110b] disabled:cursor-not-allowed disabled:opacity-50">{artifact.kind === 'json' ? 'JSON exportable' : 'Appliquer à l’Atelier'}</button>
+            </div>
+          </article>
+        </section>
+      )}
+    </main>
+  );
+};

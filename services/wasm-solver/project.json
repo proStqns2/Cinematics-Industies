@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "wasm-solver",
+  "projectType": "library",
+  "root": "services/wasm-solver",
+  "sourceRoot": "services/wasm-solver/src",
+  "tags": ["tier:3", "scope:wasm", "framework:rust-wasm"],
+  "targets": {
+    "build-wasm": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wasm-pack build --target web --out-dir ../../public/wasm",
+        "cwd": "services/wasm-solver"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test",
+        "cwd": "services/wasm-solver"
+      }
+    }
+  }
+}

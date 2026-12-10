@@ -1,0 +1,78 @@
+.sa-app {
+  --sa-bg: #0b0e14;
+  --sa-panel: #12161f;
+  --sa-line: #1e2633;
+  --sa-accent: #27d3c2;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.sa-app button:disabled { cursor: not-allowed; opacity: .35; }
+.sa-app button { cursor: pointer; }
+.sa-area-tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; border-bottom: 1px solid transparent; padding: 0 10px; color: #85909e; font-size: 10px; transition: color 140ms, border-color 140ms, background 140ms; }
+.sa-area-tab > span { color: #596574; font-family: ui-monospace, monospace; font-size: 9px; }
+.sa-area-tab:hover { color: #d5e1e8; background: rgba(255,255,255,.025); }
+.sa-area-tab.is-active { border-bottom-color: #27d3c2; background: rgba(39,211,194,.045); color: #e5f5f4; }
+.sa-area-tab.is-active > span { color: #27d3c2; }
+.sa-tool-button, .sa-mini-button, .sa-icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 25px; border: 1px solid #293441; background: #111720; padding: 3px 8px; color: #b8c3ce; font-family: ui-monospace, monospace; font-size: 9px; transition: border-color 120ms, color 120ms, background 120ms; }
+.sa-tool-button:hover, .sa-mini-button:hover, .sa-icon-button:hover { border-color: rgba(39,211,194,.55); background: #142027; color: #efffff; }
+.sa-icon-button { width: 27px; padding: 3px; }
+.sa-mini-button { flex: 1; min-width: 0; padding: 4px; font-size: 8px; }
+.sa-mini-button.is-active { border-color: #27d3c2; color: #8cf6e9; }
+.sa-diagram-tab { white-space: nowrap; border-bottom: 1px solid transparent; padding: 6px 8px; color: #7c8795; font-family: ui-monospace, monospace; font-size: 9px; }
+.sa-diagram-tab:hover { color: white; }
+.sa-diagram-tab.is-active { border-bottom-color: #27d3c2; color: #8ef2e8; }
+.sa-drawer-tab { display: inline-flex; align-items: center; gap: 5px; height: 100%; border-bottom: 1px solid transparent; padding: 0 8px; color: #687583; font-family: ui-monospace, monospace; font-size: 9px; }
+.sa-drawer-tab.is-active { border-color: #27d3c2; color: #b5fff4; }
+.sa-field-label { display: block; margin-bottom: 10px; color: #768291; font-family: ui-monospace, monospace; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; }
+.sa-field-input { display: block; width: 100%; margin-top: 4px; border: 1px solid #27323e; background: #0b0e14; padding: 7px; color: #dbe5ee; font-family: Inter, sans-serif; font-size: 11px; outline: none; text-transform: none; letter-spacing: normal; }
+.sa-field-input:focus { border-color: rgba(39,211,194,.7); }
+.sa-flow { background: #0b0e14; }
+.sa-flow .react-flow__controls { overflow: hidden; border: 1px solid #27323e; border-radius: 0; background: #111720; box-shadow: none; }
+.sa-flow .react-flow__controls-button { border-bottom: 1px solid #27323e; background: #111720; fill: #a9b6c3; }
+.sa-flow .react-flow__controls-button:hover { background: #1c2930; }
+.sa-flow .react-flow__minimap { border: 1px solid #27323e; border-radius: 0; background: #10161e; }
+.sa-flow .react-flow__attribution { display: none; }
+.sa-flow .react-flow__edge-text { font-family: ui-monospace, monospace; }
+
+/* Dense MBSE workstation surfaces: clear hierarchy, opaque panels, GPU-safe micro-feedback. */
+.sa-app {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% -18%, rgba(39, 211, 194, .085), transparent 42%),
+    linear-gradient(145deg, #0b1118 0%, #090d13 54%, #0a1016 100%);
+}
+.sa-app > header {
+  background: linear-gradient(180deg, rgba(13, 19, 27, .98), rgba(9, 14, 20, .98));
+  box-shadow: 0 1px 0 rgba(117, 152, 166, .045), 0 10px 28px -24px rgba(0, 0, 0, .9);
+}
+.sa-app > div:nth-child(2) {
+  background: linear-gradient(180deg, #111821, #0e141c);
+}
+.sa-app > div:nth-child(3) > aside {
+  background: #0c1219;
+}
+.sa-app button:not(:disabled) { transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
+.sa-app button:not(:disabled):active { transform: scale(.985); }
+.sa-app button:focus-visible, .sa-app input:focus-visible, .sa-app select:focus-visible, .sa-app textarea:focus-visible {
+  outline: 2px solid rgba(39, 211, 194, .72);
+  outline-offset: 2px;
+}
+.sa-tool-button, .sa-mini-button, .sa-icon-button { border-radius: 5px; }
+.sa-app .sa-area-tab, .sa-app .sa-diagram-tab, .sa-app .sa-drawer-tab { transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease; }
+.sa-field-input { border-radius: 4px; background: #0a1017; }
+.sa-field-input:focus { box-shadow: 0 0 0 2px rgba(39, 211, 194, .12); }
+.sa-flow { background-color: #0b1118; }
+.sa-flow .react-flow__controls { border-radius: 7px; }
+.sa-flow .react-flow__controls-button:first-child { border-radius: 6px 6px 0 0; }
+.sa-flow .react-flow__controls-button:last-child { border-radius: 0 0 6px 6px; }
+.sa-flow .react-flow__minimap { border-radius: 7px; }
+.sa-flow .react-flow__node { transition: box-shadow 140ms ease; }
+.sa-app > footer { background: linear-gradient(90deg, #080c11, #0c1219 50%, #080c11); }
+@media (prefers-reduced-motion: reduce) {
+  .sa-app *, .sa-app *::before, .sa-app *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
