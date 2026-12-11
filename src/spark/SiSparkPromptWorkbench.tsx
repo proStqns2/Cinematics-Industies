@@ -5,6 +5,7 @@ import type { SystemDesignBlueprint } from '../types/systemDesign';
 import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
 import { readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
 import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
+import { activeSparkKeys, loadSparkKeyVault, type SparkKeyEntry } from '../core/spark/SparkKeyVault';
 
 const SystemDesignVisualStudio = React.lazy(() =>
   import('../components/system-design/SystemDesignVisualStudio').then((module) => ({ default: module.SystemDesignVisualStudio }))
@@ -69,6 +70,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [showJson, setShowJson] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number } | null>(null);
+  const [activeVaultKeys, setActiveVaultKeys] = useState<SparkKeyEntry[]>([]);
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
   const [selectedQuickTool, setSelectedQuickTool] = useState<QuickToolId | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -92,6 +94,9 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       }))
       .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0 }));
     return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    void loadSparkKeyVault().then((entries) => setActiveVaultKeys(activeSparkKeys(entries)));
   }, []);
 
   const handleImage = async (file?: File) => {
@@ -269,6 +274,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 SI-Spark · Atelier de conception
               </span>
               <select aria-label="Modèle IA" value={model} onChange={(e) => setModel(e.target.value as SparkQwenModel)} className="max-w-[220px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
+                {activeVaultKeys.length > 0 && <option value="qwen-coder">Auto Smart-Router · {activeVaultKeys.length} clé(s) active(s)</option>}
                 {MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
               <button type="button" onClick={() => setSettingsOpen((v) => !v)} title="Paramètres du fournisseur IA" aria-label="Paramètres du fournisseur IA" aria-expanded={settingsOpen} className="rounded-lg border border-white/10 p-1.5 text-white/55 transition hover:border-white/25 hover:text-white"><Settings2 size={15} /></button>
@@ -305,8 +311,12 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 </select>
               </label>
               <span className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/40 sm:inline-flex" aria-live="polite">
-                <span className={`h-1.5 w-1.5 rounded-full ${providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                {providerStatus ? (providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) actif(s)` : 'Mode local disponible') : 'Vérification IA…'}
+                <span className={`h-1.5 w-1.5 rounded-full ${activeVaultKeys.length || providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
+                {activeVaultKeys.length
+                  ? `${activeVaultKeys.length} Clé(s) Active(s) • Smart Router`
+                  : providerStatus?.configuredCount
+                    ? `${providerStatus.configuredCount} fournisseur(s) actif(s)`
+                    : 'Mode local disponible'}
               </span>
               <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label="Envoyer la consigne" title="Lancer SI-Spark · Entrée" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
