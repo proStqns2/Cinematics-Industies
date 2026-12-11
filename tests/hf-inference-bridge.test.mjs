@@ -122,6 +122,7 @@ test('HF configuration UI uses the encrypted vault and exposes model references 
   assert.match(roboticsUi, /worldditInference: false/);
   assert.match(roboticsUi, /aucune inférence WorldDiT, connexion robot ou exécution réelle/);
   const scanUi = fs.readFileSync('src/components/kinematics/MecaScanStudio.tsx', 'utf8');
-  assert.match(scanUi, /L’image n’est pas analysée, aucune IA n’est appelée/);
-  assert.match(scanUi, /mobilité et l’hyperstatisme ne sont pas calculés/);
+  assert.match(scanUi, /image sert uniquement de référence visuelle; elle n’est pas interprétée/);
+  const scanEngine = fs.readFileSync('src/core/kinematics/MecaScanEngine.ts', 'utf8');
+  assert.match(scanEngine, /mobilité et hyperstatisme ne sont pas calculés/);
 });

@@ -39,6 +39,7 @@ function readTransientByokHeaders(req) {
   const keys = {};
   const map = {
     'x-gemini-key': 'gemini',
+    'x-openai-key': 'openai',
     'x-groq-key': 'groq',
     'x-openrouter-key': 'openrouter',
     'x-cerebras-key': 'cerebras',
@@ -56,9 +57,17 @@ function readTransientByokHeaders(req) {
   };
   for (const [hdr, prop] of Object.entries(map)) {
     const val = req.headers?.[hdr];
-    if (typeof val === 'string' && val.trim().length > 0 && val.trim().length <= 512) {
-      keys[prop] = val.trim();
-    }
+    if (typeof val === 'string' && val.trim().length > 0 && val.trim().length <= 512) keys[prop] = val.trim();
+  }
+  const bundle = req.headers?.['x-provider-keys'];
+  if (typeof bundle === 'string' && bundle.length <= 8192) {
+    try {
+      const entries = JSON.parse(bundle);
+      const allowed = new Set(['gemini', 'openai', 'groq', 'openrouter', 'huggingface']);
+      if (Array.isArray(entries)) for (const entry of entries.slice(0, 5)) {
+        if (entry && allowed.has(entry.provider) && typeof entry.key === 'string' && entry.key.trim().length <= 512 && !keys[entry.provider]) keys[entry.provider] = entry.key.trim();
+      }
+    } catch { /* Ignore malformed optional BYOK bundle; named headers remain usable. */ }
   }
   return keys;
 }
@@ -507,6 +516,7 @@ export function createV1ExpressRouter(options = {}) {
       ...parsed.data,
       transientKeys,
       env: process.env,
+      customFetchImpl: options.customCopilotFetchImpl || null,
     });
     if (!result.ok) {
       const code = result.reason === 'no_provider_configured' ? 503 : 502;
