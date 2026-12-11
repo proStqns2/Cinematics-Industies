@@ -111,10 +111,17 @@ test('HF configuration UI uses the encrypted vault and exposes model references 
   assert.match(vault, /Vérifier identité/);
   assert.match(vault, /api\/v1\/hf\/whoami/);
   assert.match(vault, /buildTransientProviderHeaders/);
-  const graphUi = fs.readFileSync('src/components/workshops/JointGraphWorkshop.tsx', 'utf8');
+  const graphUi = fs.readFileSync('src/components/graph/GraphPFNPanel.tsx', 'utf8');
   assert.match(graphUi, /https:\/\/github\.com\/yandex-research\/graphpfn/);
   assert.match(graphUi, /git@github\.com:yandex-research\/graphpfn\.git/);
+  assert.match(graphUi, /sans modèle IA ni inférence GraphPFN/);
   const worker = fs.readFileSync('services/hf-ai-engine/main.py', 'utf8');
   assert.match(worker, /predict_icl\(dataset=dataset, device=device\)/);
   assert.match(worker, /no 3D result was fabricated|no action trajectory was fabricated/);
+  const roboticsUi = fs.readFileSync('src/premium/robotics/WorldDiTRoboticsStudio.tsx', 'utf8');
+  assert.match(roboticsUi, /worldditInference: false/);
+  assert.match(roboticsUi, /aucune inférence WorldDiT, connexion robot ou exécution réelle/);
+  const scanUi = fs.readFileSync('src/components/kinematics/MecaScanStudio.tsx', 'utf8');
+  assert.match(scanUi, /L’image n’est pas analysée, aucune IA n’est appelée/);
+  assert.match(scanUi, /mobilité et l’hyperstatisme ne sont pas calculés/);
 });

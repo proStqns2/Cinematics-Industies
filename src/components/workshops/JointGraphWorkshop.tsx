@@ -12,8 +12,7 @@ import {
   Sigma,
   GitBranch,
   Compass,
-  Copy,
-  ExternalLink,
+  Network,
 } from 'lucide-react';
 import { TopologyLabPanel } from '../lab/TopologyLabPanel';
 import { AdvancedLiaisonsPanel } from '../../liaisons/AdvancedLiaisonsPanel';
@@ -36,6 +35,7 @@ import {
 import { IsoSymbolBadge } from '../../engine/iso3952Symbols';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
+import { GraphPFNPanel } from '../graph/GraphPFNPanel';
 
 interface JointGraphWorkshopProps {
   project: MechaProject;
@@ -61,7 +61,7 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
   onUpdateProject,
   onNotify,
 }) => {
-  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine' | 'catalog'>('graph');
+  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine' | 'catalog' | 'graphpfn'>('graph');
   const [torsorTab, setTorsorTab] = useState<'cinematique' | 'statique'>('cinematique');
   const [draggingSolidId, setDraggingSolidId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -153,15 +153,6 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
         };
       }),
     }));
-  };
-
-  const copyGraphPfnClone = async () => {
-    try {
-      await navigator.clipboard.writeText('git@github.com:yandex-research/graphpfn.git');
-      onNotify('Commande GraphPFN copiée. Le moteur nécessite un worker GPU et des nœuds étiquetés pour l’inférence supervisée.');
-    } catch {
-      onNotify('Copie bloquée par le navigateur. Référence : git@github.com:yandex-research/graphpfn.git');
-    }
   };
 
   const handleChangeJointType = (jointId: string, newType: JointType) => {
@@ -257,6 +248,17 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
                 <Sparkles className="w-3 h-3" />
                 Catalogue 20 ISO &amp; API
               </button>
+              <button
+                onClick={() => setViewMode('graphpfn')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-mono font-semibold cursor-pointer transition-colors ${
+                  viewMode === 'graphpfn'
+                    ? 'bg-violet-500/20 text-violet-200'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Network className="w-3 h-3" />
+                GraphPFN
+              </button>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
               {analysis.chainType === 'chaine_ouverte'
@@ -267,23 +269,6 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <a
-              href="https://github.com/yandex-research/graphpfn"
-              target="_blank"
-              rel="noreferrer"
-              title="GraphPFN est un modèle supervisé de nœuds; l’analyse exige des exemples étiquetés et un worker GPU actif."
-              className="inline-flex items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-950/25 px-2 py-1 text-[10px] font-mono text-violet-200 hover:border-violet-300/70 cursor-pointer"
-            >
-              GraphPFN <ExternalLink className="w-3 h-3" />
-            </a>
-            <button
-              type="button"
-              onClick={() => void copyGraphPfnClone()}
-              title="Copier git@github.com:yandex-research/graphpfn.git"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
-            >
-              <Copy className="w-3 h-3" /> Clone
-            </button>
             <button
               onClick={resetLayout}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer"
@@ -319,7 +304,17 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
         </div>
 
         {/* Main Canvas: Nodal Graph OR Topology Lab OR Advanced ISO 3952 Torsors & Newton Solver */}
-        {viewMode === 'catalog' ? (
+        {viewMode === 'graphpfn' ? (
+          <div className="flex-1 overflow-y-auto p-4">
+            <GraphPFNPanel
+              graph={{
+                nodes: project.solids.map((solid) => ({ id: solid.id, label: solid.name, kind: 'cec' })),
+                edges: project.joints.map((joint) => ({ source: joint.solid1, target: joint.solid2, kind: joint.type })),
+              }}
+              onNotify={onNotify}
+            />
+          </div>
+        ) : viewMode === 'catalog' ? (
           <JointCatalogAndApiPanel
             project={project}
             analysis={analysis}

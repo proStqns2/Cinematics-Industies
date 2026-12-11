@@ -20,7 +20,10 @@ const SiCadStudio = lazy(() =>
 const IdePro3DStudio = lazy(() =>
   import('./ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
 );
-export type AdvancedModelingTab = 'sicad' | 'ide3d' | 'arduino';
+const WorldDiTRoboticsStudio = lazy(() =>
+  import('./robotics/WorldDiTRoboticsStudio').then((m) => ({ default: m.WorldDiTRoboticsStudio }))
+);
+export type AdvancedModelingTab = 'sicad' | 'ide3d' | 'robotics' | 'arduino';
 
 interface AdvancedModelingWorkshopProps {
   activeProject: MechaProject;
@@ -189,6 +192,19 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 <Code2 className={`h-3.5 w-3.5 ${tab === 'ide3d' ? 'text-violet-300' : ''}`} />
                 <span>02 · IDE Pro 3D</span>
               </button>
+              <button
+                type="button"
+                aria-pressed={tab === 'robotics'}
+                onClick={() => setTab('robotics')}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                  tab === 'robotics'
+                    ? 'bg-gradient-to-r from-emerald-500/25 to-cyan-400/15 text-white ring-1 ring-emerald-400/55'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Cpu className={`h-3.5 w-3.5 ${tab === 'robotics' ? 'text-emerald-300' : ''}`} />
+                <span>03 · Robotics &amp; WorldDiT</span>
+              </button>
             </nav>
 
             {/* Right Telemetry & Controls */}
@@ -276,10 +292,15 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 onSyncToStudioProject={onSyncToStudioProject}
                 onNotify={onNotify}
               />
-            ) : (
+            ) : tab === 'ide3d' ? (
               <IdePro3DStudio
                 geminiConfig={geminiConfig}
                 onSendToSiCad={handleSendFromIdeToCad}
+                onNotify={onNotify}
+              />
+            ) : (
+              <WorldDiTRoboticsStudio
+                geminiConfig={geminiConfig}
                 onNotify={onNotify}
               />
             )}

@@ -1125,6 +1125,11 @@ export const App: React.FC = () => {
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
         activeWorkshop={activeWorkshop}
+        analysis={analysis}
+        auditReport={auditReport}
+        geminiConfig={geminiConfig}
+        logCount={logs.length}
+        onOpenApiModal={() => setApiModalOpen(true)}
         onActivateSpark={handleActivateSpark}
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
         copilotOpen={copilotOpen}

@@ -93,7 +93,6 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0 }));
     return () => controller.abort();
   }, []);
-
   const handleImage = async (file?: File) => {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -306,7 +305,11 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               </label>
               <span className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/40 sm:inline-flex" aria-live="polite">
                 <span className={`h-1.5 w-1.5 rounded-full ${providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                {providerStatus ? (providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) actif(s)` : 'Mode local disponible') : 'Vérification IA…'}
+                {providerStatus
+                  ? providerStatus.configuredCount
+                    ? `${providerStatus.configuredCount} fournisseur(s) configuré(s)`
+                    : 'Aucun fournisseur configuré'
+                  : 'Vérification des fournisseurs…'}
               </span>
               <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label="Envoyer la consigne" title="Lancer SI-Spark · Entrée" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
