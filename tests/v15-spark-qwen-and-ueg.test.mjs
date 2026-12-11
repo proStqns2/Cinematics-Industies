@@ -51,10 +51,6 @@ test('UEG bus validates domain events and computes cycle-safe downstream invalid
 test('Qwen structured engine, image transport and local no-key policy are present', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src/engines/ai/qwenSparkEngine.ts'), 'utf8');
   assert.match(source, /SparkEnvelopeSchema/);
-  assert.match(source, /SparkMechanismDataSchema/);
-  assert.match(source, /SparkSystemDesignDataSchema/);
-  assert.match(source, /buildTransientProviderHeaders/);
-  assert.match(source, /preferredProvider: cfg.provider/);
   assert.match(source, /onStage/);
   assert.match(source, /requestRepair|repair/i);
   assert.match(source, /imageDataUrl/);
@@ -87,23 +83,6 @@ test('OpenRouter image payload goes through the server gateway and remains OpenA
   });
   assert.equal(result.ok, true);
   assert.equal(requestBody.messages[1].content[1].image_url.url, 'data:image/png;base64,aGVsbG8=');
-});
-
-test('OpenAI can be selected through the server-side router with a transient BYOK key', async () => {
-  let requestUrl = '';
-  let authorization = '';
-  const result = await llmGateway.routeLlmCompletion({
-    systemInstruction: 'JSON only', userPrompt: 'Return a small object.', expectJson: true,
-    preferredProvider: 'openai', transientKeys: { openai: 'test-openai-key' },
-    customFetchImpl: async (url, init) => {
-      requestUrl = String(url);
-      authorization = init.headers.Authorization;
-      return new Response(JSON.stringify({ choices: [{ message: { content: '{\"ok\":true}' } }] }), { status: 200 });
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.equal(requestUrl, 'https://api.openai.com/v1/chat/completions');
-  assert.equal(authorization, 'Bearer test-openai-key');
 });
 
 test('Ollama requires an explicit loopback server URL and never uses browser localhost', async () => {

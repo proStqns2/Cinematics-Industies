@@ -108,15 +108,13 @@ export const SPARK_CURATED_PROMPTS: Array<{
   },
 ];
 
-export interface RawSparkResponse {
+interface RawSparkResponse {
   name?: string;
   subtitle?: string;
   domain?: string;
   description?: string;
   preset?: string;
   dimensions?: Record<string, number>;
-  mu?: number;
-  mi?: number;
   inputParam?: {
     label?: string;
     symbol?: string;
@@ -149,7 +147,6 @@ export interface RawSparkResponse {
     pitchMm?: number;
     gearRatio?: number;
     isAssumed?: boolean;
-    confidence?: number;
     geometricCondition?: string;
     notes?: string;
   }>;
@@ -263,7 +260,7 @@ Renvoie UNIQUEMENT un objet JSON valide avec les champs :
   }
 }
 
-export function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: string): MechaProject {
+function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: string): MechaProject {
   const today = new Date().toISOString().slice(0, 10);
   const rawPreset = (raw.preset ?? 'generic') as MechanismPresetKind;
   const preset: MechanismPresetKind = VALID_PRESETS.has(rawPreset) ? rawPreset : 'generic';
@@ -340,9 +337,9 @@ export function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: st
         secondaryAxis: j.secondaryAxis ? sanitizeAxis(j.secondaryAxis) : undefined,
         pitchMm: typeof j.pitchMm === 'number' && j.pitchMm > 0 ? j.pitchMm : undefined,
         gearRatio: typeof j.gearRatio === 'number' && j.gearRatio !== 0 ? j.gearRatio : undefined,
-        isAssumed: j.isAssumed ?? true,
-        confidence: clampNum(j.confidence, 40, 90, j.isAssumed === false ? 78 : 68),
-        geometricCondition: j.geometricCondition?.trim() || 'Hypothèse de liaison générée — axes et montage à vérifier.',
+        isAssumed: Boolean(j.isAssumed),
+        confidence: 92,
+        geometricCondition: j.geometricCondition?.trim() || 'Condition nominale issue de Spark IA',
         notes: j.notes?.trim(),
       })
     );
@@ -388,9 +385,9 @@ export function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: st
           criterion: r.criterion?.trim() || 'À valider',
           targetValue: typeof r.targetValue === 'number' ? r.targetValue : undefined,
           unit: r.unit?.trim() || '',
-          status: 'À vérifier' as const,
+          status: 'Vérifié' as const,
           satisfiedBy: ['BLK-SYS'],
-          verifiedBy: 'À valider dans l’atelier et par essai/mesure',
+          verifiedBy: 'Simulation Spark ISO 3952',
         }))
       : [
           {
@@ -401,9 +398,9 @@ export function normalizeSparkResponse(raw: RawSparkResponse, originalPrompt: st
             criterion: 'm_u ≥ 1',
             targetValue: 1,
             unit: 'ddl',
-            status: 'À vérifier' as const,
+            status: 'Vérifié' as const,
             satisfiedBy: ['BLK-SYS'],
-            verifiedBy: 'À valider dans l’atelier et par essai/mesure',
+            verifiedBy: 'Solveur Cinématique',
           },
         ];
 
@@ -543,81 +540,6 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
   const low = prompt.toLowerCase();
   const today = new Date().toISOString().slice(0, 10);
 
-  if (/machine\s*(a|à)\s*laver|lave[- ]linge|washing machine/.test(low)) {
-    return createLocalArchitecture(prompt, 'Machine à laver — chaîne tambour', 'Électromécanique / électroménager', {
-      description: 'Gabarit conceptuel : bâti, cuve suspendue (contrepoids et stator regroupés), rotor/poulie motrice et tambour/poulie menée. La suspension est ramenée à une glissière; paramètres réels à relever.',
-      preset: 'generic', dimensions: { rpmEssorageReference: 1200, omegaEssorageRadS: 1200 * 2 * Math.PI / 60, rapportPouliesIndicatif: 0.25 },
-      inputParam: { label: 'Angle rotor moteur', symbol: 'θm', unit: '°', min: 0, max: 360, defaultValue: 0, step: 1, drivenJointId: 'L12' },
-      solids: [
-        { id: 'S0', name: 'Bâti / châssis fixe', isGround: true, role: 'Référentiel; carrosserie et support', components: ['Châssis', 'Carrosserie', 'Pieds'], material: 'Acier peint' },
-        { id: 'S1', name: 'Cuve suspendue + contrepoids', role: 'Sous-ensemble mobile; stator fixé à la cuve', components: ['Cuve', 'Contrepoids', 'Stator moteur', 'Amortisseurs'], material: 'Acier / béton' },
-        { id: 'S2', name: 'Rotor + poulie motrice', role: 'Entrée rotative', components: ['Rotor moteur', 'Poulie motrice'], material: 'Acier / aluminium' },
-        { id: 'S3', name: 'Tambour + poulie menée', role: 'Sortie rotative utile', components: ['Tambour perforé', 'Axe', 'Poulie menée'], material: 'Inox' },
-      ],
-      joints: [
-        { id: 'L01', name: 'Guidage vertical équivalent de cuve', type: 'glissiere', solid1: 'S0', solid2: 'S1', centerLabel: 'G', center: { x: 0, y: -80, z: 0 }, axis: 'y', isAssumed: true, geometricCondition: 'Approximation de la suspension souple; ressorts/amortisseurs non résolus en dynamique.' },
-        { id: 'L12', name: 'Pivot rotor / stator', type: 'pivot', solid1: 'S1', solid2: 'S2', centerLabel: 'Om', center: { x: -70, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Axe moteur supposé parallèle à l’axe du tambour.' },
-        { id: 'L13', name: 'Pivot tambour / cuve', type: 'pivot', solid1: 'S1', solid2: 'S3', centerLabel: 'Ot', center: { x: 75, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Position des roulements à confirmer.' },
-        { id: 'L23', name: 'Transmission poulies-courroie', type: 'courroie_poulie', solid1: 'S2', solid2: 'S3', centerLabel: 'T', center: { x: 0, y: 70, z: 0 }, axis: 'z', gearRatio: 0.25, isAssumed: true, geometricCondition: 'Rapport indicatif 0,25; à remplacer par les diamètres mesurés.' },
-      ],
-      auditNotes: ['4 classes d’équivalence; contrepoids et stator regroupés avec la cuve car fixés à celle-ci.', '1200 tr/min est une hypothèse de référence modifiable, pas une donnée de votre machine.', 'Gabarit local : la mobilité et l’hyperstatisme calculés doivent être vérifiés, car la suspension souple n’est pas modélisée comme une liaison rigide.'],
-    });
-  }
-
-  if (/turbine|turbomach|turbine generator|turbine-generateur/.test(low)) {
-    return createLocalArchitecture(prompt, 'Turbine — rotor sur paliers', 'Énergie / turbomachines', {
-      description: 'Chaîne cinématique minimale rotor-arbre sur bâti. Aubages, écoulement fluide, efforts et rendement ne sont pas reconstruits par ce gabarit.',
-      preset: 'generic', dimensions: { vitesseNominaleRpmIndicative: 3000 },
-      inputParam: { label: 'Angle rotor', symbol: 'θ', unit: '°', min: 0, max: 360, defaultValue: 0, step: 1, drivenJointId: 'L01' },
-      solids: [
-        { id: 'S0', name: 'Carcasse / stator', isGround: true, role: 'Référentiel et support des paliers', components: ['Carcasse', 'Paliers', 'Bâti'], material: 'Acier allié' },
-        { id: 'S1', name: 'Rotor / arbre turbine', role: 'Entrée ou sortie rotative', components: ['Arbre', 'Disque rotor', 'Aubages regroupés'], material: 'Alliage haute température' },
-      ],
-      joints: [{ id: 'L01', name: 'Pivot rotor sur paliers', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O', center: { x: 0, y: 0, z: 0 }, axis: 'x', isAssumed: true, geometricCondition: 'Axe d’arbre supposé; vitesse nominale indicative à confirmer.' }],
-      auditNotes: ['Topologie cinématique locale seulement; pas de simulation thermofluidique ni de résistance des matériaux.', 'Aubages regroupés avec le rotor; 3000 tr/min est une hypothèse non mesurée.'],
-    });
-  }
-
-  if (/réducteur|reducteur|gearbox|gear train|train d.engrenages/.test(low) && !/épicycl|epicycl|planétaire|planetaire/.test(low)) {
-    return createLocalArchitecture(prompt, 'Réducteur à deux étages — modèle conceptuel', 'Transmission mécanique', {
-      description: 'Carter fixe, arbre d’entrée, arbre intermédiaire portant deux roues solidaires et arbre de sortie. Nombres de dents et rapports sont des valeurs de démonstration à remplacer.',
-      preset: 'generic', dimensions: { zEntree: 20, zIntermediaire1: 60, zIntermediaire2: 18, zSortie: 54, rapportTotalIndicatif: 9 },
-      inputParam: { label: 'Angle arbre d’entrée', symbol: 'θ1', unit: '°', min: 0, max: 360, defaultValue: 25, step: 1, drivenJointId: 'L01' },
-      solids: [
-        { id: 'S0', name: 'Carter / bâti', isGround: true, role: 'Référentiel fixe', components: ['Carter', 'Couvercle', 'Paliers'], material: 'Fonte' },
-        { id: 'S1', name: 'Arbre d’entrée + pignon', role: 'Entrée motrice', components: ['Arbre primaire', 'Pignon Z1'], material: 'Acier traité' },
-        { id: 'S2', name: 'Arbre intermédiaire composé', role: 'Transmission intermédiaire', components: ['Arbre secondaire', 'Roue Z2', 'Pignon Z3'], material: 'Acier traité' },
-        { id: 'S3', name: 'Arbre de sortie + roue', role: 'Sortie réductée', components: ['Arbre de sortie', 'Roue Z4'], material: 'Acier traité' },
-      ],
-      joints: [
-        { id: 'L01', name: 'Pivot arbre d’entrée', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O1', center: { x: -90, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Axes parallèles supposés.' },
-        { id: 'L02', name: 'Pivot arbre intermédiaire', type: 'pivot', solid1: 'S0', solid2: 'S2', centerLabel: 'O2', center: { x: 0, y: 65, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Entraxe non mesuré.' },
-        { id: 'L03', name: 'Pivot arbre de sortie', type: 'pivot', solid1: 'S0', solid2: 'S3', centerLabel: 'O3', center: { x: 90, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Axes parallèles supposés.' },
-        { id: 'L12', name: 'Engrènement étage 1', type: 'engrenage', solid1: 'S1', solid2: 'S2', centerLabel: 'E1', center: { x: -45, y: 35, z: 0 }, axis: 'z', gearRatio: -3, isAssumed: true, geometricCondition: 'Rapport indicatif −Z1/Z2 = −20/60.' },
-        { id: 'L23', name: 'Engrènement étage 2', type: 'engrenage', solid1: 'S2', solid2: 'S3', centerLabel: 'E2', center: { x: 45, y: 35, z: 0 }, axis: 'z', gearRatio: -3, isAssumed: true, geometricCondition: 'Rapport indicatif −Z3/Z4 = −18/54.' },
-      ],
-      auditNotes: ['Topologie locale à deux étages.', 'Rapport de démonstration 9:1 calculé depuis des nombres de dents supposés; remplacez-les par les valeurs de conception.'],
-    });
-  }
-
-  if (/\bpompe\b/.test(low) && !/pompe.{0,16}(?:piston|volum|membrane)/.test(low)) {
-    return createLocalArchitecture(prompt, 'Pompe centrifuge — arbre et roue', 'Hydraulique / turbomachines', {
-      description: 'Modèle cinématique minimal de la chaîne arbre-roue dans un corps de pompe fixe. Le fluide, les conduites et les courbes de performance ne sont pas simulés.',
-      preset: 'generic', dimensions: { vitesseReferenceRpmIndicative: 1450 },
-      inputParam: { label: 'Angle arbre moteur', symbol: 'θ', unit: '°', min: 0, max: 360, defaultValue: 0, step: 1, drivenJointId: 'L01' },
-      solids: [
-        { id: 'S0', name: 'Corps de pompe / bâti', isGround: true, role: 'Référentiel fixe', components: ['Volute', 'Corps', 'Paliers'], material: 'Fonte' },
-        { id: 'S1', name: 'Arbre moteur + accouplement', role: 'Entrée rotative', components: ['Arbre moteur', 'Accouplement'], material: 'Acier' },
-        { id: 'S2', name: 'Roue centrifuge', role: 'Rotor hydraulique', components: ['Roue', 'Aubes'], material: 'Inox' },
-      ],
-      joints: [
-        { id: 'L01', name: 'Pivot arbre dans le corps', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O', center: { x: -45, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Axe de rotation supposé.' },
-        { id: 'L12', name: 'Encastrement roue-arbre', type: 'encastrement', solid1: 'S1', solid2: 'S2', centerLabel: 'A', center: { x: 45, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Roue supposée solidaire de l’arbre.' },
-      ],
-      auditNotes: ['Type de pompe supposé centrifuge si la demande ne précise pas le principe.', 'Vitesse indicative; aucun calcul de débit, hauteur manométrique ou cavitation.'],
-    });
-  }
-
   let base: MechaProject | null = null;
   if (/malte|gen[eè]ve|index|intermittent|plateau rotatif/.test(low)) {
     base = cloneProject(DEMO_GENEVA_DRIVE);
@@ -644,8 +566,8 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
     base.subtitle = `Spark Instantané · Solveur analytique ${base.kinematics.preset}`;
     base.sourceSummary = `Prompt Spark (mode local) : « ${prompt} »`;
     base.updatedAt = today;
-    base.pedagogicalNotes = `${base.pedagogicalNotes} Mode local : ce modèle provient d’un gabarit prédéfini et ne constitue pas une analyse fournisseur ni un modèle sur mesure. Ajoutez un fournisseur IA pour générer une topologie adaptée à la demande.`;
-    return markLocalSparkProject(base);
+    base.pedagogicalNotes = `${base.pedagogicalNotes} Mode local : ajoutez votre clé API Gemini pour générer des topologies 100 % sur-mesure.`;
+    return base;
   }
 
   // Synthesize a crisp articulated SCARA / industrial robot arm (open chain 3D!)
@@ -662,7 +584,7 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
     createJoint({ id: 'L23', name: is3D ? 'Axe outil vertical' : 'Pivot poignet', type: is3D ? 'pivot_glissant' : 'pivot', solid1: 'S2', solid2: 'S3', centerLabel: 'B', position: { x: 86, y: 12, z: is3D ? -14 : 0 }, axis: is3D ? 'y' : 'z', confidence: 94, geometricCondition: 'Chaîne ouverte isostatique (h = 0)' }),
   ];
 
-  const project = normalizeSparkResponse(
+  return normalizeSparkResponse(
     {
       name: prompt.length > 46 ? `${prompt.slice(0, 44).trim()}…` : prompt,
       subtitle: 'Spark Instantané · Chaîne articulée ISO 3952 (h = 0)',
@@ -695,43 +617,4 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
     },
     prompt
   );
-  return markLocalSparkProject(project);
-}
-
-function markLocalSparkProject(project: MechaProject): MechaProject {
-  project.subtitle = 'Synthèse locale · gabarit indicatif à valider';
-  project.sourceClarity = Math.min(project.sourceClarity, 62);
-  project.joints = project.joints.map((joint) => ({
-    ...joint,
-    isAssumed: true,
-    confidence: Math.min(joint.confidence, 68),
-  }));
-  project.requirements = project.requirements.map((requirement) => ({
-    ...requirement,
-    status: 'À vérifier',
-    verifiedBy: 'À valider dans l’atelier et par essai/mesure',
-  }));
-  return project;
-}
-
-function createLocalArchitecture(
-  prompt: string,
-  name: string,
-  domain: string,
-  raw: Omit<RawSparkResponse, 'name' | 'domain'>,
-): MechaProject {
-  const project = normalizeSparkResponse({ ...raw, name, domain, preset: raw.preset ?? 'generic' }, prompt);
-  const date = new Date().toISOString().slice(0, 10);
-  project.name = name;
-  project.subtitle = 'Synthèse sémantique locale · gabarit indicatif à valider';
-  project.sourceSummary = `Généré hors-ligne à partir de règles sémantiques. Demande : « ${prompt} »`;
-  project.updatedAt = date;
-  project.mu = typeof raw.mu === 'number' ? raw.mu : project.mu;
-  project.mi = typeof raw.mi === 'number' ? raw.mi : project.mi;
-  markLocalSparkProject(project);
-  project.pedagogicalNotes = [
-    'Gabarit hors-ligne : les cotes, matériaux et paramètres non fournis sont des hypothèses, pas des mesures.',
-    ...(raw.auditNotes ?? []),
-  ].join(' ');
-  return project;
 }

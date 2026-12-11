@@ -236,14 +236,12 @@ export const App: React.FC = () => {
     const path = window.location.pathname.replace(/\/$/, '') || '/';
     if (path === '/sysml-advanced') return 'sysml-advanced';
     if (path === '/si-cad') return 'si-cad';
-    if (path === '/si-simlab') return 'modeling';
     if (path === '/settings') return 'settings';
     return 'home';
   });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
       const path = window.location.pathname.replace(/\/$/, '') || '/';
-      if (path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
       setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
@@ -962,7 +960,7 @@ export const App: React.FC = () => {
   const [sparkInitialMode, setSparkInitialMode] = useState<SparkStudioMode>('forge');
   const [sparkModeToken, setSparkModeToken] = useState(0);
   const [sparkCliPrompt, setSparkCliPrompt] = useState('');
-  const [modelingTab, setModelingTab] = useState<AdvancedModelingTab>('simlab');
+  const [modelingTab, setModelingTab] = useState<AdvancedModelingTab>('sicad');
   const [modelingTabToken, setModelingTabToken] = useState(0);
   const {
     isSparkTheme,
@@ -1005,11 +1003,10 @@ export const App: React.FC = () => {
   );
 
   const handleOpenAdvancedModeling = useCallback(
-    (tab: AdvancedModelingTab = 'simlab') => {
-      const nextPath = tab === 'simlab' ? '/si-simlab' : '/';
-      if (window.location.pathname !== nextPath) window.history.pushState({ workspace: 'modeling', tab }, '', nextPath);
-      restoreStudioTheme(false, tab === 'simlab' ? 'modeling' : 'modeling');
-      triggerPageTransition('modeling', activeWorkshop);
+    (tab: AdvancedModelingTab = 'sicad') => {
+      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'modeling' }, '', '/');
+      restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
+      triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
       setModelingTabToken((n) => n + 1);
       setActiveWorkshop('modeling');
@@ -1019,15 +1016,8 @@ export const App: React.FC = () => {
 
   const handleOpenSparkMode = useCallback(
     (mode: SparkStudioMode) => {
-      if (mode === 'ide3d') {
-        handleOpenAdvancedModeling('ide3d');
-        return;
-      }
-      if (mode === 'sicad') {
-        if (window.location.pathname !== '/si-cad') window.history.pushState({ workspace: 'si-cad' }, '', '/si-cad');
-        triggerPageTransition('si-cad', activeWorkshop);
-        restoreStudioTheme(false, 'si-cad');
-        setActiveWorkshop('si-cad');
+      if (mode === 'sicad' || mode === 'ide3d') {
+        handleOpenAdvancedModeling(mode);
         return;
       }
       if (window.location.pathname !== '/') window.history.pushState({ workspace: 'spark' }, '', '/');
@@ -1036,7 +1026,7 @@ export const App: React.FC = () => {
       setSparkModeToken((n) => n + 1);
       setActiveWorkshop('spark');
     },
-    [activeWorkshop, handleOpenAdvancedModeling, restoreStudioTheme, triggerPageTransition]
+    [activeWorkshop, handleOpenAdvancedModeling, triggerPageTransition]
   );
 
   const handleActivateSpark = useCallback(() => {
@@ -1135,11 +1125,6 @@ export const App: React.FC = () => {
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
         activeWorkshop={activeWorkshop}
-        analysis={analysis}
-        auditReport={auditReport}
-        geminiConfig={geminiConfig}
-        logCount={logs.length}
-        onOpenApiModal={() => setApiModalOpen(true)}
         onActivateSpark={handleActivateSpark}
         onOpenAdvancedModeling={handleOpenAdvancedModeling}
         copilotOpen={copilotOpen}

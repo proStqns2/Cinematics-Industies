@@ -512,75 +512,148 @@ function buildDeterministicCadCopilot(req) {
   const p = req.prompt.toLowerCase();
   const analysis = analyzeCadAssemblyServer(req.parts, req.mates);
   const ops = [];
-  const stamp = Date.now().toString(36);
-  const add = (name, kind, materialId, position, dimensions, rationale = '') => ops.push({
-    id: `op-${stamp}-${ops.length + 1}`, tool: 'add_part', title: name, rationale,
-    payload: { name, kind, materialId, position, dimensions },
-  });
-  const mate = (partA, partB, type = 'coaxial') => ops.push({ id: `mate-${stamp}-${ops.length + 1}`, tool: 'add_mate', title: `${type} · ${partA} / ${partB}`, rationale: 'Contrainte d’assemblage indicative à résoudre dans le workbench.', payload: { partA, partB, type } });
+  const nextIdx = req.parts.length + 1;
 
-  if (/audit|auditer|analyse.*sc[eè]ne|inspect.*sc[eè]ne/.test(p)) {
-    ops.push({ id: `audit-${stamp}`, tool: 'audit_note', title: 'Audit des maillages locaux requis', rationale: 'Les mesures géométriques doivent être calculées sur les objets actuellement chargés.', payload: { note: 'Résultat local à compléter par les diagnostics de scène.' } });
-  } else if (/lave[- ]linge|machine\s*(a|à)\s*laver|washing machine/.test(p)) {
-    add('Flanc gauche de châssis', 'chamfer_block', 'steel_s235', [-288, 410, 0], { width: 24, height: 820, depth: 560, chamferMm: 1 });
-    add('Flanc droit de châssis', 'chamfer_block', 'steel_s235', [288, 410, 0], { width: 24, height: 820, depth: 560, chamferMm: 1 });
-    add('Traverse supérieure', 'chamfer_block', 'steel_s235', [0, 808, 0], { width: 600, height: 24, depth: 560, chamferMm: 1 });
-    add('Socle du châssis', 'chamfer_block', 'steel_s235', [0, 18, 0], { width: 600, height: 36, depth: 560 });
-    add('Cuve étanche Ø510', 'tube_bore', 'abs_polymer', [0, 455, 5], { radius: 255, innerRadius: 235, height: 330 });
-    add('Tambour perforé inox Ø460', 'tube_bore', 'inox_316l', [0, 455, 12], { radius: 230, innerRadius: 215, height: 300 });
-    add('Arbre Ø30', 'cylinder_shaft', 'steel_42crmo4', [0, 455, -190], { radius: 15, height: 260 });
-    add('Poulie menée Ø280', 'spur_gear', 'alu_6061', [0, 455, -225], { radius: 140, innerRadius: 15, height: 16, teeth: 56, moduleMm: 5 });
-    add('Moteur électrique sous cuve', 'extrude_box', 'steel_s235', [-175, 265, -215], { width: 150, height: 120, depth: 190 });
-    add('Contrepoids', 'chamfer_block', 'steel_s235', [175, 650, 20], { width: 190, height: 105, depth: 75 });
-    add('Ressort supérieur gauche', 'cylinder_shaft', 'steel_s235', [-180, 740, 0], { radius: 16, height: 115 });
-    add('Ressort supérieur droit', 'cylinder_shaft', 'steel_s235', [180, 740, 0], { radius: 16, height: 115 });
-    mate('Cuve étanche Ø510', 'Tambour perforé inox Ø460');
-    mate('Tambour perforé inox Ø460', 'Arbre Ø30', 'iso_pivot');
-  } else if (/r[eé]ducteur|gearbox|engrenage|pignon/.test(p)) {
-    add('Carter inférieur', 'chamfer_block', 'steel_s235', [0, -55, 0], { width: 230, height: 28, depth: 150 });
-    add('Arbre d’entrée', 'cylinder_shaft', 'steel_42crmo4', [-48, 0, 0], { radius: 12, height: 150 });
-    add('Pignon entrée Z20 m2.5', 'spur_gear', 'steel_42crmo4', [-48, 0, 0], { radius: 25, innerRadius: 12, height: 18, teeth: 20, moduleMm: 2.5 });
-    add('Arbre intermédiaire', 'cylinder_shaft', 'steel_42crmo4', [27, 0, 0], { radius: 15, height: 150 });
-    add('Roue menée Z60 m2.5', 'spur_gear', 'steel_42crmo4', [27, 0, 0], { radius: 75, innerRadius: 15, height: 20, teeth: 60, moduleMm: 2.5 });
-    add('Pignon secondaire Z18 m2', 'spur_gear', 'steel_42crmo4', [27, 0, 48], { radius: 18, innerRadius: 15, height: 18, teeth: 18, moduleMm: 2 });
-    add('Arbre de sortie', 'cylinder_shaft', 'steel_42crmo4', [91, 0, 48], { radius: 15, height: 150 });
-    add('Roue sortie Z54 m2', 'spur_gear', 'steel_42crmo4', [91, 0, 48], { radius: 54, innerRadius: 15, height: 22, teeth: 54, moduleMm: 2 });
-    add('Couvercle de carter', 'chamfer_block', 'steel_s235', [0, 65, 0], { width: 230, height: 20, depth: 150 });
-    mate('Arbre d’entrée', 'Pignon entrée Z20 m2.5');
-    mate('Arbre intermédiaire', 'Roue menée Z60 m2.5');
-    mate('Arbre de sortie', 'Roue sortie Z54 m2');
-  } else if (/pompe/.test(p)) {
-    add('Socle pompe', 'chamfer_block', 'steel_s235', [0, -55, 0], { width: 260, height: 24, depth: 150 });
-    add('Corps volute simplifié', 'tube_bore', 'steel_s235', [0, 0, 0], { radius: 105, innerRadius: 45, height: 70 });
-    add('Roue hydraulique', 'spur_gear', 'inox_316l', [0, 0, 0], { radius: 82, innerRadius: 12, height: 24, teeth: 12, moduleMm: 6 });
-    add('Arbre moteur', 'cylinder_shaft', 'steel_42crmo4', [0, 0, -95], { radius: 12, height: 180 });
-    add('Bride aspiration', 'flange_ring', 'inox_316l', [0, 0, 80], { radius: 58, innerRadius: 34, height: 14, boltCount: 4 });
-    add('Bride refoulement', 'flange_ring', 'inox_316l', [90, 0, 0], { radius: 45, innerRadius: 25, height: 14, boltCount: 4 });
-    add('Moteur électrique', 'extrude_box', 'steel_s235', [0, -20, -190], { width: 110, height: 135, depth: 130 });
-    add('Accouplement élastomère', 'cylinder_shaft', 'abs_polymer', [0, 0, -75], { radius: 25, height: 35 });
+  if (p.includes('engrenage') || p.includes('pignon') || p.includes('gear') || p.includes('reducteur') || p.includes('réducteur')) {
+    ops.push({
+      id: `op-gear-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: 'Ajouter un pignon droit ISO (Z=18, m=2.5 mm)',
+      rationale: 'Engrenage généré en mode analytique local d’après le prompt.',
+      payload: {
+        name: `Pignon Z18 #${nextIdx}`,
+        kind: 'spur_gear',
+        materialId: 'steel_42crmo4',
+        position: [0, 22, 0],
+        dimensions: { width: 50, height: 18, depth: 50, radius: 22.5, innerRadius: 8, teeth: 18, moduleMm: 2.5, chamferMm: 1, boltCount: 0 },
+      },
+    });
+    if (p.includes('reducteur') || p.includes('réducteur') || p.includes('roue') || p.includes('train')) {
+      ops.push({
+        id: `op-wheel-${Date.now().toString(36)}`,
+        tool: 'add_part',
+        title: 'Ajouter une roue menée ISO (Z=32, entraxe 62.5 mm)',
+        rationale: 'Entraxe exact a = m·(Z₁+Z₂)/2 = 2.5×50/2 = 62.5 mm.',
+        payload: {
+          name: `Roue Z32 #${nextIdx + 1}`,
+          kind: 'spur_gear',
+          materialId: 'steel_42crmo4',
+          position: [62.5, 22, 0],
+          dimensions: { width: 85, height: 18, depth: 85, radius: 40, innerRadius: 10, teeth: 32, moduleMm: 2.5, chamferMm: 1, boltCount: 0 },
+        },
+      });
+    }
+  } else if (p.includes('bride') || p.includes('flasque') || p.includes('flange')) {
+    ops.push({
+      id: `op-flange-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: 'Ajouter une bride percée Ø92 mm (6 perçages)',
+      rationale: 'Bride normalisée prête pour assemblage coaxial.',
+      payload: {
+        name: `Bride Ø92 #${nextIdx}`,
+        kind: 'flange_ring',
+        materialId: 'inox_316l',
+        position: [0, 10, 0],
+        dimensions: { width: 92, height: 14, depth: 92, radius: 46, innerRadius: 18, teeth: 20, moduleMm: 2, chamferMm: 1.5, boltCount: 6 },
+      },
+    });
+  } else if (p.includes('arbre') || p.includes('axe') || p.includes('shaft')) {
+    ops.push({
+      id: `op-shaft-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: 'Ajouter un arbre cylindrique Ø20 × 110 mm',
+      rationale: 'Arbre de transmission en acier allié 42CrMo4.',
+      payload: {
+        name: `Arbre Ø20 #${nextIdx}`,
+        kind: 'cylinder_shaft',
+        materialId: 'steel_42crmo4',
+        position: [0, 55, 0],
+        dimensions: { width: 20, height: 110, depth: 20, radius: 10, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 1, boltCount: 0 },
+      },
+    });
+  } else if (p.includes('poulie') || p.includes('pulley') || p.includes('courroie')) {
+    ops.push({
+      id: `op-pulley-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: 'Ajouter une poulie à gorge Ø68 mm (Aluminium 6061-T6)',
+      rationale: 'Pièce de révolution légère optimisant l’inertie.',
+      payload: {
+        name: `Poulie Ø68 #${nextIdx}`,
+        kind: 'revolve_pulley',
+        materialId: 'alu_6061',
+        position: [0, 26, 0],
+        dimensions: { width: 68, height: 22, depth: 68, radius: 34, innerRadius: 9, teeth: 20, moduleMm: 2, chamferMm: 1.5, boltCount: 0 },
+      },
+    });
+  } else if (p.includes('masse') || p.includes('alléger') || p.includes('alleger') || p.includes('optimis')) {
+    const heavy = req.parts.find((x) => !x.suppressed && x.densityKgM3 > 4000);
+    if (heavy) {
+      ops.push({
+        id: `op-mass-${Date.now().toString(36)}`,
+        tool: 'optimize_mass',
+        title: `Convertir « ${heavy.name} » en Aluminium 6061-T6 (−65 % masse)`,
+        rationale: `Passage de ρ=${heavy.densityKgM3} à 2700 kg/m³ sans modifier l’encombrement.`,
+        payload: { partId: heavy.id, materialId: 'alu_6061' },
+      });
+    } else {
+      ops.push({
+        id: `op-note-${Date.now().toString(36)}`,
+        tool: 'audit_note',
+        title: 'Toutes les pièces actives utilisent déjà des alliages légers',
+        rationale: `Masse totale actuelle : ${analysis.totalMassKg.toFixed(3)} kg (${analysis.totalVolumeCm3} cm³).`,
+        payload: { note: 'Envisagez des perçages d’allègement ou une structure en L.' },
+      });
+    }
+  } else if (p.includes('equerre') || p.includes('équerre') || p.includes('support') || p.includes('bracket')) {
+    ops.push({
+      id: `op-bracket-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: 'Ajouter une équerre support en L (70×65×42 mm)',
+      rationale: 'Support mécanique rigide en Aluminium 6061-T6.',
+      payload: {
+        name: `Équerre Support #${nextIdx}`,
+        kind: 'bracket_l',
+        materialId: 'alu_6061',
+        position: [0, 32.5, 0],
+        dimensions: { width: 70, height: 65, depth: 42, radius: 20, innerRadius: 6, teeth: 20, moduleMm: 2, chamferMm: 2, boltCount: 4 },
+      },
+    });
   } else {
-    add('Bâti / support principal', 'chamfer_block', 'steel_s235', [0, 0, 0], { width: 180, height: 28, depth: 120 }, 'Gabarit structural à adapter, non dimensionné par une source externe.');
-    add('Arbre ou axe fonctionnel', 'cylinder_shaft', 'steel_42crmo4', [0, 50, 0], { radius: 16, height: 110 });
-    add('Flasque interface', 'flange_ring', 'inox_316l', [0, 0, 50], { radius: 48, innerRadius: 16, height: 12 });
-    add('Support secondaire gauche', 'bracket_l', 'alu_6061', [-65, 45, 0], { width: 36, height: 90, depth: 70 });
-    add('Support secondaire droit', 'bracket_l', 'alu_6061', [65, 45, 0], { width: 36, height: 90, depth: 70 });
-    add('Entretoise', 'cylinder_shaft', 'steel_s235', [65, 45, 0], { radius: 18, height: 70 });
-    add('Couvercle / protection', 'chamfer_block', 'abs_polymer', [0, 82, 0], { width: 140, height: 12, depth: 90 });
-    mate('Arbre ou axe fonctionnel', 'Flasque interface');
+    ops.push({
+      id: `op-block-${Date.now().toString(36)}`,
+      tool: 'add_part',
+      title: `Ajouter un bloc chanfreiné usiné #${nextIdx} (80×28×54 mm)`,
+      rationale: 'Base prismatique paramétrique générée localement — ajustez les cotes dans l’inspecteur.',
+      payload: {
+        name: `Bâti Usiné #${nextIdx}`,
+        kind: 'chamfer_block',
+        materialId: 'alu_6061',
+        position: [0, 14, 0],
+        dimensions: { width: 80, height: 28, depth: 54, radius: 24, innerRadius: 8, teeth: 20, moduleMm: 2, chamferMm: 3, boltCount: 4 },
+      },
+    });
   }
 
-  const isAudit = /audit|auditer|analyse.*sc[eè]ne|inspect.*sc[eè]ne/.test(p);
   return {
-    summary: isAudit
-      ? `Audit local disponible (${analysis.activePartsCount} pièce(s), ${analysis.totalMassKg.toFixed(3)} kg, ${analysis.interferences.length} interférence(s) heuristique(s)). Les mesures restent attachées aux géométries chargées.`
-      : `Synthèse CAO locale terminée : ${ops.filter((operation) => operation.tool === 'add_part').length} composants multi-pièces et ${ops.filter((operation) => operation.tool === 'add_mate').length} intentions de montage. Les dimensions non fournies sont des hypothèses à valider.`,
-    confirmedFacts: req.parts.length ? [`Masse intégrée depuis les pièces transmises : ${analysis.totalMassKg.toFixed(3)} kg · Volume ${analysis.totalVolumeCm3} cm³`] : [],
-    assumptions: [
-      'Les cotes proposées sont des hypothèses de conception en millimètres; elles ne sont pas mesurées.',
-      req.imageBase64 ? 'Image jointe; une interprétation visuelle requiert un fournisseur/worker vision compatible.' : 'Aucune analyse d’image effectuée par la synthèse locale.',
-      'Maillages paramétriques de pré-conception, non B-Rep certifié; contrôler les contraintes et la sécurité.',
+    summary: `Analyse locale SI-CAD terminée (${analysis.activePartsCount} pièce(s), ${analysis.totalMassKg.toFixed(3)} kg, ${analysis.interferences.length} interférence(s)). ${ops.length} opération(s) validée(s) par Zod proposée(s) — approuvez pour modifier la scène.`,
+    confirmedFacts: [
+      `Masse calculée : ${analysis.totalMassKg.toFixed(3)} kg · Volume : ${analysis.totalVolumeCm3} cm³`,
+      `Centre de gravité : (${analysis.centerOfGravityMm.join(', ')}) mm`,
+      `Grübler 3D : γ=${analysis.grubler.gamma}, m=${analysis.grubler.estimatedMobility}, h=${analysis.grubler.hyperstatism3D}`,
     ],
-    warnings: analysis.interferences.map((hit) => `${hit.severity === 'collision' ? 'Collision AABB candidate' : 'Contact'} : ${hit.partAName} ↔ ${hit.partBName} (${hit.penetrationMm} mm).`),
+    assumptions: [
+      'Cotes exprimées en millimètres (mm), gravité orientée selon −Y.',
+      req.imageBase64
+        ? 'Image reçue : connectez GEMINI_API_KEY (serveur ou BYOK) pour l’analyse Vision multimodale complète.'
+        : 'Aucune clé API externe active — synthèse géométrique déterministe locale utilisée.',
+    ],
+    warnings:
+      analysis.interferences.length > 0
+        ? analysis.interferences.map(
+            (hit) =>
+              `${hit.severity === 'collision' ? 'Collision' : 'Contact'} : ${hit.partAName} ↔ ${hit.partBName} (pénétration ${hit.penetrationMm} mm, ${hit.overlapVolumeCm3} cm³).`
+          )
+        : ['Audit heuristique uniquement — non équivalent à une vérification éléments finis (FEA) certifiée.'],
     proposedOperations: ops,
   };
 }

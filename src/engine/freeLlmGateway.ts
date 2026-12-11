@@ -47,7 +47,6 @@ export interface FreeLlmRouteResult {
 
 export const PROVIDER_HEADER_MAP: Record<string, string> = {
   gemini: 'x-gemini-key',
-  openai: 'x-openai-key',
   groq: 'x-groq-key',
   openrouter: 'x-openrouter-key',
   cerebras: 'x-cerebras-key',
@@ -82,21 +81,6 @@ export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
     supportsJson: true,
     supportsVision: true,
     priority: 1,
-    serverConfigured: false,
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI API',
-    protocol: 'openai-compat',
-    envKey: 'OPENAI_API_KEY',
-    baseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
-    fallbackModels: ['gpt-4o-mini', 'gpt-4.1-mini'],
-    freeQuotaNote: 'BYOK · facturation selon le compte OpenAI',
-    signupUrl: 'https://platform.openai.com/api-keys',
-    supportsJson: true,
-    supportsVision: true,
-    priority: 2,
     serverConfigured: false,
   },
   {

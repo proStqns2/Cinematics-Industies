@@ -128,7 +128,7 @@ export interface SIStudioStoreState {
 
   // Navigation & UI context mirrored from App shell
   activeWorkshop: WorkshopId;
-  modelingTab: 'simlab' | 'ide3d';
+  modelingTab: 'sicad' | 'ide3d';
   selectedSolidId: string | null;
   selectedJointId: string | null;
 
@@ -190,7 +190,7 @@ export interface SIStudioStoreState {
 
   // Navigation, Room, Cloud & Telemetry
   setActiveWorkshop: (workshop: WorkshopId) => void;
-  setModelingTab: (tab: 'simlab' | 'ide3d') => void;
+  setModelingTab: (tab: 'sicad' | 'ide3d') => void;
   setSelection: (solidId: string | null, jointId: string | null) => void;
   setCloudContext: (ctx: {
     userId?: string | null;
@@ -286,7 +286,7 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
       lastFmdSolve: null,
 
       activeWorkshop: 'home',
-      modelingTab: 'simlab',
+      modelingTab: 'sicad',
       selectedSolidId: null,
       selectedJointId: null,
 

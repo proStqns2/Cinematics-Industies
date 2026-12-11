@@ -46,64 +46,6 @@ function roundedBox(width: number, height: number, depth: number, bevel: number,
   return geometry;
 }
 
-function tubeGeometry(radius: number, innerRadius: number, depth: number): THREE.BufferGeometry {
-  const outer = Math.max(1, radius);
-  const inner = Math.min(outer - 0.25, Math.max(0, innerRadius));
-  if (inner <= 0) return new THREE.CylinderGeometry(outer, outer, depth, 48, 1);
-  const shape = new THREE.Shape();
-  shape.absarc(0, 0, outer, 0, Math.PI * 2, false);
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, inner, 0, Math.PI * 2, true);
-  shape.holes.push(hole);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
-  geometry.translate(0, 0, -depth / 2);
-  return geometry;
-}
-
-function gearGeometry(teeth: number, moduleMm: number, bore: number, thickness: number): THREE.BufferGeometry {
-  const count = Math.max(6, Math.min(120, Math.round(teeth)));
-  const pitch = count * Math.max(0.5, moduleMm) / 2;
-  const root = Math.max(1, pitch - 1.25 * moduleMm);
-  const outer = pitch + moduleMm;
-  const shape = new THREE.Shape();
-  for (let tooth = 0; tooth < count; tooth += 1) {
-    const a = tooth / count * Math.PI * 2;
-    const points: Array<[number, number]> = [[root, a], [outer, a + 0.18 / count * Math.PI * 2], [outer, a + 0.42 / count * Math.PI * 2], [root, a + 0.58 / count * Math.PI * 2], [root, a + Math.PI / count]];
-    for (let i = 0; i < points.length; i += 1) {
-      const [r, angle] = points[i]; const x = r * Math.cos(angle); const y = r * Math.sin(angle);
-      if (tooth === 0 && i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
-    }
-  }
-  shape.closePath();
-  if (bore > 0) { const hole = new THREE.Path(); hole.absarc(0, 0, Math.min(bore, root * 0.8), 0, Math.PI * 2, true); shape.holes.push(hole); }
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: Math.max(1, thickness), bevelEnabled: false, curveSegments: 4 });
-  geometry.translate(0, 0, -thickness / 2);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function springGeometry(radius: number, height: number, wireRadius: number, pitch: number): THREE.BufferGeometry {
-  const turns = Math.max(2, height / Math.max(2, pitch));
-  const points: THREE.Vector3[] = [];
-  const samples = Math.ceil(turns * 24);
-  for (let i = 0; i <= samples; i += 1) {
-    const t = i / samples; const angle = t * turns * Math.PI * 2;
-    points.push(new THREE.Vector3(Math.cos(angle) * radius, (t - 0.5) * height, Math.sin(angle) * radius));
-  }
-  const curve = new THREE.CatmullRomCurve3(points);
-  return new THREE.TubeGeometry(curve, samples, Math.max(1, wireRadius), 8, false);
-}
-
-function bracketGeometry(width: number, height: number, depth: number): THREE.BufferGeometry {
-  const thickness = Math.min(width, height) * 0.22;
-  const shape = new THREE.Shape();
-  shape.moveTo(-width / 2, -height / 2); shape.lineTo(width / 2, -height / 2); shape.lineTo(width / 2, -height / 2 + thickness);
-  shape.lineTo(-width / 2 + thickness, -height / 2 + thickness); shape.lineTo(-width / 2 + thickness, height / 2);
-  shape.lineTo(-width / 2, height / 2); shape.closePath();
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 4 });
-  geometry.translate(0, 0, -depth / 2); return geometry;
-}
-
 function baseGeometry(object: CadObject): THREE.BufferGeometry {
   if (object.kind === 'mesh' && object.meshPositions) {
     const geometry = new THREE.BufferGeometry();
@@ -111,18 +53,15 @@ function baseGeometry(object: CadObject): THREE.BufferGeometry {
     geometry.computeVertexNormals();
     return geometry;
   }
-  const bevel = object.modifiers.find((modifier) => modifier.kind === 'bevel' && modifier.enabled)?.width ?? object.parameters.chamferMm ?? 0;
+  const bevel = object.modifiers.find((modifier) => modifier.kind === 'bevel' && modifier.enabled)?.width ?? 0;
   const bevelSegments = object.modifiers.find((modifier) => modifier.kind === 'bevel' && modifier.enabled)?.segments ?? 3;
   if (object.kind === 'box') {
     return roundedBox(object.parameters.width, object.parameters.height, object.parameters.depth, bevel, bevelSegments);
   }
   if (object.kind === 'cylinder') {
-    return new THREE.CylinderGeometry(object.parameters.radius, object.parameters.radius, object.parameters.height, object.parameters.segments, 1);
+    const geometry = new THREE.CylinderGeometry(object.parameters.radius, object.parameters.radius, object.parameters.height, object.parameters.segments, 1);
+    return geometry;
   }
-  if (object.kind === 'tube') return tubeGeometry(object.parameters.radius, object.parameters.innerRadius, object.parameters.height);
-  if (object.kind === 'gear') return gearGeometry(object.parameters.teeth, object.parameters.moduleMm, object.parameters.innerRadius, object.parameters.height);
-  if (object.kind === 'spring') return springGeometry(object.parameters.radius, object.parameters.height, object.parameters.innerRadius || 2, object.parameters.pitchMm);
-  if (object.kind === 'bracket') return bracketGeometry(object.parameters.width, object.parameters.height, object.parameters.depth);
   return new THREE.SphereGeometry(object.parameters.radius, object.parameters.segments, Math.max(8, Math.floor(object.parameters.segments / 2)));
 }
 

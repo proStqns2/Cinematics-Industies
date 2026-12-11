@@ -12,7 +12,6 @@ import {
   Sigma,
   GitBranch,
   Compass,
-  Network,
 } from 'lucide-react';
 import { TopologyLabPanel } from '../lab/TopologyLabPanel';
 import { AdvancedLiaisonsPanel } from '../../liaisons/AdvancedLiaisonsPanel';
@@ -35,7 +34,6 @@ import {
 import { IsoSymbolBadge } from '../../engine/iso3952Symbols';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportPng4KFromSvg, exportSvgFromElement, slugify } from '../../engine/exportEngine';
-import { GraphPFNPanel } from '../graph/GraphPFNPanel';
 
 interface JointGraphWorkshopProps {
   project: MechaProject;
@@ -61,7 +59,7 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
   onUpdateProject,
   onNotify,
 }) => {
-  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine' | 'catalog' | 'graphpfn'>('graph');
+  const [viewMode, setViewMode] = useState<'graph' | 'lab' | 'engine' | 'catalog'>('graph');
   const [torsorTab, setTorsorTab] = useState<'cinematique' | 'statique'>('cinematique');
   const [draggingSolidId, setDraggingSolidId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -248,17 +246,6 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
                 <Sparkles className="w-3 h-3" />
                 Catalogue 20 ISO &amp; API
               </button>
-              <button
-                onClick={() => setViewMode('graphpfn')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-mono font-semibold cursor-pointer transition-colors ${
-                  viewMode === 'graphpfn'
-                    ? 'bg-violet-500/20 text-violet-200'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Network className="w-3 h-3" />
-                GraphPFN
-              </button>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
               {analysis.chainType === 'chaine_ouverte'
@@ -304,17 +291,7 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
         </div>
 
         {/* Main Canvas: Nodal Graph OR Topology Lab OR Advanced ISO 3952 Torsors & Newton Solver */}
-        {viewMode === 'graphpfn' ? (
-          <div className="flex-1 overflow-y-auto p-4">
-            <GraphPFNPanel
-              graph={{
-                nodes: project.solids.map((solid) => ({ id: solid.id, label: solid.name, kind: 'cec' })),
-                edges: project.joints.map((joint) => ({ source: joint.solid1, target: joint.solid2, kind: joint.type })),
-              }}
-              onNotify={onNotify}
-            />
-          </div>
-        ) : viewMode === 'catalog' ? (
+        {viewMode === 'catalog' ? (
           <JointCatalogAndApiPanel
             project={project}
             analysis={analysis}

@@ -21,12 +21,11 @@ interface Props {
   snapEnabled: boolean;
   snapStep: number;
   viewToken: { view: ViewKey; sequence: number };
-  fitToken: number;
 }
 
 export const SiCadViewport: React.FC<Props> = ({
   objects, geometries, selectedId, shading, transformMode,
-  onSelect, onTransformStart, onTransformChange, onTransformEnd, onCursorPosition, snapEnabled, snapStep, viewToken, fitToken,
+  onSelect, onTransformStart, onTransformChange, onTransformEnd, onCursorPosition, snapEnabled, snapStep, viewToken,
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<{
@@ -238,35 +237,6 @@ export const SiCadViewport: React.FC<Props> = ({
     runtime.transform.setRotationSnap(snapEnabled ? THREE.MathUtils.degToRad(15) : null);
     runtime.transform.setScaleSnap(snapEnabled ? 0.1 : null);
   }, [objects, geometries, selectedId, shading, transformMode, snapEnabled, snapStep]);
-
-  const previousFitToken = useRef(fitToken);
-  useEffect(() => {
-    if (previousFitToken.current === fitToken) return;
-    if ([...objects].some((object) => !geometries.has(object.id))) return;
-    previousFitToken.current = fitToken;
-    const runtime = runtimeRef.current;
-    if (!runtime) return;
-    const bounds = new THREE.Box3();
-    for (const object of objects) {
-      if (!object.visible || object.suppressed) continue;
-      const mesh = runtime.meshes.get(object.id);
-      if (mesh) { mesh.updateMatrixWorld(true); bounds.expandByObject(mesh); }
-    }
-    if (bounds.isEmpty()) return;
-    const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
-    const radius = Math.max(40, size.length() * 0.5);
-    const camera = runtime.camera;
-    const direction = new THREE.Vector3(1, 0.78, 1.12).normalize();
-    const distance = Math.max(200, radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.28);
-    runtime.orbit.target.copy(center);
-    camera.position.copy(center).addScaledVector(direction, distance);
-    camera.near = Math.max(0.1, distance / 5000);
-    camera.far = Math.max(12000, distance * 8);
-    camera.lookAt(center);
-    camera.updateProjectionMatrix();
-    runtime.orbit.update();
-  }, [fitToken, objects, geometries]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;

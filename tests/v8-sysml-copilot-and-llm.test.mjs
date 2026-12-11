@@ -68,8 +68,8 @@ const SAMPLE_PROJECT_CONTEXT = {
   ibdConnectors: [],
 };
 
-test('1. Provider catalog exposes 15 providers with zero secret leakage', () => {
-  assert.equal(FREE_LLM_PROVIDERS.length, 15);
+test('1. Provider catalog exposes 14 providers with zero secret leakage', () => {
+  assert.equal(FREE_LLM_PROVIDERS.length, 14);
   const pub = listPublicProviders({ GEMINI_API_KEY: 'AIzaSyFAKE_SECRET_DO_NOT_LEAK_123456' });
   const raw = JSON.stringify(pub);
   assert.equal(raw.includes('AIzaSyFAKE'), false, 'API key leaked into public provider list!');
@@ -343,7 +343,7 @@ test('13. Express 5 HTTP integration: /api/sysml-copilot alias, /api/v1/llm/prov
     assert.equal(pRes.status, 200);
     const pJson = await pRes.json();
     assert.equal(pJson.ok, true);
-    assert.equal(pJson.totalProviders, 15);
+    assert.equal(pJson.totalProviders, 14);
 
     const uRes = await fetch(`${srv.baseUrl}/api/v1/llm/usage`);
     assert.equal(uRes.status, 200);

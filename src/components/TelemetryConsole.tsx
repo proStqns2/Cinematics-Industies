@@ -78,7 +78,7 @@ interface TelemetryConsoleProps {
   auditReport?: SysMLAuditReport;
   geminiConfig?: GeminiConfig;
   onSelectWorkshop?: (id: WorkshopId) => void;
-  onOpenAdvancedModeling?: (subTab?: 'simlab' | 'ide3d') => void;
+  onOpenAdvancedModeling?: (subTab?: 'sicad' | 'ide3d') => void;
   onRunSparkPrompt?: (prompt: string) => void;
   onOpenApiModal?: () => void;
   onApplyProject?: (project: MechaProject, reason?: string) => void;

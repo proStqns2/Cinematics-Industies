@@ -1,8 +1,0 @@
-# GraphPFN 0.1.1 currently requires PyTorch 2.1–2.4 and DGL 2.4.
-# Select CUDA-compatible wheels for the target image before installing this file.
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.34,<1.0
-numpy>=2.0,<3.0
-torch>=2.1,<2.5
-dgl>=2.4,<2.5
-graphpfn==0.1.1
