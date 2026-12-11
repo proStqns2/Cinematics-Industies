@@ -1,8 +1,62 @@
 import { z } from 'zod';
+import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
 
 export type SparkTarget = 'auto' | 'kinematics' | 'sysml' | 'systemDesign' | 'cad3d';
 export type SparkQwenModel = 'qwen-coder' | 'qwen-vl' | 'ollama' | 'gemini';
-export type SparkQwenProvider = 'openrouter' | 'huggingface' | 'ollama';
+export type SparkQwenProvider = 'auto' | 'openrouter' | 'huggingface' | 'ollama';
+
+const SparkMechanismDataSchema = z.object({
+  name: z.string().min(3).max(160),
+  subtitle: z.string().max(300).optional(),
+  domain: z.string().max(120).optional(),
+  description: z.string().max(4000).optional(),
+  preset: z.string().max(64).optional(),
+  dimensions: z.record(z.string(), z.number().finite()).optional(),
+  inputParam: z.object({
+    label: z.string().max(120).optional(), symbol: z.string().max(12).optional(), unit: z.string().max(12).optional(),
+    min: z.number().finite().optional(), max: z.number().finite().optional(), defaultValue: z.number().finite().optional(), step: z.number().positive().optional(), drivenJointId: z.string().max(40).optional(),
+  }).optional(),
+  solids: z.array(z.object({
+    id: z.string().regex(/^S[0-9]+$/), name: z.string().min(1).max(160), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    isGround: z.boolean().optional(), role: z.string().max(180).optional(), components: z.array(z.string().max(160)).max(30).optional(), material: z.string().max(100).optional(),
+  })).min(2).max(24),
+  joints: z.array(z.object({
+    id: z.string().regex(/^L[A-Za-z0-9_-]+$/), name: z.string().min(1).max(160),
+    type: z.enum(['encastrement', 'pivot', 'glissiere', 'helicoidale', 'pivot_glissant', 'rotule', 'rotule_doigt', 'appui_plan', 'lineaire_annulaire', 'lineaire_rectiligne', 'ponctuelle', 'engrenage', 'courroie_poulie', 'chaine_pignon', 'came_galet', 'cremaillere', 'cardan', 'ressort', 'amortisseur', 'verin']),
+    solid1: z.string().regex(/^S[0-9]+$/), solid2: z.string().regex(/^S[0-9]+$/), centerLabel: z.string().max(20).optional(),
+    center: z.object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite().optional() }).optional(),
+    axis: z.enum(['x', 'y', 'z', '-x', '-y', '-z']).optional(), pitchMm: z.number().positive().optional(), gearRatio: z.number().finite().optional(),
+    isAssumed: z.boolean().optional(), geometricCondition: z.string().max(600).optional(), notes: z.string().max(600).optional(),
+  })).min(1).max(60),
+  requirements: z.array(z.object({ id: z.string().optional(), title: z.string().optional(), text: z.string().optional(), type: z.string().optional(), criterion: z.string().optional(), targetValue: z.number().optional(), unit: z.string().optional() })).max(30).optional(),
+  auditNotes: z.array(z.string().max(800)).max(30).optional(),
+}).passthrough().superRefine((data, context) => {
+  const ids = new Set(data.solids.map((solid) => solid.id));
+  if (ids.size !== data.solids.length) context.addIssue({ code: 'custom', path: ['solids'], message: 'Identifiants de solides dupliqués.' });
+  if (!data.solids.some((solid) => solid.id === 'S0' && solid.isGround)) context.addIssue({ code: 'custom', path: ['solids'], message: 'S0 doit être déclaré comme bâti fixe.' });
+  const jointIds = new Set(data.joints.map((joint) => joint.id));
+  if (jointIds.size !== data.joints.length) context.addIssue({ code: 'custom', path: ['joints'], message: 'Identifiants de liaisons dupliqués.' });
+  if (data.inputParam?.drivenJointId && !jointIds.has(data.inputParam.drivenJointId)) context.addIssue({ code: 'custom', path: ['inputParam', 'drivenJointId'], message: 'La liaison pilotée doit exister.' });
+  for (const [index, joint] of data.joints.entries()) {
+    if (!ids.has(joint.solid1) || !ids.has(joint.solid2) || joint.solid1 === joint.solid2) {
+      context.addIssue({ code: 'custom', path: ['joints', index], message: 'La liaison doit joindre deux solides distincts qui existent.' });
+    }
+  }
+});
+
+const SparkSystemDesignDataSchema = z.object({
+  name: z.string().min(1).max(160).optional(),
+  nodes: z.array(z.object({ id: z.string().min(1).max(100), kind: z.string().min(1).max(60), label: z.string().min(1).max(160), tech: z.string().max(160), role: z.string().max(500), x: z.number().finite(), y: z.number().finite(), width: z.number().positive(), height: z.number().positive(), capMode: z.string().max(60), replicas: z.number().int().positive() }).passthrough()).min(2).max(100),
+  edges: z.array(z.object({ id: z.string().min(1).max(100), from: z.string().min(1).max(100), to: z.string().min(1).max(100), protocol: z.string().max(60), flowKind: z.string().max(60), label: z.string().max(160) }).passthrough()).max(250),
+}).passthrough().superRefine((data, context) => {
+  const nodeIds = new Set(data.nodes.map((node) => node.id));
+  if (nodeIds.size !== data.nodes.length) context.addIssue({ code: 'custom', path: ['nodes'], message: 'Identifiants de nœuds dupliqués.' });
+  const edgeIds = new Set(data.edges.map((edge) => edge.id));
+  if (edgeIds.size !== data.edges.length) context.addIssue({ code: 'custom', path: ['edges'], message: 'Identifiants de flux dupliqués.' });
+  data.edges.forEach((edge, index) => {
+    if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to) || edge.from === edge.to) context.addIssue({ code: 'custom', path: ['edges', index], message: 'Le flux doit connecter deux composants distincts existants.' });
+  });
+});
 
 const SparkEnvelopeSchema = z.object({
   type: z.enum(['kinematics', 'sysml', 'systemDesign', 'cad3d']),
@@ -34,7 +88,12 @@ function parseEnvelope(raw: string, target: SparkTarget): SparkEnvelope {
   }
   const envelope = SparkEnvelopeSchema.parse(parsed);
   if (target !== 'auto' && envelope.type !== target) {
-    return { ...envelope, type: target };
+    throw new Error(`Le fournisseur a renvoyé une cible ${envelope.type}, attendue ${target}.`);
+  }
+  if (target === 'kinematics' || target === 'sysml' || target === 'cad3d') {
+    SparkMechanismDataSchema.parse(envelope.data);
+  } else if (target === 'systemDesign') {
+    SparkSystemDesignDataSchema.parse(envelope.data);
   }
   return envelope;
 }
@@ -65,23 +124,36 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
     ? MODEL_CONFIG.gemini
     : request.provider === 'ollama' || request.model === 'ollama'
       ? { provider: 'ollama', model: request.imageDataUrl ? 'qwen2.5vl:7b' : 'qwen2.5-coder:7b' }
-      : request.provider === 'huggingface'
-        ? { provider: 'huggingface', model: request.imageDataUrl ? 'Qwen/Qwen2.5-VL-72B-Instruct' : 'Qwen/Qwen2.5-Coder-32B-Instruct' }
-        : request.imageDataUrl
-          ? MODEL_CONFIG['qwen-vl']
-          : MODEL_CONFIG[request.model];
-  const requestedType = request.target === 'auto' ? 'kinematics' : request.target;
+      : request.provider === 'auto'
+        ? { provider: 'auto', model: '' }
+        : request.provider === 'huggingface'
+          ? { provider: 'huggingface', model: request.imageDataUrl ? 'Qwen/Qwen2.5-VL-72B-Instruct' : 'Qwen/Qwen2.5-Coder-32B-Instruct' }
+          : request.imageDataUrl
+            ? MODEL_CONFIG['qwen-vl']
+            : MODEL_CONFIG[request.model];
+  const requestedType: SparkTarget = request.target === 'auto'
+    ? (/(backend|microservice|architecture|service|cluster|système distribué|plateforme|application web)/i.test(request.prompt) ? 'systemDesign' : 'kinematics')
+    : request.target;
+  const mechanismContract = ['kinematics', 'sysml', 'cad3d'].includes(requestedType)
+    ? 'Pour data, retourne le modèle mécanique brut {name, subtitle, domain, description, preset, dimensions, inputParam, solids, joints, requirements, auditNotes}. solids doit décrire au moins deux classes, dont S0 avec isGround=true. joints doit contenir des liaisons ISO valides qui relient ces IDs. Chaque solide: {id:S0, name, color:#RRGGBB, isGround, role, components, material}. Chaque liaison: {id:L01, name, type, solid1, solid2, centerLabel, center:{x,y,z}, axis, gearRatio?, pitchMm?, isAssumed, geometricCondition, notes}. Ne renvoie pas un triangle générique; construis la topologie demandée, indique hypothèses et limites. N’invente pas de cotes mesurées.'
+    : '';
+  const systemDesignContract = requestedType === 'systemDesign'
+    ? 'Pour data, retourne une architecture système exploitable : {name, nodes, edges, flows, endpoints, tables, functionalReqs, nonFunctional, capacity, scalingItems, tradeoffs, extensions10x, notes}. nodes contient au moins client et service API avec les champs id, kind, label, tech, role, x, y, width, height, capMode, replicas. edges référence des IDs présents (from/to) et précise protocol, flowKind, label. Utilise valeurs réalistes et signale les hypothèses; ne prétends pas avoir exécuté de benchmark.'
+    : '';
   const userPrompt = [
     `Cible: ${requestedType}.`,
     'Génère un résultat d’ingénierie structuré et exploitable.',
+    mechanismContract,
+    systemDesignContract,
     request.imageDataUrl ? 'Analyse aussi le croquis joint via la capacité vision du fournisseur.' : '',
     `Demande: ${request.prompt}`,
   ].filter(Boolean).join('\n\n');
 
   const call = async (repairText?: string) => {
+    const transientHeaders = await buildTransientProviderHeaders();
     const response = await fetch('/api/v1/llm/route', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...transientHeaders },
       signal: request.signal,
       body: JSON.stringify({
         systemInstruction: repairText
@@ -112,7 +184,7 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
   request.onStage?.('validation');
   try {
     return {
-      envelope: parseEnvelope(body.text!, request.target),
+      envelope: parseEnvelope(body.text!, requestedType),
       provider: body.providerName || body.provider || cfg.provider,
       model: body.model || cfg.model,
       latencyMs: body.latencyMs || Math.round(performance.now() - started),
@@ -122,7 +194,7 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
     body = await call(body.text);
     request.onStage?.('validation');
     return {
-      envelope: parseEnvelope(body.text!, request.target),
+      envelope: parseEnvelope(body.text!, requestedType),
       provider: body.providerName || body.provider || cfg.provider,
       model: body.model || cfg.model,
       latencyMs: body.latencyMs || Math.round(performance.now() - started),

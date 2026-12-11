@@ -117,4 +117,5 @@ test('HF configuration UI uses the encrypted vault and exposes model references 
   const worker = fs.readFileSync('services/hf-ai-engine/main.py', 'utf8');
   assert.match(worker, /predict_icl\(dataset=dataset, device=device\)/);
   assert.match(worker, /no 3D result was fabricated|no action trajectory was fabricated/);
+
 });
