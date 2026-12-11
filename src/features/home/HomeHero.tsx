@@ -20,6 +20,10 @@ function HomeHeroView({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpen
       <div className="mx-auto flex min-h-[88vh] w-full max-w-7xl flex-col justify-between gap-12 px-5 pb-6 pt-12 sm:px-8 sm:pb-8 sm:pt-16 lg:px-10 lg:pt-20">
         <div className="flex flex-1 items-center py-8">
           <div className="max-w-2xl space-y-7">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-[#07111dcc] px-3 py-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-cyan-50 backdrop-blur-md">
+              SI-STUDIO • SUITE D’INGÉNIERIE SYSTÈME, CINÉMATIQUE &amp; CAO 3D
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[var(--surface-elevated)]/95 px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-200">
               <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true" />
               SI-STUDIO <span className="text-slate-500">·</span> SUITE D’INGÉNIERIE &amp; SYNTHÈSE IA

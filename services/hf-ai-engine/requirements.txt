@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.34
+torch>=2.4
+transformers>=4.45
+diffusers>=0.31
+accelerate>=1.2
+safetensors>=0.4
+Pillow>=11.0
+numpy>=2.0
