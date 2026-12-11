@@ -24,10 +24,6 @@ function HomeHeroView({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpen
               SI-STUDIO • SUITE D’INGÉNIERIE SYSTÈME, CINÉMATIQUE &amp; CAO 3D
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[var(--surface-elevated)]/95 px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true" />
-              SI-STUDIO <span className="text-slate-500">·</span> SUITE D’INGÉNIERIE &amp; SYNTHÈSE IA
-            </div>
             <h1 id="home-hero-title" className="max-w-2xl font-display text-4xl font-semibold leading-[1.04] tracking-tight text-slate-50 sm:text-5xl lg:text-6xl">
               Ingénierie de précision.<br /><span className="text-cyan-200">Propulsée par l’intelligence artificielle.</span>
             </h1>

@@ -17,6 +17,9 @@ export const BrandCommandEmblem: React.FC<BrandCommandEmblemProps> = ({ compact 
         <circle cx="32" cy="32" r="24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeDasharray="3 3" />
         <circle cx="32" cy="32" r="17" fill="none" stroke="#f59e0b" strokeWidth="1.5" />
         <path d="M32 7V57M7 32H57" stroke="#38bdf8" strokeWidth=".8" opacity=".7" />
+        <text x="32" y="8" textAnchor="middle" fill="#7dd3fc" fontSize="4" fontFamily="monospace">Z</text>
+        <text x="56" y="31" textAnchor="middle" fill="#7dd3fc" fontSize="4" fontFamily="monospace">X</text>
+        <text x="8" y="31" textAnchor="middle" fill="#7dd3fc" fontSize="4" fontFamily="monospace">Y</text>
         <path d="M32 12L45 32L32 52L19 32Z" fill="none" stroke="#e2e8f0" strokeWidth="2" />
         <text x="32" y="36" textAnchor="middle" fill="#f8fafc" fontSize="10" fontFamily="monospace" fontWeight="700">RS</text>
         <circle cx="32" cy="32" r="2.5" fill="#10b981" />
