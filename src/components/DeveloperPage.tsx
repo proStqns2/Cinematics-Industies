@@ -1,24 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { DeveloperAtmosphere } from './DeveloperAtmosphere';
 
 interface DeveloperPageProps {
   onClose: () => void;
 }
 
+type IntroPhase = 'playing' | 'fading' | 'revealed';
+const INTRO_FADE_MS = 720;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
-  const [showIntro, setShowIntro] = useState(() =>
-    typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  const shouldReduceMotion = useReducedMotion();
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(() =>
+    prefersReducedMotion() ? 'revealed' : 'playing',
   );
   const videoRef = useRef<HTMLVideoElement>(null);
+  const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
-    if (!showIntro) return;
+    if (introPhase !== 'playing') return;
     const video = videoRef.current;
     if (video) {
       video.currentTime = 0;
-      void video.play().catch(() => setShowIntro(false));
+      void video.play().catch(() => setIntroPhase('fading'));
     }
-  }, [showIntro]);
+  }, [introPhase]);
+
+  useEffect(() => {
+    if (introPhase !== 'fading') return;
+    const timer = window.setTimeout(() => setIntroPhase('revealed'), INTRO_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [introPhase]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -28,6 +45,8 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const beginReveal = () => setIntroPhase((phase) => (phase === 'playing' ? 'fading' : phase));
+
   return (
     <section
       className="fixed inset-0 z-[100] overflow-y-auto bg-[#050608] text-white"
@@ -36,44 +55,78 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       <img
         src="/images/developer-doom-background.png"
         alt=""
-        className="absolute inset-0 h-full w-full object-cover object-center"
-        style={{ filter: 'brightness(1.2) contrast(1.04)' }}
+        className="absolute inset-0 z-0 h-full w-full object-cover"
+        style={{ objectPosition: 'center 58%', filter: 'brightness(1.24) contrast(1.06) saturate(1.06)' }}
+        fetchPriority="high"
         aria-hidden="true"
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/35" aria-hidden="true" />
+      <div className="absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(3,7,8,0.16)_0%,rgba(3,7,8,0.04)_44%,rgba(2,5,7,0.45)_100%)]" aria-hidden="true" />
+      <div className="absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_52%_52%,transparent_28%,rgba(0,0,0,0.28)_100%)]" aria-hidden="true" />
+      {introPhase === 'revealed' && (
+        <div className="absolute inset-0 z-[2] mix-blend-screen" aria-hidden="true">
+          <DeveloperAtmosphere />
+        </div>
+      )}
 
-      <button
-        type="button"
-        onClick={onClose}
-        className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/55 px-4 py-2 text-sm text-white backdrop-blur transition hover:bg-black/80 focus:outline-none focus:ring-2 focus:ring-amber-300"
-        aria-label="Fermer la page développeur"
-      >
-        <X className="h-4 w-4" /> Fermer
-      </button>
-
-      <main className="relative z-10 flex min-h-full items-center justify-center px-6 py-24 text-center">
-        <div className="max-w-3xl">
-          <p className="mb-4 font-mono text-xs uppercase tracking-[0.45em] text-amber-300 sm:text-sm">SI-STUDIO · CINEMATICS</p>
-          <h1 className="text-4xl font-black tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] sm:text-6xl md:text-7xl">
-            Qui a développé ce site ?
-          </h1>
-          <div className="mx-auto my-7 h-px w-24 bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
-          <p className="text-2xl font-semibold text-amber-100 drop-shadow-lg sm:text-3xl">Ryad Yazidi</p>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-100/90 drop-shadow-md sm:text-lg">
-            SI-STUDIO, un espace dédié à la conception cinématique et à l’ingénierie système.
-          </p>
+      {introPhase === 'revealed' && (
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="mt-9 inline-flex items-center gap-2 rounded-full border border-amber-300/50 bg-black/45 px-5 py-2.5 text-sm font-medium text-amber-100 backdrop-blur transition hover:bg-amber-300/15 focus:outline-none focus:ring-2 focus:ring-amber-300"
+            className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#07100f]/45 px-4 py-2 text-sm text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/60 hover:bg-[#07100f]/75 focus:outline-none focus:ring-2 focus:ring-amber-300"
+            aria-label="Fermer la page développeur"
           >
-            <ArrowLeft className="h-4 w-4" /> Retour au site
+            <X className="h-4 w-4" strokeWidth={1.6} /> Fermer
           </button>
-        </div>
-      </main>
 
-      {showIntro && (
-        <div className="fixed inset-0 z-30 bg-black" role="status" aria-label="Introduction Dr Doom">
+          <motion.main
+            className="relative z-10 flex min-h-screen items-center justify-center px-5 py-24 text-center sm:px-8"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.9, ease: [0.19, 1, 0.22, 1] }}
+          >
+            <div className="relative w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] sm:px-12 sm:py-16">
+              <div className="pointer-events-none absolute inset-x-[18%] top-0 h-px bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" aria-hidden="true" />
+              <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-teal-300/10 blur-[90px]" aria-hidden="true" />
+              <div className="pointer-events-none absolute -bottom-32 -right-24 h-72 w-72 rounded-full bg-amber-300/10 blur-[100px]" aria-hidden="true" />
+
+              <p className="relative font-mono text-[10px] font-medium uppercase tracking-[0.48em] text-amber-100/80 sm:text-xs">
+                SI-STUDIO <span className="mx-2 text-white/35">/</span> CINEMATICS
+              </p>
+              <h1 className="relative mt-6 text-balance text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-white [text-shadow:0_4px_35px_rgba(0,0,0,0.85)] sm:mt-8 sm:text-6xl md:text-7xl">
+                Qui a développé
+                <span className="mt-1 block bg-gradient-to-r from-white via-amber-50 to-amber-200 bg-clip-text text-transparent">ce site&nbsp;?</span>
+              </h1>
+              <div className="relative mx-auto my-7 flex w-full max-w-xs items-center gap-3 sm:my-9" aria-hidden="true">
+                <span className="h-px flex-1 bg-gradient-to-r from-transparent to-amber-100/60" />
+                <span className="h-1.5 w-1.5 rotate-45 border border-amber-100/80 shadow-[0_0_16px_rgba(255,196,120,0.8)]" />
+                <span className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-100/60" />
+              </div>
+              <p className="relative text-2xl font-medium tracking-[0.025em] text-amber-50 [text-shadow:0_2px_20px_rgba(0,0,0,0.9)] sm:text-4xl">
+                Ryad Yazidi
+              </p>
+              <p className="relative mx-auto mt-4 max-w-xl text-sm leading-7 text-white/90 [text-shadow:0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-base sm:leading-8">
+                SI-STUDIO, un espace dédié à la conception cinématique et à l’ingénierie système.
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="relative mt-8 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.07] px-5 py-2.5 text-sm font-medium text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/70 hover:bg-amber-100/10 hover:text-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-300 sm:mt-10"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Retour au site
+              </button>
+            </div>
+          </motion.main>
+        </>
+      )}
+
+      {introIsVisible && (
+        <div
+          className={`fixed inset-0 z-30 grid place-items-center bg-[#020303] transition-opacity duration-[720ms] ease-out ${introPhase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+          role="status"
+          aria-label="Introduction vidéo Dr Doom"
+          aria-live="polite"
+        >
           <video
             ref={videoRef}
             className="h-full w-full object-contain"
@@ -82,14 +135,15 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             muted
             playsInline
             preload="auto"
-            onEnded={() => setShowIntro(false)}
-            onError={() => setShowIntro(false)}
+            onEnded={beginReveal}
+            onError={beginReveal}
             aria-hidden="true"
           />
           <button
             type="button"
-            onClick={() => setShowIntro(false)}
-            className="absolute bottom-6 right-6 rounded-full border border-white/30 bg-black/60 px-4 py-2 text-sm text-white backdrop-blur hover:bg-black/80"
+            onClick={beginReveal}
+            disabled={introPhase === 'fading'}
+            className="absolute bottom-6 right-6 rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-0 sm:bottom-8 sm:right-8 sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Passer l’intro
           </button>
