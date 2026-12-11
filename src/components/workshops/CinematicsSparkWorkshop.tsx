@@ -115,7 +115,7 @@ interface CinematicsSparkWorkshopProps {
     openBuilder?: boolean
   ) => void;
   onOpenSystemDesign?: (blueprint: SystemDesignBlueprint, dim: 'flow2d' | 'live3d') => void;
-  onOpenAdvancedModeling?: (tab: 'sicad' | 'ide3d') => void;
+  onOpenAdvancedModeling?: (tab: 'simlab' | 'ide3d') => void;
   onSaveToCloud: (project: MechaProject, isSpark: boolean) => Promise<void>;
   onLog: TelemetryEmitter;
   onNotify: (msg: string) => void;
@@ -497,13 +497,13 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
               {onOpenAdvancedModeling && (
                 <button
                   type="button"
-                  onClick={() => onOpenAdvancedModeling('sicad')}
-                  aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
-                  title="Ouvrir l'espace dédié Advanced Modeling PRO (SI-CAD & IDE Pro 3D)"
+                  onClick={() => onOpenAdvancedModeling('simlab')}
+                  aria-label="Ouvrir SI-SimLab"
+                  title="Ouvrir SI-SimLab · calcul scientifique"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#00F0FF]/40 bg-[#04141d]/85 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#00F0FF] transition hover:border-[#00F0FF]/80 hover:bg-[#00F0FF]/15 cursor-pointer"
                 >
                   <Box className="h-3 w-3" />
-                  <span className="hidden sm:inline">Advanced Modeling</span>
+                  <span className="hidden sm:inline">SI-SimLab</span>
                 </button>
               )}
               <select

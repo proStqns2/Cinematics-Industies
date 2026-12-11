@@ -28,7 +28,7 @@ interface TopNavHeaderProps {
   userEmail: string | null;
   onlineUsers: OnlineCollaborator[];
   onActivateSpark?: () => void;
-  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
+  onOpenAdvancedModeling?: (tab?: 'sicad' | 'simlab' | 'ide3d' | 'arduino') => void;
   onSelectWorkshop: (id: WorkshopId) => void;
   onOpenAuthModal: () => void;
   onToggleCopilot: () => void;
@@ -398,11 +398,11 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               type="button"
               onClick={() => {
                 setOpenMenu(null);
-                if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
+                if (onOpenAdvancedModeling) onOpenAdvancedModeling('simlab');
                 else navClick('modeling');
               }}
-              aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
-              title="Ouvrir Advanced Modeling PRO · SI-CAD 3D"
+              aria-label="Ouvrir SI-SimLab dans Advanced Modeling"
+              title="Ouvrir l’atelier scientifique SI-SimLab"
               className={`si-premium-advanced-button inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold tracking-wide transition cursor-pointer ${
                 activeWorkshop === 'modeling' ? 'is-active text-white' : 'text-cyan-100 hover:text-white'
               }`}
@@ -433,6 +433,24 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                     type="button"
                     onClick={() => {
                       setOpenMenu(null);
+                      if (onOpenAdvancedModeling) onOpenAdvancedModeling('simlab');
+                      else navClick('modeling');
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 transition hover:bg-[#00F0FF]/10 hover:text-white cursor-pointer"
+                  >
+                    <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#00F0FF]" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                        <span>01 · SI-SimLab</span>
+                        <span className="rounded bg-[#00F0FF]/15 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-[#00F0FF]">SCIENCE</span>
+                      </div>
+                      <div className="text-[9.5px] text-slate-400">Simulation scientifique locale · solveurs EDO/EDP · contrôle &amp; signaux</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
                       if (onOpenAdvancedModeling) onOpenAdvancedModeling('sicad');
                       else navClick('modeling');
                     }}
@@ -441,7 +459,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                     <Box className="mt-0.5 h-4 w-4 shrink-0 text-[#00F0FF]" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                        <span>01 · SI-CAD 3D</span>
+                        <span>02 · SI-CAD 3D</span>
                         <span className="rounded bg-[#00F0FF]/15 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-[#00F0FF]">
                           CSG
                         </span>
@@ -463,7 +481,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                     <Code2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                        <span>02 · IDE Pro 3D</span>
+                        <span>03 · IDE Pro 3D</span>
                         <span className="rounded bg-violet-500/20 px-1 py-0.5 font-mono text-[8px] font-bold uppercase text-violet-200">
                           C# / GLSL
                         </span>
@@ -652,6 +670,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 font-mono text-[10.5px] font-bold text-violet-200"
               >
                 <Code2 className="h-3.5 w-3.5" /> IDE Pro 3D
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (onOpenAdvancedModeling) onOpenAdvancedModeling('simlab');
+                  else navClick('modeling');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/[.08] px-3 py-2 font-mono text-[10.5px] font-bold text-cyan-100"
+              >
+                <Layers className="h-3.5 w-3.5" /> SI-SimLab
               </button>
               <button
                 type="button"
