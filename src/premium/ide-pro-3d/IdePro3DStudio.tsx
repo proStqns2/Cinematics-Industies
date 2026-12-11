@@ -645,10 +645,10 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                   onSendToSiCad(cadParts, 'Generator.cs');
                 }}
                 className="inline-flex items-center gap-1 rounded-xl border border-violet-400/45 bg-violet-500/15 px-2.5 py-1.5 font-semibold text-violet-200 hover:bg-violet-500/25 disabled:opacity-35 cursor-pointer"
-                title="Transférer la géométrie générée (CSG inclus) vers SI-CAD"
+                title="Exporter la géométrie CSG en scène native .sicad.json pour SI-CAD"
               >
                 <Box className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">→ SI-CAD</span>
+                <span className="hidden xl:inline">Export → SI-CAD</span>
               </button>
             )}
 
