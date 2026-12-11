@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUp, BookOpen, Check, Code2, Globe2, ImagePlus, KeyRound, LoaderCircle, Presentation, Settings2, SlidersHorizontal, Sparkles, Video, X } from 'lucide-react';
+import { Activity, ArrowUp, BookOpen, Check, Globe2, ImagePlus, KeyRound, LoaderCircle, Presentation, Settings2, SlidersHorizontal, Sparkles, Video, X } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../types/mecha';
 import type { SystemDesignBlueprint } from '../types/systemDesign';
 import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
@@ -100,7 +100,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [busy, setBusy] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState('');
-  const [showJson, setShowJson] = useState(false);
+  const [previewTab, setPreviewTab] = useState<'overview' | 'structure' | 'data'>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number } | null>(null);
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
@@ -146,6 +146,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     const query = text.trim();
     if ((!query && !image) || busy) return;
     setBusy(true);
+    setPreviewTab('overview');
     const requestController = new AbortController();
     const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
     setError('');
@@ -428,16 +429,47 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[10px] text-white/75" title="Choisir le moteur de génération">
+                  <span className="sr-only">Moteur IA actif</span>
+                  <select aria-label="Moteur IA actif" value={model === 'gemini' ? 'gemini' : provider} onChange={(event) => {
+                    const value = event.target.value as SparkQwenProvider | 'gemini';
+                    if (value === 'gemini') setModel('gemini');
+                    else { setModel('qwen-coder'); setProvider(value); }
+                  }} className="max-w-[150px] bg-transparent text-white/85 outline-none">
+                    <option value="auto" className="bg-[#07100f]">Auto · Smart Router</option>
+                    <option value="huggingface" className="bg-[#07100f]">Hugging Face Router</option>
+                    <option value="openrouter" className="bg-[#07100f]">OpenRouter</option>
+                    <option value="ollama" className="bg-[#07100f]">Ollama · privé</option>
+                    <option value="gemini" className="bg-[#07100f]">Google Gemini</option>
+                  </select>
+                </label>
                 <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Clés HF et API" title="Configurer Hugging Face et les clés API" className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-black/30 px-2.5 py-2 text-[10px] font-semibold text-emerald-100/90 transition hover:border-emerald-200/60 hover:bg-emerald-950/70"><KeyRound size={13} /><span className="hidden sm:inline">Clés HF &amp; API</span></button>
                 <button type="button" onClick={() => { setArtifact(null); setEnvelope(null); setError(''); setConversation([]); setPrompt(''); setImage(null); setSelectedQuickTool(null); }} className="rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-white/85 transition hover:border-emerald-200/60 hover:bg-emerald-950/70">Nouveau</button>
               </div>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto">{conversation.map((entry, i) => <div key={`${i}-${entry.role}`} className={`rounded-2xl p-3 text-sm ${entry.role === 'user' ? 'ml-5 bg-white/10' : 'mr-3 border border-emerald-300/15 bg-emerald-950/30 text-emerald-50/90'}`}><div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">{entry.role === 'user' ? 'Vous' : 'SI-Spark'}</div>{entry.text}</div>)}{busy && <div className="space-y-2 rounded-2xl border border-emerald-300/20 bg-black/20 p-3 text-xs">{['Analyse de la demande', 'Génération JSON', 'Validation Zod'].map((s) => <div key={s} className={`flex items-center gap-2 ${stage === s ? 'text-emerald-200' : 'text-white/40'}`}>{stage === s ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />}{s}</div>)}</div>}</div>
-            <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-2"><textarea aria-label="Affiner le résultat" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} placeholder="Affiner le résultat…" className="w-full resize-none bg-transparent p-2 text-sm outline-none placeholder:text-white/40" /><button disabled={busy || !prompt.trim()} className="ml-auto flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"><ArrowUp size={14} /> Itérer</button></form>
+            <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-2">
+              <textarea aria-label="Affiner le résultat" value={prompt} onChange={(e) => setPrompt(e.target.value)} onPaste={(e) => { const pastedImage = Array.from(e.clipboardData.files).find((file) => file.type.startsWith('image/')); if (pastedImage) void handleImage(pastedImage); }} rows={2} placeholder="Affiner le résultat…" className="w-full resize-none bg-transparent p-2 text-sm outline-none placeholder:text-white/40" />
+              {image && <div className="mx-2 mb-2 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-1.5"><img src={image.dataUrl} alt="Aperçu de l’image jointe" className="h-8 w-8 rounded object-cover" /><span className="max-w-36 truncate text-[10px] text-white/70">{image.name}</span><button type="button" onClick={() => setImage(null)} aria-label="Retirer l’image" className="p-1 text-white/55 hover:text-white"><X size={13} /></button></div>}
+              <div className="flex items-center justify-between gap-2 border-t border-white/[.08] px-1 pt-2">
+                <><input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleImage(event.target.files?.[0]); event.currentTarget.value = ''; }} /><button type="button" onClick={() => fileRef.current?.click()} title="Joindre une image ou un plan · PNG, JPG, WebP" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1.5 text-[10px] text-white/65 hover:border-emerald-200/40 hover:text-white"><ImagePlus size={13} />Image / plan</button></>
+                <button disabled={busy || (!prompt.trim() && !image)} className="flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"><ArrowUp size={14} /> Itérer</button>
+              </div>
+            </form>
           </aside>
           <article className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-emerald-300/25 bg-[rgba(3,14,10,.56)] backdrop-blur-[18px]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300/70">Aperçu résultat · {envelope?.type ?? 'ingénierie'}</div><h2 className="mt-1 text-lg font-bold">{artifact.kind === 'mechanism' ? artifact.project.name : artifact.kind === 'architecture' ? artifact.blueprint.name : 'Modèle généré'}</h2></div><div className="flex gap-2"><button type="button" onClick={() => setShowJson((v) => !v)} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40"><Code2 size={14} />{showJson ? 'Aperçu' : 'Voir JSON / Code'}</button><button type="button" onClick={exportResult} className="rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40">Exporter</button></div></div>
-            {showJson ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300/70">Aperçu résultat · {envelope?.type ?? 'ingénierie'}</div><h2 className="mt-1 text-lg font-bold">{artifact.kind === 'mechanism' ? artifact.project.name : artifact.kind === 'architecture' ? artifact.blueprint.name : 'Modèle généré'}</h2></div><button type="button" onClick={exportResult} className="rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40">Exporter</button></div>
+            <nav aria-label="Vues du résultat SI-Spark" className="flex flex-wrap gap-1.5 border-b border-white/10 px-4 py-3">
+              {([{ id: 'overview', label: artifact.kind === 'mechanism' ? 'Schéma cinématique ISO' : 'Aperçu' }, { id: 'structure', label: artifact.kind === 'mechanism' ? 'Graphe des liaisons' : 'Structure' }, { id: 'data', label: 'JSON / Code' }] as const).map((tab) => <button key={tab.id} type="button" onClick={() => setPreviewTab(tab.id)} aria-pressed={previewTab === tab.id} className={`rounded-lg border px-3 py-2 text-[11px] font-semibold transition ${previewTab === tab.id ? 'border-emerald-300/35 bg-emerald-400/10 text-emerald-100' : 'border-white/10 text-white/55 hover:border-white/25 hover:text-white/85'}`}>{tab.label}</button>)}
+            </nav>
+            {previewTab === 'data' ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : previewTab === 'structure' ? (
+              <div className="flex-1 overflow-auto p-4">
+                {artifact.kind === 'mechanism' ? <div className="space-y-4">
+                  <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Classes solides</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.solids.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Liaisons</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.joints.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Cycles estimés · γ = L − N + 1</div><div className="mt-1 text-xl font-bold text-emerald-200">{Math.max(0, artifact.project.joints.length - artifact.project.solids.length + 1)}</div></div></div>
+                  <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Solides / classes d’équivalence</h3><ul className="space-y-2">{artifact.project.solids.map((solid) => <li key={solid.id} className="flex items-start gap-2 rounded-lg bg-white/[.035] p-2 text-xs"><span className="shrink-0 rounded bg-emerald-400/10 px-1.5 py-0.5 font-mono text-emerald-200">{solid.id}</span><span><strong>{solid.name}</strong>{solid.role && <span className="block mt-0.5 text-white/50">{solid.role}</span>}</span>{solid.isGround && <span className="ml-auto text-[9px] uppercase tracking-wider text-amber-200">Bâti</span>}</li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Liaisons cinématiques</h3><ul className="space-y-2">{artifact.project.joints.map((joint) => <li key={joint.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><div className="flex items-center gap-2"><span className="rounded bg-amber-300/10 px-1.5 py-0.5 font-mono text-amber-100">{joint.id}</span><strong>{joint.name}</strong></div><div className="mt-1 text-white/50">{joint.solid1} ↔ {joint.solid2} · {joint.type}</div></li>)}</ul></section></div>
+                </div> : artifact.kind === 'architecture' ? <div className="grid gap-3 md:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Composants · {artifact.blueprint.nodes.length}</h3><ul className="space-y-2">{artifact.blueprint.nodes.map((node) => <li key={node.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><strong>{node.label}</strong><span className="block text-white/50">{node.kind} · {node.tech}</span></li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Flux · {artifact.blueprint.edges.length}</h3><ul className="space-y-2">{artifact.blueprint.edges.map((edge) => <li key={edge.id} className="rounded-lg bg-white/[.035] p-2 text-xs">{edge.from} → {edge.to}<span className="block text-white/50">{edge.protocol} · {edge.label}</span></li>)}</ul></section></div> : <pre className="overflow-auto rounded-xl bg-black/30 p-4 text-xs text-emerald-100">{prettyJson(artifact.data)}</pre>}
+              </div>
+            ) : (
               <div className="flex-1 overflow-auto p-4">
                 {artifact.kind === 'mechanism' ? <div className="overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#06110d]/80"><img alt="Schéma cinématique généré" className="h-auto w-full" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderEngineeringBlueprintSvg(artifact.project))}`} /></div> : artifact.kind === 'architecture' ? (
                   <div className="spark-workflow-preview overflow-hidden rounded-2xl border border-white/10 bg-[#060b12]">

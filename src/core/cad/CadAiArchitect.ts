@@ -9,11 +9,12 @@ export const CadPrimitiveOperationSchema = z.object({
   op: z.literal('ADD_PRIMITIVE'),
   id: z.string().min(1).max(80),
   name: z.string().min(1).max(120),
-  kind: z.enum(['box', 'chamfered_box', 'cylinder', 'hollow_tube', 'spur_gear', 'flange_iso', 'l_bracket', 'spring_helix', 'sphere']),
+  kind: z.enum(['box', 'chamfered_box', 'cylinder', 'hollow_tube', 'spur_gear', 'flange_iso', 'l_bracket', 'spring_helix', 'belt_loop', 'sphere']),
   dimensions: z.object({
     width: z.number().positive().max(2000).optional(), height: z.number().positive().max(2000).optional(), depth: z.number().positive().max(2000).optional(),
     radius: z.number().positive().max(1000).optional(), innerRadius: z.number().min(0).max(990).optional(), teeth: z.number().int().min(6).max(120).optional(),
     module: z.number().positive().max(20).optional(), pitchMm: z.number().positive().max(200).optional(),
+    driveRadius: z.number().positive().max(1000).optional(), drivenRadius: z.number().positive().max(1000).optional(), centerDistance: z.number().positive().max(2000).optional(),
   }).passthrough(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
   rotation: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).default([0, 0, 0]),
@@ -65,8 +66,8 @@ const MAT = {
   copper: { material: 'Cuivre' as const, density: 8960, color: '#bf754a' },
 };
 
-function part(id: string, name: string, kind: CadPrimitiveOperation['kind'], dimensions: CadPrimitiveOperation['dimensions'], position: [number, number, number], material: keyof typeof MAT, rationale = ''): CadPrimitiveOperation {
-  return CadPrimitiveOperationSchema.parse({ op: 'ADD_PRIMITIVE', id, name, kind, dimensions, position, rotation: [0, 0, 0], ...MAT[material], densityKgM3: MAT[material].density, rationale });
+function part(id: string, name: string, kind: CadPrimitiveOperation['kind'], dimensions: CadPrimitiveOperation['dimensions'], position: [number, number, number], material: keyof typeof MAT, rationale = '', rotation: [number, number, number] = [0, 0, 0]): CadPrimitiveOperation {
+  return CadPrimitiveOperationSchema.parse({ op: 'ADD_PRIMITIVE', id, name, kind, dimensions, position, rotation, ...MAT[material], densityKgM3: MAT[material].density, rationale });
 }
 function mate(partA: string, partB: string, type: 'COAXIAL' | 'PLANAR_MATE' | 'REVOLUTE_JOINT', rationale = '') {
   return { op: 'ADD_CONSTRAINT' as const, type, partA, partB, axis: 'z' as const, value: 0, rationale };
@@ -79,25 +80,38 @@ export function buildCadAssemblyProposal(prompt: string): CadAssemblyProposal {
   const low = query.toLocaleLowerCase('fr');
   const operations: CadAssemblyProposal['operations'] = [];
   let name = 'Assemblage mécanique conceptuel';
-  const add = (label: string, kind: CadPrimitiveOperation['kind'], dims: CadPrimitiveOperation['dimensions'], pos: [number, number, number], mat: keyof typeof MAT, why = '') => operations.push(part(slugId('piece', operations.filter((op) => op.op === 'ADD_PRIMITIVE').length), label, kind, dims, pos, mat, why));
+  const add = (label: string, kind: CadPrimitiveOperation['kind'], dims: CadPrimitiveOperation['dimensions'], pos: [number, number, number], mat: keyof typeof MAT, why = '', rotation: [number, number, number] = [0, 0, 0]) => operations.push(part(slugId('piece', operations.filter((op) => op.op === 'ADD_PRIMITIVE').length), label, kind, dims, pos, mat, why, rotation));
 
   if (/lave[- ]linge|machine\s*(a|à)\s*laver|washing machine/.test(low)) {
     name = 'Lave-linge frontal — assemblage paramétrique conceptuel';
-    add('Flanc gauche de châssis tôlerie', 'chamfered_box', { width: 24, height: 820, depth: 560 }, [-288, 410, 0], 'steel', 'Panneau latéral; épaisseur nominale 24 mm modélisée comme volume.');
-    add('Flanc droit de châssis tôlerie', 'chamfered_box', { width: 24, height: 820, depth: 560 }, [288, 410, 0], 'steel');
+    add('Flanc gauche du châssis tôlerie', 'chamfered_box', { width: 24, height: 820, depth: 560 }, [-288, 410, 0], 'steel', 'Panneau latéral; la face avant reste ouverte pour le hublot.');
+    add('Flanc droit du châssis tôlerie', 'chamfered_box', { width: 24, height: 820, depth: 560 }, [288, 410, 0], 'steel');
     add('Traverse supérieure du châssis', 'chamfered_box', { width: 600, height: 24, depth: 560 }, [0, 808, 0], 'steel');
     add('Socle du châssis', 'chamfered_box', { width: 600, height: 36, depth: 560 }, [0, 18, 0], 'steel');
-    add('Cuve externe étanche (Ø510)', 'hollow_tube', { radius: 255, innerRadius: 235, height: 330 }, [0, 455, 5], 'abs', 'Axe Z; cuve et volume d’eau représentés par une enveloppe tubulaire simplifiée.');
-    add('Tambour perforé inox (Ø460)', 'hollow_tube', { radius: 230, innerRadius: 215, height: 300 }, [0, 455, 12], 'inox', 'Les perforations ne sont pas individualisées dans ce maillage paramétrique.');
-    add('Arbre d’entraînement Ø30', 'cylinder', { radius: 15, height: 260 }, [0, 455, -190], 'hardened');
-    add('Grande poulie menée Ø280', 'spur_gear', { radius: 140, innerRadius: 15, height: 16, teeth: 56, module: 5 }, [0, 455, -225], 'alu', 'Géométrie de couronne estimée; nombre de dents et profil de courroie à valider.');
-    add('Moteur électrique sous cuve', 'chamfered_box', { width: 150, height: 120, depth: 190 }, [-175, 265, -215], 'steel');
+    add('Panneau arrière du châssis', 'chamfered_box', { width: 552, height: 780, depth: 18 }, [0, 420, -271], 'steel');
+    add('Cuve externe étanche Ø510', 'hollow_tube', { radius: 255, innerRadius: 235, height: 330 }, [0, 455, 5], 'abs', 'Axe de tambour Z; enveloppe cylindrique simplifiée, ouvertures non modélisées.');
+    add('Tambour perforé inox Ø460', 'hollow_tube', { radius: 230, innerRadius: 215, height: 300 }, [0, 455, 12], 'inox', 'Le profil perforé est représenté par une enveloppe lisse; les perforations ne sont pas maillées.');
+    add('Arbre d’entraînement Ø30', 'cylinder', { radius: 15, height: 260 }, [0, 455, -190], 'hardened', 'Axe aligné suivant Z.', [90, 0, 0]);
+    add('Poulie tambour Ø280', 'flange_iso', { radius: 140, innerRadius: 15, height: 16 }, [0, 455, -225], 'alu', 'Poulie lisse de courroie; le rapport réel dépend des diamètres primitifs.', [0, 0, 0]);
+    add('Moteur électrique sous cuve', 'chamfered_box', { width: 150, height: 120, depth: 190 }, [-175, 265, -120], 'steel');
+    add('Arbre moteur Ø14', 'cylinder', { radius: 7, height: 90 }, [-175, 265, -190], 'hardened', 'Arbre moteur coaxial à la poulie motrice.', [90, 0, 0]);
     add('Contrepoids supérieur', 'chamfered_box', { width: 190, height: 105, depth: 75 }, [175, 650, 20], 'concrete');
-    add('Ressort de suspension gauche', 'spring_helix', { radius: 16, height: 115, pitchMm: 14 }, [-180, 740, 0], 'steel');
-    add('Ressort de suspension droit', 'spring_helix', { radius: 16, height: 115, pitchMm: 14 }, [180, 740, 0], 'steel');
-    operations.push(mate('piece-5', 'piece-6', 'COAXIAL', 'Cuve et tambour coaxiaux; jeu radial indicatif de 5 mm.'));
-    operations.push(mate('piece-6', 'piece-7', 'REVOLUTE_JOINT', 'L’arbre entraîne le tambour en rotation.'));
-    operations.push(mate('piece-7', 'piece-8', 'COAXIAL', 'Poulie centrée sur l’arbre.'));
+    for (const [index, [x, z]] of [[-185, -110], [185, -110], [-185, 110], [185, 110]].entries()) add(`Ressort de suspension ${index + 1}`, 'spring_helix', { radius: 16, height: 115, pitchMm: 14 }, [x, 748, z], 'steel', 'Ressort supérieur hélicoïdal; raideur non calculée.');
+    add('Poulie moteur Ø45', 'flange_iso', { radius: 22.5, innerRadius: 7, height: 14 }, [-175, 265, -220], 'alu', 'Poulie motrice lisse; axe aligné avec l’arbre du tambour.', [0, 0, 0]);
+    add('Courroie trapézoïdale · boucle conceptuelle', 'belt_loop', { width: 18, height: 10, depth: 10, driveRadius: 22.5, drivenRadius: 140, centerDistance: 258.5 }, [-175, 265, -212], 'rubber', 'Maillage de courroie fermé en représentation 3D; tension et profil normalisé non calculés.', [0, 0, 47.4]);
+    add('Bague de hublot avant', 'flange_iso', { radius: 260, innerRadius: 205, height: 18 }, [0, 455, 174], 'steel');
+    add('Vitre de hublot', 'cylinder', { radius: 178, height: 8 }, [0, 455, 185], 'abs', 'Disque transparent non rendu en matériau optique dans le viewport.', [90, 0, 0]);
+    add('Ressort amortisseur inférieur gauche', 'spring_helix', { radius: 13, height: 160, pitchMm: 28 }, [-165, 235, 25], 'steel', 'Représentation conceptuelle; loi d’amortissement non calculée.', [0, 0, -8]);
+    add('Tige amortisseur gauche', 'cylinder', { radius: 6, height: 170 }, [-165, 235, 25], 'hardened', '', [0, 0, -8]);
+    add('Ressort amortisseur inférieur droit', 'spring_helix', { radius: 13, height: 160, pitchMm: 28 }, [165, 235, 25], 'steel', 'Représentation conceptuelle; loi d’amortissement non calculée.', [0, 0, 8]);
+    add('Tige amortisseur droite', 'cylinder', { radius: 6, height: 170 }, [165, 235, 25], 'hardened', '', [0, 0, 8]);
+    operations.push(mate('piece-6', 'piece-7', 'COAXIAL', 'Cuve et tambour coaxiaux; jeu radial indicatif de 5 mm.'));
+    operations.push(mate('piece-7', 'piece-8', 'REVOLUTE_JOINT', 'L’arbre entraîne le tambour autour de l’axe Z.'));
+    operations.push(mate('piece-8', 'piece-9', 'COAXIAL', 'Poulie menée centrée sur l’arbre.'));
+    operations.push(mate('piece-10', 'piece-11', 'REVOLUTE_JOINT', 'Rotor moteur et arbre de sortie coaxiaux; vitesse moteur non simulée.'));
+    operations.push(mate('piece-11', 'piece-17', 'COAXIAL', 'Poulie moteur centrée sur son arbre.'));
+    operations.push(mate('piece-9', 'piece-18', 'PLANAR_MATE', 'La boucle de courroie passe sur la poulie tambour; géométrie d’enroulement indicative.'));
+    operations.push(mate('piece-17', 'piece-18', 'PLANAR_MATE', 'La boucle de courroie passe sur la poulie motrice; tension et glissement non calculés.'));
   } else if (/réducteur|reducteur|gearbox|train d.engrenages/.test(low)) {
     name = 'Réducteur deux étages — assemblage paramétrique conceptuel';
     add('Carter inférieur', 'chamfered_box', { width: 230, height: 28, depth: 150 }, [0, -55, 0], 'steel');
@@ -190,4 +204,53 @@ export function buildCadAssemblyProposal(prompt: string): CadAssemblyProposal {
     'Géométrie de maillage Three.js paramétrique; elle ne constitue pas un solide B-Rep certifié. Les opérations non prises en charge restent signalées.',
   ];
   return CadAssemblyProposalSchema.parse({ name, prompt: query, source: 'local-semantic', operations, assumptions, warnings: ['Vérifier jeux, interférences, perçages, matière et charge avant fabrication.'] });
+}
+
+/** First-order mass/CoG estimate from idealized primitive envelopes, not a validated CAD mass-properties solve. */
+export function estimateCadAssemblyMass(proposal: CadAssemblyProposal): { massKg: number; volumeCm3: number; centerOfMassMm: [number, number, number] } {
+  let massKg = 0;
+  let volumeMm3 = 0;
+  const firstMoment = [0, 0, 0];
+  for (const operation of proposal.operations) {
+    if (operation.op !== 'ADD_PRIMITIVE') continue;
+    const d = operation.dimensions;
+    const r = d.radius ?? 1;
+    const inner = Math.min(r, d.innerRadius ?? 0);
+    const h = d.height ?? 1;
+    let volume = 0;
+    switch (operation.kind) {
+      case 'box': case 'chamfered_box': volume = (d.width ?? 1) * h * (d.depth ?? 1); break;
+      case 'cylinder': volume = Math.PI * r * r * h; break;
+      case 'hollow_tube': case 'flange_iso': case 'spur_gear': volume = Math.PI * Math.max(0, r * r - inner * inner) * h; break;
+      case 'sphere': volume = (4 / 3) * Math.PI * r ** 3; break;
+      case 'l_bracket': {
+        const width = d.width ?? 1; const thickness = Math.min(width, h) * 0.22;
+        volume = (width * h - Math.max(0, width - thickness) * Math.max(0, h - thickness)) * (d.depth ?? 1);
+        break;
+      }
+      case 'spring_helix': {
+        const wire = Math.max(1, (d.innerRadius ?? 0) || 2); const pitch = d.pitchMm ?? 12;
+        const turns = h / pitch; const wireLength = turns * Math.hypot(2 * Math.PI * r, pitch);
+        volume = Math.PI * wire ** 2 * wireLength;
+        break;
+      }
+      case 'belt_loop': {
+        const small = d.driveRadius ?? 1; const large = d.drivenRadius ?? 1; const distance = Math.max(large - small + 1, d.centerDistance ?? 1);
+        const delta = Math.abs(large - small); const tangent = Math.sqrt(Math.max(0, distance ** 2 - delta ** 2));
+        const length = 2 * tangent + Math.PI * (large + small) + 2 * delta * Math.asin(Math.min(1, delta / distance));
+        const sectionRadius = Math.max(1, h / 2);
+        volume = Math.PI * sectionRadius ** 2 * length;
+        break;
+      }
+    }
+    const partMass = volume * operation.densityKgM3 / 1e9;
+    massKg += partMass;
+    volumeMm3 += volume;
+    operation.position.forEach((coordinate, axis) => { firstMoment[axis] += coordinate * partMass; });
+  }
+  return {
+    massKg,
+    volumeCm3: volumeMm3 / 1000,
+    centerOfMassMm: (massKg > 0 ? firstMoment.map((moment) => moment / massKg) : [0, 0, 0]) as [number, number, number],
+  };
 }

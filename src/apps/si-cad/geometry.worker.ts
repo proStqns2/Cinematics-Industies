@@ -94,6 +94,32 @@ function springGeometry(radius: number, height: number, wireRadius: number, pitc
   return new THREE.TubeGeometry(curve, samples, Math.max(1, wireRadius), 8, false);
 }
 
+function beltLoopGeometry(smallRadius: number, largeRadius: number, centerDistance: number, sectionRadius: number): THREE.BufferGeometry {
+  const r = Math.max(1, smallRadius);
+  const R = Math.max(r + 0.5, largeRadius);
+  const distance = Math.max(R - r + 1, centerDistance);
+  const phi = Math.asin(Math.min(0.95, (R - r) / distance));
+  const points: THREE.Vector3[] = [];
+  const addArc = (cx: number, radius: number, start: number, end: number, count: number) => {
+    for (let i = 0; i <= count; i += 1) {
+      if (points.length && i === 0) continue;
+      const angle = start + (end - start) * i / count;
+      points.push(new THREE.Vector3(cx + radius * Math.cos(angle), radius * Math.sin(angle), 0));
+    }
+  };
+  const tangentAngle = Math.PI / 2 + phi;
+  const lowerAngle = 3 * Math.PI / 2 - phi;
+  addArc(0, r, tangentAngle, lowerAngle, 48);
+  const bigTop = Math.PI / 2 + phi;
+  const bigBottom = -Math.PI / 2 - phi;
+  points.push(new THREE.Vector3(distance + R * Math.cos(bigTop), R * Math.sin(bigTop), 0));
+  addArc(distance, R, bigTop, bigBottom, 72);
+  points.push(new THREE.Vector3(r * Math.cos(lowerAngle), r * Math.sin(lowerAngle), 0));
+  addArc(0, r, lowerAngle, tangentAngle + Math.PI * 2, 48);
+  const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal', 0.15);
+  return new THREE.TubeGeometry(curve, 240, Math.max(1, sectionRadius), 8, true);
+}
+
 function bracketGeometry(width: number, height: number, depth: number): THREE.BufferGeometry {
   const thickness = Math.min(width, height) * 0.22;
   const shape = new THREE.Shape();
@@ -123,6 +149,7 @@ function baseGeometry(object: CadObject): THREE.BufferGeometry {
   if (object.kind === 'gear') return gearGeometry(object.parameters.teeth, object.parameters.moduleMm, object.parameters.innerRadius, object.parameters.height);
   if (object.kind === 'spring') return springGeometry(object.parameters.radius, object.parameters.height, object.parameters.innerRadius || 2, object.parameters.pitchMm);
   if (object.kind === 'bracket') return bracketGeometry(object.parameters.width, object.parameters.height, object.parameters.depth);
+  if (object.kind === 'belt') return beltLoopGeometry(object.parameters.driveRadius, object.parameters.drivenRadius, object.parameters.centerDistance, object.parameters.height / 2);
   return new THREE.SphereGeometry(object.parameters.radius, object.parameters.segments, Math.max(8, Math.floor(object.parameters.segments / 2)));
 }
 

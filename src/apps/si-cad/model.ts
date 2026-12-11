@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const CAD_MODIFIER_KINDS = ['mirror', 'array', 'bevel'] as const;
 export type CadModifierKind = (typeof CAD_MODIFIER_KINDS)[number];
-export type CadPrimitiveKind = 'box' | 'cylinder' | 'sphere' | 'tube' | 'gear' | 'spring' | 'bracket' | 'mesh';
+export type CadPrimitiveKind = 'box' | 'cylinder' | 'sphere' | 'tube' | 'gear' | 'spring' | 'bracket' | 'belt' | 'mesh';
 export type CadViewTab = 'viewport' | 'drawing' | 'features' | 'diagnostics';
 export type CadShading = 'solid' | 'wireframe' | 'xray';
 
@@ -34,6 +34,9 @@ export interface CadPrimitiveParameters {
   moduleMm: number;
   chamferMm: number;
   pitchMm: number;
+  driveRadius: number;
+  drivenRadius: number;
+  centerDistance: number;
 }
 
 export interface CadObject {
@@ -83,7 +86,7 @@ export const CadModifierSchema = z.object({
 export const CadObjectSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(120),
-  kind: z.enum(['box', 'cylinder', 'sphere', 'tube', 'gear', 'spring', 'bracket', 'mesh']),
+  kind: z.enum(['box', 'cylinder', 'sphere', 'tube', 'gear', 'spring', 'bracket', 'belt', 'mesh']),
   visible: z.boolean(),
   suppressed: z.boolean(),
   materialId: z.string().min(1),
@@ -105,6 +108,9 @@ export const CadObjectSchema = z.object({
     moduleMm: z.number().positive().max(20).default(2),
     chamferMm: z.number().min(0).max(50).default(0),
     pitchMm: z.number().positive().max(200).default(12),
+    driveRadius: z.number().positive().max(1000).default(22.5),
+    drivenRadius: z.number().positive().max(1000).default(140),
+    centerDistance: z.number().positive().max(2000).default(258.5),
   }),
   modifiers: z.array(CadModifierSchema),
   meshPositions: z.array(z.number().finite()).optional(),
@@ -180,7 +186,7 @@ export function createCadObject(kind: CadPrimitiveKind, name?: string): CadObjec
     color: defaultMaterial.color,
     densityKgM3: defaultMaterial.densityKgM3,
     transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
-    parameters: { width: 40, height: 24, depth: 30, radius: 16, segments: 32, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 0, pitchMm: 12 },
+    parameters: { width: 40, height: 24, depth: 30, radius: 16, segments: 32, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 0, pitchMm: 12, driveRadius: 22.5, drivenRadius: 140, centerDistance: 258.5 },
     modifiers: [],
   };
 }

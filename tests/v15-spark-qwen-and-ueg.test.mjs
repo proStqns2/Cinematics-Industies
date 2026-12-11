@@ -61,7 +61,10 @@ test('Qwen structured engine, image transport and local no-key policy are presen
   assert.doesNotMatch(source, /sk-arena-|AIza[\w-]{20,}/);
   const ui = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
   assert.match(ui, /Appliquer à l’Atelier/);
-  assert.match(ui, /Voir JSON \/ Code/);
+  assert.match(ui, /JSON \/ Code/);
+  assert.match(ui, /Schéma cinématique ISO/);
+  assert.match(ui, /Graphe des liaisons/);
+  assert.match(ui, /Moteur IA actif/);
   assert.match(ui, /Résultat JSON validé par/);
   assert.match(ui, /generationTimeout/);
   assert.match(ui, /const imageModel = model === 'gemini'/);
