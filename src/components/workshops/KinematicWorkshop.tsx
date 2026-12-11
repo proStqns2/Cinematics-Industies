@@ -52,6 +52,7 @@ import {
   resolveMagneticSnap,
   type SnapResult,
 } from '../kinematics/attachmentEngine';
+import { MecaScanStudio } from '../kinematics/MecaScanStudio';
 
 interface KinematicWorkshopProps {
   project: MechaProject;
@@ -111,6 +112,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   const [quickPaletteOpen, setQuickPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paperSheetMode, setPaperSheetMode] = useState(false);
+  const [mecaScanOpen, setMecaScanOpen] = useState(false);
   const [hideOnboarding, setHideOnboarding] = useState(false);
   const [snapGridMm, setSnapGridMm] = useState(10);
   const [motionLaw, setMotionLaw] = useState<MotionLawKind>('linear');
@@ -166,6 +168,11 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setQuickPaletteOpen((v) => !v);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        setMecaScanOpen(true);
         return;
       }
 
@@ -621,6 +628,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[#060A12]">
+      <MecaScanStudio open={mecaScanOpen} onClose={() => setMecaScanOpen(false)} onNotify={onNotify} />
       {/* Top Toolbar: Builder + Demo Picker + Projection + Layers + Export */}
       <div className="px-3 py-2 glass-panel border-x-0 border-t-0 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -653,6 +661,16 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               <span>+ Nouveau vierge</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMecaScanOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/20 cursor-pointer"
+            title="Scanner un système cinématique [Ctrl+I]"
+          >
+            <Search className="h-3.5 w-3.5" />
+            Scanner système [Ctrl+I]
+          </button>
 
           {/* Projection selector */}
           <div className="flex items-center gap-1 bg-[#060A12] p-0.5 rounded-lg border border-slate-800">
