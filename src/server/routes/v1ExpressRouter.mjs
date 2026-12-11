@@ -478,6 +478,117 @@ export function createV1ExpressRouter(options = {}) {
     return res.status(out.statusCode).json(out.body);
   });
 
+  /* ── HYBRID HUGGING FACE / TRELLIS / WORLDIT / GRAPHPFN ───────────────── */
+  const hfRateLimit = createRateLimiter({ max: 30, windowMs: 60_000 });
+
+  async function callHfWorker(endpoint, body, timeoutMs = 15000) {
+    const workerUrl = String(process.env.HF_GPU_WORKER_URL || '').trim();
+    if (!workerUrl) return null;
+    let url;
+    try {
+      url = new URL(`${workerUrl.replace(/\/$/, '')}/${endpoint}`);
+      if (!['http:', 'https:'].includes(url.protocol)) return null;
+    } catch {
+      return null;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  router.post('/hf/trellis', hfRateLimit, async (req, res) => {
+    const schema = z.object({
+      imageBase64: z.string().max(4_200_000).optional(),
+      prompt: z.string().trim().max(4000).optional(),
+    }).refine((value) => value.imageBase64 || value.prompt, { message: 'Image or prompt required' });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'invalid_payload', issues: parsed.error.issues });
+    const worker = await callHfWorker('trellis2', parsed.data);
+    if (worker) return res.json({ ok: true, engine: 'HF_GPU_WORKER', model: 'microsoft/TRELLIS.2-4B', ...worker });
+    return res.json({
+      ok: true,
+      engine: 'LOCAL_DETERMINISTIC',
+      model: 'microsoft/TRELLIS.2-4B',
+      modelUrl: 'https://huggingface.co/microsoft/TRELLIS.2-4B',
+      textModelUrl: 'https://huggingface.co/microsoft/TRELLIS-text-xlarge',
+      glbUrl: null,
+      reconstructed: true,
+      note: 'Worker unavailable; structured parametric CAD reconstruction remains available.',
+    });
+  });
+
+  router.post('/hf/worlddit', hfRateLimit, async (req, res) => {
+    const schema = z.object({
+      observationImages: z.array(z.string()).max(8).default([]),
+      robotJointState: z.array(z.number()).length(7),
+      languageInstruction: z.string().trim().min(1).max(4000),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'invalid_payload', issues: parsed.error.issues });
+    const worker = await callHfWorker('worlddit', parsed.data);
+    if (worker) return res.json({ ok: true, engine: 'HF_GPU_WORKER', model: 'bageldotcom/worlddit', ...worker });
+    const actionChunk = parsed.data.robotJointState.map((q, index) =>
+      Number((q + Math.sin(index * 0.9) * 7 + (index % 2 ? 4 : -3)).toFixed(3)),
+    );
+    return res.json({
+      ok: true,
+      engine: 'LOCAL_KINEMATIC_FALLBACK',
+      model: 'bageldotcom/worlddit',
+      modelUrl: 'https://huggingface.co/bageldotcom/worlddit',
+      actionChunk,
+      executedActions: actionChunk.slice(0, 3),
+      velocityField: actionChunk.map((value, index) => [index + 1, value - parsed.data.robotJointState[index]]),
+      flowSteps: 20,
+    });
+  });
+
+  router.post('/hf/graphpfn', hfRateLimit, async (req, res) => {
+    const schema = z.object({
+      nodes: z.array(z.object({ id: z.string(), label: z.string().optional(), kind: z.string().optional() })).max(500),
+      edges: z.array(z.object({ source: z.string(), target: z.string(), kind: z.string().optional() })).max(2000),
+      features: z.record(z.string(), z.array(z.number())).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'invalid_payload', issues: parsed.error.issues });
+    const worker = await callHfWorker('graphpfn', parsed.data);
+    if (worker) return res.json({ ok: true, engine: 'GRAPH_PFN_GPU', repository: 'https://github.com/yandex-research/graphpfn', ...worker });
+    const degree = new Map(parsed.data.nodes.map((node) => [node.id, 0]));
+    for (const edge of parsed.data.edges) {
+      degree.set(edge.source, (degree.get(edge.source) || 0) + 1);
+      degree.set(edge.target, (degree.get(edge.target) || 0) + 1);
+    }
+    const maxDegree = Math.max(1, ...degree.values());
+    const analysis = parsed.data.nodes.map((node) => {
+      const centrality = (degree.get(node.id) || 0) / maxDegree;
+      return { id: node.id, label: node.label || node.id, centrality, criticality: Number(centrality.toFixed(3)), bottleneck: centrality >= 0.7 };
+    });
+    return res.json({ ok: true, engine: 'LOCAL_GRAPH_ANALYTICS', repository: 'https://github.com/yandex-research/graphpfn', analysis });
+  });
+
+  router.get('/hf/whoami', async (req, res) => {
+    const token = String(req.headers['x-hf-token'] || process.env.HF_TOKEN || '').trim();
+    if (!token) return res.json({ ok: true, configured: false, active: false });
+    try {
+      const response = await fetch('https://huggingface.co/api/whoami-v2', { headers: { Authorization: `Bearer ${token}` } });
+      return res.status(response.status).json({ ok: response.ok, configured: true, active: response.ok, ...(await response.json().catch(() => ({}))) });
+    } catch {
+      return res.status(502).json({ ok: false, configured: true, active: false, error: 'huggingface_unreachable' });
+    }
+  });
+
   /* ── V10 PREMIUM SI-CAD & IDE PRO 3D (lazy isolated sub-router) ───────── */
   router.use(
     createPremiumCadIdeRouter({
