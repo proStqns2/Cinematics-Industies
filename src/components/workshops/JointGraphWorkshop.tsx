@@ -12,6 +12,8 @@ import {
   Sigma,
   GitBranch,
   Compass,
+  Copy,
+  ExternalLink,
 } from 'lucide-react';
 import { TopologyLabPanel } from '../lab/TopologyLabPanel';
 import { AdvancedLiaisonsPanel } from '../../liaisons/AdvancedLiaisonsPanel';
@@ -153,6 +155,15 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
     }));
   };
 
+  const copyGraphPfnClone = async () => {
+    try {
+      await navigator.clipboard.writeText('git@github.com:yandex-research/graphpfn.git');
+      onNotify('Commande GraphPFN copiée. Le moteur nécessite un worker GPU et des nœuds étiquetés pour l’inférence supervisée.');
+    } catch {
+      onNotify('Copie bloquée par le navigateur. Référence : git@github.com:yandex-research/graphpfn.git');
+    }
+  };
+
   const handleChangeJointType = (jointId: string, newType: JointType) => {
     onUpdateProject((p) => ({
       ...p,
@@ -256,6 +267,23 @@ export const JointGraphWorkshop: React.FC<JointGraphWorkshopProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
+            <a
+              href="https://github.com/yandex-research/graphpfn"
+              target="_blank"
+              rel="noreferrer"
+              title="GraphPFN est un modèle supervisé de nœuds; l’analyse exige des exemples étiquetés et un worker GPU actif."
+              className="inline-flex items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-950/25 px-2 py-1 text-[10px] font-mono text-violet-200 hover:border-violet-300/70 cursor-pointer"
+            >
+              GraphPFN <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => void copyGraphPfnClone()}
+              title="Copier git@github.com:yandex-research/graphpfn.git"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3 h-3" /> Clone
+            </button>
             <button
               onClick={resetLayout}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer"

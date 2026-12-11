@@ -19,6 +19,7 @@ import { runSysmlCopilotServer } from '../sysmlCopilotEngine.mjs';
 import { createRateLimiter } from '../middleware/security.mjs';
 import { createPremiumCadIdeRouter } from './premiumCadIdeRouter.mjs';
 import { createProjectsRouter } from './projectsRouter.mjs';
+import { forwardHfWorker, hfWorkerStatus, verifyHuggingFaceToken } from '../hfWorkerGateway.mjs';
 
 const LlmRouteSchema = z.object({
   systemInstruction: z.string().max(12000).default(''),
@@ -118,10 +119,46 @@ const VisionSchema = z.object({
   imageBase64: z.string().max(12_000_000).optional(),
 });
 
+const TrellisRequestSchema = z.object({
+  prompt: z.string().trim().max(4000).default(''),
+  imageDataUrl: z.string().max(12_000_000).regex(/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/i).optional(),
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
+}).refine((value) => Boolean(value.prompt || value.imageDataUrl), { message: 'Fournir un prompt ou une image.' });
+
+const WorldDitRequestSchema = z.object({
+  observationImages: z.array(z.string().max(2_500_000).regex(/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/i)).min(1).max(2),
+  robotJointState: z.array(z.number().finite()).min(7).max(8),
+  languageInstruction: z.string().trim().min(1).max(2000),
+  flowSteps: z.literal(20).default(20),
+  actionChunkSize: z.literal(7).default(7),
+  executeCount: z.literal(3).default(3),
+});
+
+const GraphPfnRequestSchema = z.object({
+  taskType: z.enum(['binclass', 'multiclass', 'regression']),
+  nodes: z.array(z.object({ id: z.string().min(1).max(128), features: z.array(z.number().finite()).min(1).max(128) })).min(2).max(5000),
+  edges: z.array(z.object({ source: z.string().min(1).max(128), target: z.string().min(1).max(128) })).max(50_000),
+  targets: z.array(z.number().finite().nullable()).min(2).max(5000),
+  trainIndices: z.array(z.number().int().min(0)).min(1).max(5000),
+}).superRefine((value, ctx) => {
+  if (value.targets.length !== value.nodes.length) ctx.addIssue({ code: 'custom', message: 'targets doit contenir une entrée par nœud.', path: ['targets'] });
+  const width = value.nodes[0]?.features.length;
+  if (value.nodes.some((node) => node.features.length !== width)) ctx.addIssue({ code: 'custom', message: 'Toutes les features doivent avoir la même dimension.', path: ['nodes'] });
+  const ids = new Set(value.nodes.map((node) => node.id));
+  if (ids.size !== value.nodes.length) ctx.addIssue({ code: 'custom', message: 'Les identifiants de nœuds doivent être uniques.', path: ['nodes'] });
+  for (const edge of value.edges) if (!ids.has(edge.source) || !ids.has(edge.target)) ctx.addIssue({ code: 'custom', message: `Arête avec un nœud inconnu: ${edge.source} → ${edge.target}.`, path: ['edges'] });
+  for (const index of value.trainIndices) {
+    if (index >= value.nodes.length || value.targets[index] === null) ctx.addIssue({ code: 'custom', message: 'Chaque index d’entraînement doit viser une cible étiquetée existante.', path: ['trainIndices'] });
+  }
+  if (new Set(value.trainIndices).size !== value.trainIndices.length) ctx.addIssue({ code: 'custom', message: 'trainIndices ne peut pas contenir de doublons.', path: ['trainIndices'] });
+});
+
 /** Build modular Express 5 `/api/v1` router (safe for both standalone Node & Serverless) */
 export function createV1ExpressRouter(options = {}) {
   const router = Router();
-  const geminiApiKey = (options.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+  const env = options.env || process.env;
+  const upstreamFetch = options.customCopilotFetchImpl || globalThis.fetch;
+  const geminiApiKey = (options.geminiApiKey ?? env.GEMINI_API_KEY ?? '').trim();
 
   const persistFile = options.persistFile || null;
 
@@ -410,8 +447,33 @@ export function createV1ExpressRouter(options = {}) {
   /* ── V8 AI-Scoped Rate Limiter (stricter window for LLM routes) ───────── */
   const aiRateLimit = createRateLimiter({
     windowMs: 60_000,
-    max: Number(options.aiRateLimitMax || process.env.SI_SPARK_AI_RPM || 45),
+    max: Number(options.aiRateLimitMax || env.SI_SPARK_AI_RPM || 45),
   });
+
+  /* ── Hugging Face identity and optional GPU inference bridge ───────────── */
+  router.get('/hf/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, worker: hfWorkerStatus(env) });
+  });
+
+  router.post('/hf/whoami', aiRateLimit, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const transient = typeof req.headers['x-hf-token'] === 'string' ? req.headers['x-hf-token'].trim() : '';
+    const result = await verifyHuggingFaceToken({ token: transient || env.HF_TOKEN, fetchImpl: upstreamFetch });
+    return res.status(result.status).json(result.body);
+  });
+
+  const forwardModelRequest = (operation, schema) => [aiRateLimit, async (req, res) => {
+    const parsed = schema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'Payload IA invalide.', issues: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) });
+    const transient = typeof req.headers['x-hf-token'] === 'string' ? req.headers['x-hf-token'].trim() : '';
+    const result = await forwardHfWorker({ operation, payload: parsed.data, token: transient || env.HF_TOKEN || '', env, fetchImpl: upstreamFetch });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(result.status).json(result.body);
+  }];
+  router.post('/hf/trellis', ...forwardModelRequest('trellis2', TrellisRequestSchema));
+  router.post('/hf/worlddit', ...forwardModelRequest('worlddit', WorldDitRequestSchema));
+  router.post('/hf/graphpfn', ...forwardModelRequest('graphpfn', GraphPfnRequestSchema));
 
   /* ── V8 Multi-Provider FreeLLMAPI Registry & Smart Failover Router ─────── */
   router.get('/llm/providers', (_req, res) => {

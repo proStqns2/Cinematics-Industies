@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  buildTransientProviderHeaders,
   callServerMultiProviderLlm,
   fetchServerLlmProviders,
   loadByokProviderTokens,
@@ -81,6 +82,30 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
     setTokens({});
     setTestResult(null);
     onNotify('Tous les tokens de session FreeLLMAPI ont été effacés.');
+  };
+
+  const handleHuggingFaceIdentity = async () => {
+    setTestingId('huggingface-whoami');
+    setTestResult(null);
+    try {
+      await saveByokProviderTokens(tokens);
+      const headers = await buildTransientProviderHeaders();
+      const response = await fetch('/api/v1/hf/whoami', {
+        method: 'POST',
+        headers: { ...headers },
+        cache: 'no-store',
+      });
+      const data = await response.json();
+      if (response.ok && data?.ok && data?.status === 'ACTIVE') {
+        setTestResult({ ok: true, text: `Hugging Face ACTIF · compte ${String(data.username)} · vérifié via /api/whoami-v2.` });
+      } else {
+        setTestResult({ ok: false, text: String(data?.error || `Vérification HF échouée (HTTP ${response.status}).`) });
+      }
+    } catch {
+      setTestResult({ ok: false, text: 'Impossible de vérifier le token Hugging Face; la passerelle API est injoignable.' });
+    } finally {
+      setTestingId(null);
+    }
   };
 
   const handleTest = async (providerId: string) => {
@@ -337,7 +362,7 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
                   placeholder={p.serverConfigured ? 'Configuré sur le serveur (surcharge opt.)' : `Coller votre clé ${p.envKey}…`}
                   className="doom-mono w-full rounded border border-[#303943] bg-[#080A0D] px-2 py-1 text-[10px] text-[#E6EDF3] placeholder:text-[#4b5563] focus:border-[#20B879] focus:outline-none"
                 />
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <a
                     href={p.signupUrl}
                     target="_blank"
@@ -346,14 +371,27 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
                   >
                     Obtenir clé gratuite <ExternalLink className="h-2.5 w-2.5" />
                   </a>
-                  <button
-                    type="button"
-                    disabled={testingId !== null || !active}
-                    onClick={() => void handleTest(p.id)}
-                    className="doom-mono rounded border border-[#303943] bg-[#101419] px-2 py-0.5 text-[9px] text-[#AEB7C0] hover:border-[#20B879] hover:text-[#20B879] disabled:opacity-40 cursor-pointer"
-                  >
-                    {testingId === p.id ? 'Ping…' : 'Ping'}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {p.id === 'huggingface' && (
+                      <button
+                        type="button"
+                        disabled={testingId !== null || !active}
+                        onClick={() => void handleHuggingFaceIdentity()}
+                        className="doom-mono rounded border border-amber-400/40 bg-amber-950/20 px-2 py-0.5 text-[9px] text-amber-200 hover:border-amber-300 disabled:opacity-40 cursor-pointer"
+                        title="Vérifie réellement le token via l’API officielle Hugging Face whoami-v2"
+                      >
+                        {testingId === 'huggingface-whoami' ? 'Vérification…' : 'Vérifier identité'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={testingId !== null || !active}
+                      onClick={() => void handleTest(p.id)}
+                      className="doom-mono rounded border border-[#303943] bg-[#101419] px-2 py-0.5 text-[9px] text-[#AEB7C0] hover:border-[#20B879] hover:text-[#20B879] disabled:opacity-40 cursor-pointer"
+                    >
+                      {testingId === p.id ? 'Ping…' : 'Ping'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
