@@ -5,8 +5,6 @@ interface DeveloperPageProps {
   onClose: () => void;
 }
 
-const INTRO_DURATION_MS = 3000;
-
 export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const [showIntro, setShowIntro] = useState(() =>
     typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -15,13 +13,11 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
   useEffect(() => {
     if (!showIntro) return;
-    const timer = window.setTimeout(() => setShowIntro(false), INTRO_DURATION_MS);
     const video = videoRef.current;
     if (video) {
       video.currentTime = 0;
       void video.play().catch(() => setShowIntro(false));
     }
-    return () => window.clearTimeout(timer);
   }, [showIntro]);
 
   useEffect(() => {
@@ -37,12 +33,14 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       className="fixed inset-0 z-[100] overflow-y-auto bg-[#050608] text-white"
       aria-label="Qui a développé ce site ?"
     >
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/images/developer-doom-background.png')" }}
+      <img
+        src="/images/developer-doom-background.png"
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover object-center"
+        style={{ filter: 'brightness(1.2) contrast(1.04)' }}
         aria-hidden="true"
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/45 to-black/85" aria-hidden="true" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/35" aria-hidden="true" />
 
       <button
         type="button"
@@ -75,10 +73,10 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       </main>
 
       {showIntro && (
-        <div className="fixed inset-0 z-30 bg-black" role="status" aria-label="Introducton Dr Doom">
+        <div className="fixed inset-0 z-30 bg-black" role="status" aria-label="Introduction Dr Doom">
           <video
             ref={videoRef}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain"
             src="/videos/dr-doom-arrival.mp4"
             autoPlay
             muted

@@ -167,7 +167,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     >
       <div className="mx-auto flex h-16 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
         {/* ═══ ZONE 1: BRAND — SI-STUDIO + Signature RYAD YAZIDI ═══ */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={() => navClick('home')}
@@ -203,9 +203,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           onClick={onOpenDeveloperPage}
           aria-label="Qui a développé ce site ?"
           title="Qui a développé ce site ?"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/25 bg-amber-300/5 text-amber-200 transition hover:border-amber-300/60 hover:bg-amber-300/15 hover:text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-300"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70"
         >
-          <Lightbulb className="h-4 w-4" />
+          <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
         </button>
         </div>
 
