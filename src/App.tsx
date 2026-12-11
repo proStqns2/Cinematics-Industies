@@ -70,6 +70,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
+import { DeveloperPage } from './components/DeveloperPage';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -249,6 +250,7 @@ export const App: React.FC = () => {
     window.addEventListener('popstate', syncWorkspaceFromPath);
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
+  const [developerPageOpen, setDeveloperPageOpen] = useState(false);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
@@ -1149,7 +1151,9 @@ export const App: React.FC = () => {
         onToggleCopilot={() => setCopilotOpen((v) => !v)}
         onOpenAuditTab={openAuditTab}
         onToggleConsole={() => setConsoleOpen((v) => !v)}
+        onOpenDeveloperPage={() => setDeveloperPageOpen(true)}
       />
+      {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
       <Suspense fallback={null}>

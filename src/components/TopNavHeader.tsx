@@ -4,7 +4,7 @@ import {
   Home, Cog, GitFork, Boxes, ClipboardCheck, Workflow, UploadCloud, Network,
   FolderKanban, FileDown, ChevronDown, MessageSquareCode, Terminal, UserCircle2,
   Menu, X, Cloud, LayoutDashboard, GitCommitHorizontal, ArrowRightLeft, UserCheck,
-  Activity, Box, Code2, Cpu, Layers, Sparkles, Settings2,
+  Activity, Box, Code2, Cpu, Layers, Sparkles, Settings2, Lightbulb,
 } from 'lucide-react';
 import type { TelemetryLog, WorkshopId } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
@@ -34,6 +34,7 @@ interface TopNavHeaderProps {
   onToggleCopilot: () => void;
   onOpenAuditTab: () => void;
   onToggleConsole: () => void;
+  onOpenDeveloperPage?: () => void;
 }
 
 const KINEMATIC_ITEMS: Array<{
@@ -94,6 +95,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onToggleCopilot,
   onOpenAuditTab,
   onToggleConsole,
+  onOpenDeveloperPage,
 }) => {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -165,6 +167,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     >
       <div className="mx-auto flex h-16 max-w-[1920px] items-center justify-between gap-2 px-3 lg:px-5">
         {/* ═══ ZONE 1: BRAND — SI-STUDIO + Signature RYAD YAZIDI ═══ */}
+        <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={() => navClick('home')}
@@ -195,6 +198,16 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             </div>
           </div>
         </button>
+        <button
+          type="button"
+          onClick={onOpenDeveloperPage}
+          aria-label="Qui a développé ce site ?"
+          title="Qui a développé ce site ?"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/25 bg-amber-300/5 text-amber-200 transition hover:border-amber-300/60 hover:bg-amber-300/15 hover:text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-300"
+        >
+          <Lightbulb className="h-4 w-4" />
+        </button>
+        </div>
 
         {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION ═══ */}
         <nav
