@@ -46,6 +46,7 @@ import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspac
 import type { LiveAndWorkersController } from '../hooks/useLiveAndWorkers';
 import { LiveWorkersHudWidget } from './live/LiveWorkersHudWidget';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
+import { BrandCommandEmblem } from './BrandCommandEmblem';
 
 export interface BackendHealthSnapshot {
   status: 'checking' | 'online' | 'offline';
@@ -72,7 +73,7 @@ interface TopNavHeaderProps {
   backendHealth?: BackendHealthSnapshot;
   isSparkTheme?: boolean;
   onActivateSpark?: () => void;
-  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'arduino') => void;
+  onOpenAdvancedModeling?: (tab?: 'sicad' | 'ide3d' | 'robotics' | 'arduino') => void;
   onToggleTheme?: () => void;
   onOpenLiveCommandDeck?: () => void;
   onOpenCommandPalette?: () => void;
@@ -240,30 +241,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           onClick={() => navClick('home')}
           className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-left focus:outline-none cursor-pointer"
         >
-          <div
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-1 transition ${
-              isDoomActive
-                ? 'border-emerald-400/55 bg-[#061812] shadow-[0_0_20px_-6px_rgba(32,184,121,0.55)]'
-                : 'border-cyan-400/40 bg-[#070e1c] shadow-[0_0_20px_-4px_rgba(0,245,212,0.4)] group-hover:border-amber-300/65'
-            }`}
-          >
-            <img
-              src={isDoomActive ? '/si-spark-crest.svg' : '/brand-logo.png'}
-              alt={isDoomActive ? 'Emblème SI-Spark' : 'Logo SI-STUDIO'}
-              className="gear-spin-hover h-full w-full object-contain drop-shadow-[0_0_6px_rgba(0,245,212,0.45)]"
-            />
-          </div>
-          <div className="flex flex-col justify-center leading-none whitespace-nowrap">
-            <div className="flex items-center gap-1.5 font-display text-[14.5px] font-bold tracking-[0.08em] text-white">
-              <span>
-                SI-
-                <span className={isDoomActive ? 'text-[#20B879]' : 'text-[#00F5D4]'}>STUDIO</span>
-              </span>
-            </div>
-            <div className="mt-1 hidden font-mono text-[8.5px] font-medium tracking-wide text-amber-300/90 sm:block">
-              Développement de RYAD YAZIDI
-            </div>
-          </div>
+          <BrandCommandEmblem doom={isDoomActive} />
         </button>
 
         {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION ═══ */}
