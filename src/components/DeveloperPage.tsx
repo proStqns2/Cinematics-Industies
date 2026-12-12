@@ -18,6 +18,18 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function getIntroVideoSource() {
+  if (typeof window === 'undefined') return INTRO_VIDEO;
+
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  const slowConnection = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
+  const useCompactVideo = window.matchMedia('(max-width: 640px)').matches || connection?.saveData || slowConnection;
+
+  return useCompactVideo ? '/videos/MMM-mobile.mp4' : INTRO_VIDEO;
+}
+
 export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const shouldReduceMotion = useReducedMotion();
   const [introPhase, setIntroPhase] = useState<IntroPhase>(() =>
@@ -26,6 +38,8 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const bufferingTimerRef = useRef<number | null>(null);
   const [videoBuffering, setVideoBuffering] = useState(() => !prefersReducedMotion());
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [introVideoSource] = useState(getIntroVideoSource);
   const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
@@ -87,8 +101,15 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     }
     beginReveal();
   };
+  const handleVideoProgress = () => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || video.buffered.length === 0) return;
+    const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+    setVideoProgress(Math.min(100, Math.round((bufferedEnd / video.duration) * 100)));
+  };
   const handleVideoLoadedMetadata = () => {
     if (videoRef.current) videoRef.current.playbackRate = INTRO_PLAYBACK_RATE;
+    handleVideoProgress();
   };
   const handleVideoPlaying = () => {
     setVideoBuffering(false);
@@ -184,13 +205,15 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
           <video
             ref={videoRef}
             className="h-full w-full bg-transparent object-contain object-center"
-            src={INTRO_VIDEO}
+            src={introVideoSource}
             poster="/videos/MMM-poster.jpg"
             autoPlay
             muted
             playsInline
             preload="metadata"
             onLoadedMetadata={handleVideoLoadedMetadata}
+            onLoadedData={handleVideoProgress}
+            onProgress={handleVideoProgress}
             onPlaying={handleVideoPlaying}
             onWaiting={handleVideoWaiting}
             onStalled={handleVideoWaiting}
@@ -212,12 +235,23 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
               <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-100/70">SI-STUDIO présente</p>
               <p className="mt-2 text-lg font-medium tracking-wide text-white">Les étoiles s’alignent…</p>
               <p className="mt-1 text-xs text-white/65">Le voyage commence dans un instant</p>
-              <div className="mt-5 h-px overflow-hidden bg-white/15" aria-hidden="true">
+              <div className="mt-5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-white/55" aria-hidden="true">
+                <span>Préparation de la scène</span>
+                <span>{videoProgress}%</span>
+              </div>
+              <div
+                className="mt-2 h-1 overflow-hidden rounded-full bg-white/15"
+                role="progressbar"
+                aria-label="Chargement de la vidéo"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={videoProgress}
+              >
                 <motion.div
-                  className="h-full origin-left bg-gradient-to-r from-amber-200/40 via-amber-100 to-teal-100"
+                  className="h-full origin-left rounded-full bg-gradient-to-r from-amber-200/50 via-amber-100 to-teal-100"
                   initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: INTRO_STARTUP_TIMEOUT_MS / 1000, ease: 'linear' }}
+                  animate={{ scaleX: Math.max(videoProgress / 100, 0.06) }}
+                  transition={{ duration: 0.3, ease: 'easeOut' }}
                 />
               </div>
             </motion.div>

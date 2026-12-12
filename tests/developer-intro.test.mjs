@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 
 const introPath = new URL('../public/videos/MMM.mp4', import.meta.url);
+const mobileIntroPath = new URL('../public/videos/MMM-mobile.mp4', import.meta.url);
 const posterPath = new URL('../public/videos/MMM-poster.jpg', import.meta.url);
 const component = readFileSync(new URL('../src/components/DeveloperPage.tsx', import.meta.url), 'utf8');
 
@@ -11,8 +12,12 @@ test('developer intro uses the optimized MMM clip and its matching poster', () =
   const video = readFileSync(introPath);
   assert.equal(statSync(introPath).size, 2_979_452);
   assert.equal(createHash('sha256').update(video).digest('hex'), '9b058388cfc418dfff4a60fb6331755341ebde1e3642fce85c8f703659dfef19');
+  const mobileVideo = readFileSync(mobileIntroPath);
+  assert.equal(statSync(mobileIntroPath).size, 951_961);
+  assert.equal(createHash('sha256').update(mobileVideo).digest('hex'), 'b8c8117a1353dff3ac01ef03f7db9dc192d142adc2f2c9697efc774b6ad32260');
   assert.ok(statSync(posterPath).size > 10_000);
   assert.match(component, /const INTRO_VIDEO = '\/videos\/MMM\.mp4'/);
+  assert.match(component, /return useCompactVideo \? '\/videos\/MMM-mobile\.mp4' : INTRO_VIDEO/);
   assert.match(component, /poster="\/videos\/MMM-poster\.jpg"/);
   assert.match(component, /preload="metadata"/);
   assert.doesNotMatch(component, /\/videos\/111\.mp4/);
@@ -26,6 +31,9 @@ test('developer intro preserves the complete frame and fades smoothly into the d
   assert.match(component, /animate=\{\{ opacity: introPhase === 'fading' \? 0 : 1 \}\}/);
   assert.match(component, /prefersReducedMotion\(\) \? 'revealed' : 'playing'/);
   assert.match(component, /INTRO_STARTUP_TIMEOUT_MS = 12000/);
+  assert.match(component, /aria-valuenow=\{videoProgress\}/);
+  assert.match(component, /onProgress=\{handleVideoProgress\}/);
+  assert.match(component, /connection\?\.saveData/);
 });
 
 test('developer intro has a clear manual escape and fails open when media cannot load', () => {
