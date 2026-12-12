@@ -8,13 +8,8 @@ interface DeveloperPageProps {
 }
 
 type IntroPhase = 'playing' | 'fading' | 'revealed';
-const INTRO_FADE_MS = 720;
-
-function selectIntroVideo() {
-  if (typeof window === 'undefined') return '/videos/dr-doom-arrival.mp4';
-  const has4kViewport = window.matchMedia('(min-width: 1600px)').matches && window.devicePixelRatio >= 1.75;
-  return has4kViewport ? '/videos/dr-doom-arrival-4k.mp4' : '/videos/dr-doom-arrival.mp4';
-}
+const INTRO_FADE_MS = 620;
+const INTRO_VIDEO = '/videos/111.mp4';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +23,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const bufferingTimerRef = useRef<number | null>(null);
   const [videoBuffering, setVideoBuffering] = useState(false);
-  const [videoSource, setVideoSource] = useState(selectIntroVideo);
   const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
@@ -37,7 +31,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     if (video) {
       void video.play().catch(() => setIntroPhase('fading'));
     }
-  }, [introPhase, videoSource]);
+  }, [introPhase]);
 
   useEffect(() => {
     if (introPhase !== 'fading') return;
@@ -70,10 +64,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     if (bufferingTimerRef.current !== null) window.clearTimeout(bufferingTimerRef.current);
     bufferingTimerRef.current = window.setTimeout(() => {
       bufferingTimerRef.current = null;
-      if (videoSource.includes('-4k')) {
-        setVideoSource('/videos/dr-doom-arrival.mp4');
-        return;
-      }
       setVideoBuffering(false);
       beginReveal();
     }, 10000);
@@ -82,11 +72,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     if (bufferingTimerRef.current !== null) {
       window.clearTimeout(bufferingTimerRef.current);
       bufferingTimerRef.current = null;
-    }
-    if (videoSource.includes('-4k')) {
-      setVideoSource('/videos/dr-doom-arrival.mp4');
-      setVideoBuffering(true);
-      return;
     }
     beginReveal();
   };
@@ -134,7 +119,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             className="relative z-10 flex min-h-screen items-center justify-center px-5 py-24 text-center sm:px-8"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.9, ease: [0.19, 1, 0.22, 1] }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: [0.19, 1, 0.22, 1] }}
           >
             <div className="relative w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] sm:px-12 sm:py-16">
               <div className="pointer-events-none absolute inset-x-[18%] top-0 h-px bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" aria-hidden="true" />
@@ -172,16 +157,19 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       )}
 
       {introIsVisible && (
-        <div
-          className={`fixed inset-0 z-30 grid place-items-center bg-[#020303] transition-opacity duration-[720ms] ease-out ${introPhase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+        <motion.div
+          className={`fixed inset-0 z-30 grid place-items-center bg-[#020303]/50 ${introPhase === 'fading' ? 'pointer-events-none' : ''}`}
+          initial={false}
+          animate={{ opacity: introPhase === 'fading' ? 0 : 1 }}
+          transition={{ duration: shouldReduceMotion ? 0 : INTRO_FADE_MS / 1000, ease: [0.22, 0.61, 0.36, 1] }}
           role="status"
           aria-label="Introduction vidéo Dr Doom"
           aria-live="polite"
         >
           <video
             ref={videoRef}
-            className="h-full w-full object-cover object-center"
-            src={videoSource}
+            className="h-full w-full bg-transparent object-contain object-center"
+            src={INTRO_VIDEO}
             autoPlay
             muted
             playsInline
@@ -207,7 +195,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
           >
             Passer l’intro
           </button>
-        </div>
+        </motion.div>
       )}
     </section>
   );

@@ -17,6 +17,7 @@
     "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
     "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
     "test:home-navigation": "node --test tests/home-arduino-navigation.test.mjs",
+    "test:developer-intro": "node --test tests/developer-intro.test.mjs",
     "test:sysml-advanced": "node --experimental-strip-types --test tests/sysml-advanced-core.test.mjs",
     "test:si-cad": "node --experimental-strip-types --test tests/si-cad-workbench.test.mjs",
     "test:si-simlab": "node --experimental-strip-types --test tests/si-simlab-core.test.mjs",

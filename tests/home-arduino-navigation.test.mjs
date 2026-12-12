@@ -27,7 +27,7 @@ test('Arduino entry stays available and opens only the Arabic maintenance state'
   assert.match(header, /<span lang="ar" dir="rtl" className="font-mono text-\[11px\] tracking-wide">قيد الصيانة<\/span>/);
 });
 
-test('the copied baseline keeps its original logo and adds SI-SimLab without replacing SI-CAD', () => {
+test('the copied baseline keeps its original logo and routes SI-Systems without replacing SI-CAD', () => {
   const header = read('src/components/TopNavHeader.tsx');
   const app = read('src/App.tsx');
   const workshop = read('src/premium/AdvancedModelingWorkshop.tsx');
@@ -37,7 +37,7 @@ test('the copied baseline keeps its original logo and adds SI-SimLab without rep
   assert.match(app, /path === '\/si-simlab'/);
   assert.match(workshop, /AdvancedModelingTab = 'sicad' \| 'simlab' \| 'ide3d' \| 'arduino'/);
   assert.match(workshop, /requestedTab = 'sicad'/);
-  assert.match(workshop, /<SiSimLabStudio/);
+  assert.match(workshop, /<SiSystemsStudio/);
   assert.match(workshop, /<SiCadStudio/);
 });
 
