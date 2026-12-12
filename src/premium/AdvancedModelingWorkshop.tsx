@@ -24,6 +24,9 @@ const SiCadStudio = lazy(() =>
 const IdePro3DStudio = lazy(() =>
   import('./ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
 );
+const GodotWebLauncher = lazy(() =>
+  import('./godot/GodotWebLauncher').then((m) => ({ default: m.GodotWebLauncher }))
+);
 export type AdvancedModelingTab = 'sicad' | 'simlab' | 'ide3d' | 'arduino';
 
 interface AdvancedModelingWorkshopProps {
@@ -34,6 +37,7 @@ interface AdvancedModelingWorkshopProps {
   onSyncToStudioProject: (project: MechaProject, target: 'kinematics' | 'sysml-bdd') => void;
   onOpenSpark: () => void;
   onGoHome: () => void;
+  onOpenKinematics?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -60,6 +64,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
   onSyncToStudioProject,
   onOpenSpark,
   onGoHome,
+  onOpenKinematics,
   onNotify,
 }) => {
   const [tab, setTab] = useState<AdvancedModelingTab>(requestedTab);
@@ -206,6 +211,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
 
             {/* Right Telemetry & Controls */}
             <div className="am-telemetry-controls flex flex-wrap items-center gap-2 font-mono text-[9.5px]">
+              {tab === 'simlab' && <Suspense fallback={<span className="text-[8px] text-slate-500">Godot…</span>}><GodotWebLauncher /></Suspense>}
               <span className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-black/45 px-2.5 py-1.5 text-slate-300 xl:inline-flex">
                 <Cpu className="h-3 w-3 text-[#00F0FF]" />
                 <span>BVH-CSG</span>
@@ -284,7 +290,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
             }
           >
             {tab === 'simlab' ? (
-              <SiSystemsStudio onNotify={onNotify} />
+              <SiSystemsStudio activeProject={activeProject} onNotify={onNotify} onOpenCad={() => setTab('sicad')} onOpenKinematics={onOpenKinematics} />
             ) : tab === 'sicad' ? (
               <SiCadStudio
                 activeProject={activeProject}

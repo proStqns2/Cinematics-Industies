@@ -56,6 +56,11 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
       setProviders(snap.providers);
       setServerCount(snap.configuredCount);
       setTokens(saved);
+      setTestResult(null);
+    } catch (error) {
+      setProviders([]);
+      setServerCount(0);
+      setTestResult({ ok: false, text: error instanceof Error ? `Routeur indisponible : ${error.message}` : 'Routeur indisponible. Vérifiez la connexion au serveur.' });
     } finally {
       setLoading(false);
     }
@@ -72,6 +77,11 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
       savePreferredProvider(preferred);
       const count = Object.entries(tokens).filter(([k, v]) => k !== 'freellmapiBaseUrl' && v.trim()).length;
       onNotify(`Coffre de session AES-GCM mis à jour (${count} token(s) actif(s), priorité: ${preferred}).`);
+      setTestResult({ ok: true, text: 'Clés et préférence enregistrées dans le coffre de session.' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Impossible d’enregistrer le coffre local.';
+      setTestResult({ ok: false, text: message });
+      onNotify(`Échec de sauvegarde des clés : ${message}`);
     } finally {
       setSaving(false);
     }
@@ -130,6 +140,8 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
           text: res.error || 'Échec du test de routage.',
         });
       }
+    } catch (error) {
+      setTestResult({ ok: false, text: error instanceof Error ? `Test routeur échoué : ${error.message}` : 'Test routeur échoué : réseau ou coffre indisponible.' });
     } finally {
       setTestingId(null);
     }

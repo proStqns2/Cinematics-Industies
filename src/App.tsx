@@ -1132,7 +1132,7 @@ export const App: React.FC = () => {
     !isSysmlWorkspace;
 
   return (
-    <div className="si-app-shell flex h-screen w-screen flex-col overflow-hidden bg-[#050810] text-slate-100" data-engineering-environment={visualWorkspace}>
+    <div className="si-app-shell flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#050810] text-slate-100" data-engineering-environment={visualWorkspace}>
       <SparkTransitionOverlay transition={sparkTransition} onDismiss={dismissTransition} />
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
       <TopNavHeader
@@ -1353,6 +1353,7 @@ export const App: React.FC = () => {
                 }
                 onOpenSpark={handleActivateSpark}
                 onGoHome={() => handleSelectWorkshop('home')}
+                onOpenKinematics={() => setActiveWorkshop('kinematics')}
                 onNotify={notify}
               />
             </div>

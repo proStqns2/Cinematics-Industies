@@ -93,7 +93,17 @@ function applyOne(scene: SceneDocument, command: SceneCommand): SceneDocument {
         grew = false;
         for (const object of objects) if (object.parentId && remove.has(object.parentId) && !remove.has(object.id)) { remove.add(object.id); grew = true; }
       }
-      return { ...scene, objects: objects.filter((object) => !remove.has(object.id)) };
+      const removedJointIds = new Set(scene.mechanism.joints.filter((joint) => remove.has(joint.bodyA) || remove.has(joint.bodyB)).map((joint) => joint.id));
+      return {
+        ...scene,
+        objects: objects.filter((object) => !remove.has(object.id)),
+        mechanism: {
+          ...scene.mechanism,
+          groundBodyId: scene.mechanism.groundBodyId && remove.has(scene.mechanism.groundBodyId) ? null : scene.mechanism.groundBodyId,
+          joints: scene.mechanism.joints.filter((joint) => !removedJointIds.has(joint.id)),
+          traceability: scene.mechanism.traceability.filter((trace) => !remove.has(trace.targetId) && !removedJointIds.has(trace.targetId)),
+        },
+      };
     }
     case 'RENAME_OBJECT': {
       const index = objects.findIndex((object) => object.id === command.targetObjectId);
@@ -111,6 +121,20 @@ function applyOne(scene: SceneDocument, command: SceneCommand): SceneDocument {
       const index = objects.findIndex((object) => object.id === command.targetObjectId);
       if (index < 0) throw new Error(`Unknown object: ${command.targetObjectId}`);
       objects[index] = { ...objects[index], visible: command.visible };
+      break;
+    }
+    case 'SET_PARENT': {
+      const index = objects.findIndex((object) => object.id === command.targetObjectId);
+      if (index < 0) throw new Error(`Unknown object: ${command.targetObjectId}`);
+      if (command.parentId && !objects.some((object) => object.id === command.parentId && object.type === 'group')) throw new Error('A scene object can only be parented to an existing group.');
+      const descendantIds = new Set<string>();
+      const findDescendants = (parentId: string) => { for (const object of objects) if (object.parentId === parentId && !descendantIds.has(object.id)) { descendantIds.add(object.id); findDescendants(object.id); } };
+      findDescendants(command.targetObjectId);
+      if (command.parentId === command.targetObjectId || descendantIds.has(command.parentId ?? '')) throw new Error('Parenting would create a scene hierarchy cycle.');
+      const affectedIds = new Set([command.targetObjectId, ...descendantIds]);
+      const targetObject = objects[index];
+      objects[index] = { ...targetObject, parentId: command.parentId };
+      if (affectedIds.has(scene.mechanism.groundBodyId ?? '') || scene.mechanism.joints.some((joint) => affectedIds.has(joint.bodyA) || affectedIds.has(joint.bodyB))) throw new Error('Cannot re-parent a mechanism class that is referenced by ground or joints.');
       break;
     }
     case 'ADD_COMPONENT': {
@@ -137,6 +161,9 @@ function applyOne(scene: SceneDocument, command: SceneCommand): SceneDocument {
       components[command.componentIndex] = command.component;
       objects[index] = { ...target, components };
       break;
+    }
+    case 'SET_MECHANISM': {
+      return { ...scene, mechanism: command.mechanism };
     }
     case 'SET_MATERIAL': {
       const index = objects.findIndex((object) => object.id === command.targetObjectId);

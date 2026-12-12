@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MechanismSchema } from '../kinematics/MechanismSchema.ts';
 
 export const Vector3Schema = z.tuple([z.number().finite().min(-1_000_000).max(1_000_000), z.number().finite().min(-1_000_000).max(1_000_000), z.number().finite().min(-1_000_000).max(1_000_000)]);
 export const TransformSchema = z.object({
@@ -55,9 +56,10 @@ export const SceneDocumentSchema = z.object({
   id: z.string().min(1).max(120),
   projectId: z.string().min(1).max(120),
   name: z.string().min(1).max(120),
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]).default(2),
   unit: z.enum(['m', 'mm']).default('m'),
   objects: z.array(SceneObjectSchema).max(20_000).default([]),
+  mechanism: MechanismSchema.default({ groundBodyId: null, joints: [], traceability: [] }),
   metadata: z.record(z.string(), z.unknown()).default({}),
 }).strict().superRefine((scene, ctx) => {
   const ids = new Set<string>();
@@ -67,6 +69,15 @@ export const SceneDocumentSchema = z.object({
   });
   const objectById = new Map(scene.objects.map((obj) => [obj.id, obj]));
   const indexById = new Map(scene.objects.map((obj, index) => [obj.id, index]));
+  if (scene.mechanism.groundBodyId && (!objectById.has(scene.mechanism.groundBodyId) || objectById.get(scene.mechanism.groundBodyId)?.parentId)) {
+    ctx.addIssue({ code: 'custom', path: ['mechanism', 'groundBodyId'], message: 'La classe d’équivalence de bâti doit être un objet racine de la scène.' });
+  }
+  scene.mechanism.joints.forEach((joint, index) => {
+    for (const [key, bodyId] of [['bodyA', joint.bodyA], ['bodyB', joint.bodyB]] as const) {
+      const body = objectById.get(bodyId);
+      if (!body || body.parentId) ctx.addIssue({ code: 'custom', path: ['mechanism', 'joints', index, key], message: `La classe d’équivalence ${bodyId} doit être un objet racine (groupe ou corps isolé).` });
+    }
+  });
   for (const obj of scene.objects) {
     if (obj.parentId && !objectById.has(obj.parentId)) {
       ctx.addIssue({ code: 'custom', path: ['objects', indexById.get(obj.id) ?? 0, 'parentId'], message: `Parent does not exist: ${obj.parentId}` });
@@ -100,6 +111,6 @@ export type SceneDocument = z.infer<typeof SceneDocumentSchema>;
 
 export function createEmptyScene(projectId = 'si-systems-local-project'): SceneDocument {
   return SceneDocumentSchema.parse({
-    id: 'main-scene', projectId, name: 'Main Scene', schemaVersion: 1, unit: 'm', objects: [], metadata: {},
+    id: 'main-scene', projectId, name: 'Main Scene', schemaVersion: 2, unit: 'm', objects: [], mechanism: { groundBodyId: null, joints: [] }, metadata: {},
   });
 }
