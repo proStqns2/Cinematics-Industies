@@ -5,6 +5,8 @@ import { SceneCommandSchema } from '../src/premium/si-systems/protocols/SceneCom
 import { SceneManager } from '../src/premium/si-systems/core/SceneManager.ts';
 import { SystemsCore } from '../src/premium/si-systems/core/SystemsCore.ts';
 import { compileSingleTypeScriptFile } from '../src/premium/si-systems/runtimes/browser/TypeScriptCompiler.ts';
+import { sampleFourBar, solveFourBar } from '../src/premium/si-systems/kinematics/PlanarSolver.ts';
+import { analyzeMechanism } from '../src/premium/si-systems/kinematics/MechanismSchema.ts';
 
 const context = { protocolVersion: 1, projectId: 'project-test', sceneId: 'main-scene', executionId: 'exec-test' };
 const create = (id, parentId = null, name = id) => ({
@@ -60,6 +62,56 @@ test('delete removes descendants and undo restores the hierarchy', () => {
   manager.applyBatch([{ ...context, operationId: 'delete-root', type: 'DELETE_OBJECT', targetObjectId: 'root' }]);
   assert.equal(manager.getSnapshot().objects.length, 0);
   assert.equal(manager.undo().objects.length, 3);
+});
+
+test('scene v2 stores normalized kinematic joints atomically and computes a transparent structure count', () => {
+  const manager = new SceneManager(createEmptyScene('project-test'));
+  manager.applyBatch([create('ground'), create('crank')]);
+  const pivot = { id: 'J1', name: 'Pivot O', type: 'pivot', bodyA: 'ground', bodyB: 'crank', anchorA: [0, 0, 0], anchorB: [0, 0, 0], axis: [0, 0, 1], pitchMmPerTurn: 0, color: '#22d3ee', notes: '' };
+  const mechanism = { groundBodyId: 'ground', joints: [pivot], traceability: [] };
+  manager.applyBatch([{ ...context, operationId: 'set-mechanism', type: 'SET_MECHANISM', mechanism }]);
+  assert.equal(manager.getSnapshot().mechanism.joints[0].type, 'pivot');
+  assert.equal(manager.getSnapshot().schemaVersion, 2);
+  assert.equal(analyzeMechanism(['ground', 'crank'], mechanism).gamma, 0);
+  assert.equal(manager.undo().mechanism.joints.length, 0);
+  assert.equal(SceneDocumentSchema.safeParse({ ...createEmptyScene('p'), objects: [create('ground').object], mechanism: { groundBodyId: 'absent', joints: [] } }).success, false);
+});
+
+test('rigid equivalence groups constrain references to class roots and re-parenting is undoable', () => {
+  const manager = new SceneManager(createEmptyScene('project-test'));
+  const group = { ...create('class-a').object, type: 'group', name: 'Class A' };
+  manager.applyBatch([{ ...context, operationId: 'group-a', type: 'CREATE_OBJECT', object: group }, create('part-a')]);
+  manager.applyBatch([{ ...context, operationId: 'parent-part', type: 'SET_PARENT', targetObjectId: 'part-a', parentId: 'class-a' }]);
+  assert.equal(manager.getSnapshot().objects.find((object) => object.id === 'part-a').parentId, 'class-a');
+  assert.equal(manager.undo().objects.find((object) => object.id === 'part-a').parentId, null);
+  const invalid = { ...createEmptyScene('p'), objects: [group, { ...create('part-a').object, parentId: 'class-a' }], mechanism: { groundBodyId: 'part-a', joints: [], traceability: [] } };
+  assert.equal(SceneDocumentSchema.safeParse(invalid).success, false, 'mechanism classes must reference root equivalence classes');
+  assert.throws(() => manager.applyBatch([{ ...context, operationId: 'cycle-parent', type: 'SET_PARENT', targetObjectId: 'class-a', parentId: 'class-a' }]), /Parenting would create/);
+});
+
+test('deleting mechanism classes removes dependent joints and traces, and clears ground', () => {
+  const manager = new SceneManager(createEmptyScene('project-test'));
+  manager.applyBatch([create('ground'), create('crank')]);
+  const joint = { id: 'J1', name: 'Pivot', type: 'pivot', bodyA: 'ground', bodyB: 'crank', anchorA: [0, 0, 0], anchorB: [0, 0, 0], axis: [0, 0, 1], pitchMmPerTurn: 0, color: '#22d3ee', notes: '' };
+  manager.applyBatch([{ ...context, operationId: 'setup-mechanism', type: 'SET_MECHANISM', mechanism: { groundBodyId: 'ground', joints: [joint], traceability: [{ id: 'T1', sourceId: 'REQ-1', targetId: 'J1', relation: 'satisfies' }, { id: 'T2', sourceId: 'REQ-2', targetId: 'crank', relation: 'allocated-to' }] } }]);
+  manager.applyBatch([{ ...context, operationId: 'delete-crank', type: 'DELETE_OBJECT', targetObjectId: 'crank' }]);
+  assert.equal(manager.getSnapshot().mechanism.joints.length, 0);
+  assert.equal(manager.getSnapshot().mechanism.traceability.length, 0);
+  manager.undo();
+  manager.applyBatch([{ ...context, operationId: 'delete-ground', type: 'DELETE_OBJECT', targetObjectId: 'ground' }]);
+  assert.equal(manager.getSnapshot().mechanism.groundBodyId, null);
+  assert.equal(manager.getSnapshot().mechanism.joints.length, 0);
+});
+
+test('planar four-bar Newton solver closes a known loop and worker simulation samples motion', () => {
+  const geometry = { groundMm: 120, crankMm: 25, couplerMm: 100, rockerMm: 90 };
+  const pose = solveFourBar(geometry, 0.8);
+  const x = geometry.crankMm * Math.cos(pose.inputAngleRad) + geometry.couplerMm * Math.cos(pose.couplerAngleRad) - geometry.groundMm - geometry.rockerMm * Math.cos(pose.rockerAngleRad);
+  const y = geometry.crankMm * Math.sin(pose.inputAngleRad) + geometry.couplerMm * Math.sin(pose.couplerAngleRad) - geometry.rockerMm * Math.sin(pose.rockerAngleRad);
+  assert.ok(Math.hypot(x, y) < 1e-7);
+  const samples = sampleFourBar(geometry, 6, 1, 61);
+  assert.equal(samples.length, 61);
+  assert.ok(samples.every((sample) => sample.residualMm < 1e-7 && Number.isFinite(sample.outputVelocityDegSec)));
 });
 
 test('SystemsCore registers only real browser execution runtimes as ready', () => {

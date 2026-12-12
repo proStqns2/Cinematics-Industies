@@ -35,6 +35,7 @@ export const SceneViewport3D: React.FC<SceneViewport3DProps> = ({ sceneDocument,
   const onSelectRef = useRef(onSelect);
   const onMetricsRef = useRef(onMetrics);
   const selectionRef = useRef<THREE.BoxHelper | null>(null);
+  const mechanismOverlayRef = useRef<THREE.Group | null>(null);
   const gridRef = useRef<THREE.GridHelper | null>(null);
   const axesRef = useRef<THREE.AxesHelper | null>(null);
   onSelectRef.current = onSelect;
@@ -198,6 +199,42 @@ export const SceneViewport3D: React.FC<SceneViewport3DProps> = ({ sceneDocument,
     const info = rendererRef.current?.info;
     onMetricsRef.current?.({ objects: objectRootsRef.current.size, triangles: info?.render.triangles ?? 0, drawCalls: info?.render.calls ?? 0 });
   }, [sceneDocument]);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    mechanismOverlayRef.current?.parent?.remove(mechanismOverlayRef.current);
+    if (mechanismOverlayRef.current) disposeObject(mechanismOverlayRef.current);
+    mechanismOverlayRef.current = null;
+    if (!scene || sceneDocument.mechanism.joints.length === 0) return;
+    scene.updateMatrixWorld(true);
+    const overlay = new THREE.Group();
+    overlay.name = 'si-systems-kinematic-joints';
+    for (const joint of sceneDocument.mechanism.joints) {
+      const bodyA = objectRootsRef.current.get(joint.bodyA);
+      const bodyB = objectRootsRef.current.get(joint.bodyB);
+      if (!bodyA || !bodyB) continue;
+      bodyA.updateWorldMatrix(true, false);
+      bodyB.updateWorldMatrix(true, false);
+      const a = bodyA.localToWorld(new THREE.Vector3(...joint.anchorA));
+      const b = bodyB.localToWorld(new THREE.Vector3(...joint.anchorB));
+      const connectorGeometry = new THREE.BufferGeometry().setFromPoints([a, b]);
+      overlay.add(new THREE.Line(connectorGeometry, new THREE.LineBasicMaterial({ color: joint.color, depthTest: false })));
+      const center = a.clone().add(b).multiplyScalar(0.5);
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: joint.color, depthTest: false }));
+      marker.position.copy(center);
+      marker.renderOrder = 20;
+      overlay.add(marker);
+      const axis = new THREE.Vector3(...joint.axis).transformDirection(bodyA.matrixWorld).multiplyScalar(0.22);
+      overlay.add(new THREE.ArrowHelper(axis.clone().normalize(), center, axis.length(), joint.color, 0.06, 0.04));
+    }
+    scene.add(overlay);
+    mechanismOverlayRef.current = overlay;
+    return () => {
+      overlay.parent?.remove(overlay);
+      disposeObject(overlay);
+      if (mechanismOverlayRef.current === overlay) mechanismOverlayRef.current = null;
+    };
+  }, [sceneDocument.mechanism, sceneDocument.objects]);
 
   useEffect(() => {
     const scene = sceneRef.current;

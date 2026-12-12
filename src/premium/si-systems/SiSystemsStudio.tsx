@@ -1,13 +1,17 @@
 import React from 'react';
 import { AlertTriangle, Code2, Layers3, ShieldCheck } from 'lucide-react';
 import { SiSystemsWorkbench } from './SiSystemsWorkbench';
+import type { MechaProject } from '../../types/mecha';
 
 interface SiSystemsStudioProps {
   onNotify: (message: string) => void;
+  activeProject: MechaProject;
+  onOpenCad?: () => void;
+  onOpenKinematics?: () => void;
 }
 
 /** SI-Systems in-app shell; this route owns its scene model and execution gateway. */
-export const SiSystemsStudio: React.FC<SiSystemsStudioProps> = ({ onNotify }) => (
+export const SiSystemsStudio: React.FC<SiSystemsStudioProps> = ({ onNotify, activeProject, onOpenCad, onOpenKinematics }) => (
   <section className="space-y-3 text-slate-100" aria-label="SI-Systems IDE 3D et simulation">
     <header className="rounded-2xl border border-cyan-300/20 bg-[#050a12]/90 px-4 py-3 shadow-[0_18px_48px_-24px_rgba(0,240,255,0.35)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -26,7 +30,7 @@ export const SiSystemsStudio: React.FC<SiSystemsStudioProps> = ({ onNotify }) =>
       </div>
       <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-300/80" /><span>La transpilation TypeScript valide la syntaxe, pas l’ensemble des types d’un projet. La physique rigid-body est réelle via Rapier mais utilise des colliders primitifs approximatifs; joints, analyse scientifique, FEA et exactitude ingénierie ne sont pas implémentés. Aucune compatibilité Unity/Godot n’est annoncée.</span></p>
     </header>
-    <SiSystemsWorkbench onNotify={onNotify} />
+    <SiSystemsWorkbench onNotify={onNotify} activeProject={activeProject} onOpenCad={onOpenCad} onOpenKinematics={onOpenKinematics} />
   </section>
 );
 

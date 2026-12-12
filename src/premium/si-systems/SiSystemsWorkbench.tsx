@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, ChevronDown, Circle, Code2, Download, Eye, EyeOff, FileCode2, FolderOpen, Pause, Play, Plus, Save, Square, Trash2, Undo2, Redo2, XCircle } from 'lucide-react';
 import { IdeCodeEditor } from '../ide-pro-3d/IdeCodeEditor';
 import { SceneDocumentSchema, createEmptyScene, type SceneDocument, type SceneObject, type Transform3 } from './model/SceneSchema';
@@ -7,6 +7,10 @@ import { SystemsCore } from './core/SystemsCore';
 import { ExecutionGateway, type GatewayExecutionResult } from './core/ExecutionGateway';
 import { SceneViewport3D } from './viewport/SceneViewport3D';
 import { RapierPhysicsAdapter, type PhysicsAdapterStatus } from './simulation/PhysicsAdapter.ts';
+import type { MechaProject } from '../../types/mecha';
+
+const MechanismLab = lazy(() => import('./kinematics/MechanismLab').then((module) => ({ default: module.MechanismLab })));
+const MECHANISM_LAB_ENABLED = import.meta.env.VITE_SI_MECHANISM_LAB !== 'false';
 
 const STORAGE_PREFIX = 'si-systems-project-v1:';
 const STARTER_CODE = `// SI-Systems single-file TypeScript → isolated browser execution.
@@ -44,7 +48,14 @@ function loadInitialProject(): { scene: SceneDocument; code: string } {
   return { scene: starterScene('si-systems-default'), code: STARTER_CODE };
 }
 
-export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void }> = ({ onNotify }) => {
+interface SiSystemsWorkbenchProps {
+  onNotify: (message: string) => void;
+  activeProject: MechaProject;
+  onOpenCad?: () => void;
+  onOpenKinematics?: () => void;
+}
+
+export const SiSystemsWorkbench: React.FC<SiSystemsWorkbenchProps> = ({ onNotify, activeProject, onOpenCad, onOpenKinematics }) => {
   const initial = useMemo(loadInitialProject, []);
   const coreRef = useRef(new SystemsCore(initial.scene));
   const gatewayRef = useRef(new ExecutionGateway(coreRef.current));
@@ -55,6 +66,7 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
   const [language, setLanguage] = useState<'typescript' | 'javascript'>('typescript');
   const [selectedId, setSelectedId] = useState<string | null>('starter-cube');
   const [activeFile, setActiveFile] = useState<'main.ts' | 'scene.json'>('main.ts');
+  const [lowerPanel, setLowerPanel] = useState<'code' | 'mechanism'>('code');
   const [isRunning, setIsRunning] = useState(false);
   const [activeExecutionId, setActiveExecutionId] = useState<string | null>(null);
   const [runtimeBusy, setRuntimeBusy] = useState(false);
@@ -63,7 +75,7 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
   const [simulationTime, setSimulationTime] = useState(0);
   const [simulationTransforms, setSimulationTransforms] = useState<Record<string, Transform3>>({});
   const [logs, setLogs] = useState<ConsoleEntry[]>([
-    { id: 'welcome', level: 'success', message: 'SI-Systems ready · scene model v1 · Three.js WebGL active', time: clock() },
+    { id: 'welcome', level: 'success', message: 'SI-Systems ready · scene model v2 · Three.js WebGL active', time: clock() },
   ]);
   const [metrics, setMetrics] = useState({ objects: 0, triangles: 0, drawCalls: 0 });
   const [runtimePanel, setRuntimePanel] = useState<'console' | 'problems' | 'runtimes'>('console');
@@ -120,6 +132,13 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
     const command = nextCommand({ type: 'CREATE_OBJECT', object: { id, name: defaults.name, type: 'object3d', parentId: null, transform: { position: [0, 0.5, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, components: [{ type: 'mesh', geometry: defaults.geometry, material: { color: '#38bdf8', roughness: 0.48, metalness: 0.05, wireframe: false } }], visible: true, enabled: true, metadata: {} } });
     if (apply(command, `Created ${defaults.name}.`)) setSelectedId(id);
   }, [apply, nextCommand]);
+
+  const addRigidClass = useCallback(() => {
+    const id = crypto.randomUUID();
+    const count = scene.objects.filter((object) => object.type === 'group').length + 1;
+    const command = nextCommand({ type: 'CREATE_OBJECT', object: { id, name: `Classe ${count}`, type: 'group', parentId: null, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, components: [], visible: true, enabled: true, metadata: { kinematicClass: true } } });
+    if (apply(command, `Created rigid equivalence class ${count}.`)) setSelectedId(id);
+  }, [apply, nextCommand, scene.objects]);
 
   const run = useCallback(async () => {
     if (physicsLock) { appendLog('warning', 'Stop physics before executing scene-changing scripts.'); return; }
@@ -256,11 +275,11 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
   }, [appendLog, scene, source]);
 
   const exportScene = useCallback(() => {
-    const contents = JSON.stringify({ format: 'SI-Systems Scene', schemaVersion: 1, scene, source, language }, null, 2);
+    const contents = JSON.stringify({ format: 'SI-STUDIO Lab Project', schemaVersion: scene.schemaVersion, scene, source, language }, null, 2);
     const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `${scene.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.si-systems.json`;
+    anchor.download = `${scene.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.silab.json`;
     anchor.click();
     URL.revokeObjectURL(url);
     appendLog('success', 'Exported versioned SI-Systems scene JSON.');
@@ -298,6 +317,13 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
     if (apply(command, `Deleted ${selected.name}.`)) setSelectedId(null);
   }, [apply, nextCommand, selected]);
 
+  const updateMechanism = useCallback((mechanism: SceneDocument['mechanism']) => {
+    apply(nextCommand({ type: 'SET_MECHANISM', mechanism }), 'Updated kinematic mechanism model.');
+  }, [apply, nextCommand]);
+  const traceTargets = useMemo(() => [
+    ...activeProject.requirements.map((item) => ({ id: item.id, label: item.title, kind: 'requirement' as const })),
+    ...activeProject.bddBlocks.map((item) => ({ id: item.id, label: item.name, kind: 'block' as const })),
+  ], [activeProject.bddBlocks, activeProject.requirements]);
   const visibleObjects = useMemo(() => flattenSceneObjects(scene.objects, search), [scene.objects, search]);
   const mesh = selected?.components.find((component) => component.type === 'mesh');
   const physicsBody = selected?.components.find((component) => component.type === 'physicsBody');
@@ -329,7 +355,7 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
         <aside className="flex min-h-[260px] flex-col border-b border-white/[0.08] bg-[#070b12] lg:min-h-0 lg:border-b-0 lg:border-r">
           <div className="border-b border-white/[0.07] px-3 py-2"><div className="flex items-center justify-between"><h3 className="font-mono text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">Project</h3><span className="font-mono text-[9px] text-slate-600">1 file</span></div><button type="button" onClick={() => setActiveFile('main.ts')} className={`mt-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-[10px] ${activeFile === 'main.ts' ? 'bg-cyan-300/10 text-cyan-100' : 'text-slate-400 hover:bg-white/5'}`}><FileCode2 className="h-3.5 w-3.5" /> main.{language === 'typescript' ? 'ts' : 'js'} <span className="ml-auto text-[8px] text-slate-600">{language.toUpperCase()}</span></button><button type="button" onClick={() => setActiveFile('scene.json')} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-[10px] ${activeFile === 'scene.json' ? 'bg-cyan-300/10 text-cyan-100' : 'text-slate-500 hover:bg-white/5'}`}><Box className="h-3.5 w-3.5" /> scene.json <span className="ml-auto text-[8px] text-slate-600">v1</span></button></div>
           <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2"><h3 className="font-mono text-[9px] font-bold uppercase tracking-[.16em] text-slate-400">Scene hierarchy</h3><span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[8px] text-slate-500">{scene.objects.length}</span></div>
-          <div className="flex items-center gap-1 border-b border-white/[0.04] px-2 py-1.5"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter objects" className="min-w-0 flex-1 bg-transparent px-1 font-mono text-[9px] text-slate-200 outline-none placeholder:text-slate-600" /><button type="button" title="Add a box" onClick={() => addPrimitive('box')} className="rounded border border-white/10 bg-white/[0.03] p-1.5 text-slate-400 hover:border-cyan-300/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"><Plus className="h-3 w-3" /></button></div>
+          <div className="flex items-center gap-1 border-b border-white/[0.04] px-2 py-1.5"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter objects" className="min-w-0 flex-1 bg-transparent px-1 font-mono text-[9px] text-slate-200 outline-none placeholder:text-slate-600" /><button type="button" title="Create rigid equivalence class" onClick={addRigidClass} className="rounded border border-violet-300/20 bg-violet-300/[0.04] px-1.5 py-1 font-mono text-[8px] text-violet-200 hover:border-violet-200/50">+ Class</button><button type="button" title="Add a box" onClick={() => addPrimitive('box')} className="rounded border border-white/10 bg-white/[0.03] p-1.5 text-slate-400 hover:border-cyan-300/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"><Plus className="h-3 w-3" /></button></div>
           <div className="min-h-24 flex-1 overflow-auto p-1.5">
             {visibleObjects.length === 0 && <p className="px-2 py-5 text-center font-mono text-[9px] text-slate-600">No objects in scene</p>}
             {visibleObjects.map(({ object, depth }) => <HierarchyRow key={object.id} object={object} depth={depth} selected={object.id === selectedId} onSelect={() => setSelectedId(object.id)} onVisibility={() => apply(nextCommand({ type: 'SET_VISIBILITY', targetObjectId: object.id, visible: !object.visible }), `${object.visible ? 'Hid' : 'Shown'} ${object.name}.`)} />)}
@@ -338,12 +364,14 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
         </aside>
 
         <main className="min-w-0 bg-[#05080e]">
-          <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#080c13] px-3 py-1.5"><div className="flex gap-1"><span className="rounded bg-white/[0.06] px-2 py-1 font-mono text-[9px] text-slate-300">Scene</span><span className="rounded px-2 py-1 font-mono text-[9px] text-slate-600">Game Preview · pending</span></div><div className="font-mono text-[8px] text-slate-500">{metrics.objects} objects · {metrics.triangles} tris · {metrics.drawCalls} calls</div></div>
+          <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#080c13] px-3 py-1.5"><div className="flex gap-1"><span className="rounded bg-white/[0.06] px-2 py-1 font-mono text-[9px] text-slate-300">Scene</span>{MECHANISM_LAB_ENABLED && <button type="button" aria-pressed={lowerPanel === 'mechanism'} onClick={() => setLowerPanel('mechanism')} className={`rounded px-2 py-1 font-mono text-[9px] ${lowerPanel === 'mechanism' ? 'bg-cyan-300/10 text-cyan-100' : 'text-slate-500 hover:text-slate-200'}`}>Mechanism lab · ISO 3952</button>}<button type="button" aria-pressed={lowerPanel === 'code'} onClick={() => setLowerPanel('code')} className={`rounded px-2 py-1 font-mono text-[9px] ${lowerPanel === 'code' ? 'bg-white/[0.06] text-slate-300' : 'text-slate-500 hover:text-slate-200'}`}>Code</button></div><div className="font-mono text-[8px] text-slate-500">{metrics.objects} objects · {metrics.triangles} tris · {metrics.drawCalls} calls</div></div>
           <div className="h-[360px] min-h-[300px] border-b border-white/[0.08]"><SceneViewport3D sceneDocument={scene} selectedId={selectedId} simulationTransforms={simulationTransforms} onSelect={setSelectedId} onMetrics={setMetrics} /></div>
-          <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#080c13] px-3 py-1.5"><div className="flex min-w-0 items-center gap-2"><FileCode2 className="h-3.5 w-3.5 text-cyan-200" /><span className="font-mono text-[10px] text-slate-200">{activeFile === 'main.ts' ? `main.${language === 'typescript' ? 'ts' : 'js'}` : 'scene.json'}</span><span className="rounded bg-cyan-300/10 px-1.5 py-0.5 font-mono text-[8px] text-cyan-100">{activeFile === 'main.ts' ? language.toUpperCase() : 'JSON'}</span></div><div className="flex items-center gap-2"><span className="hidden font-mono text-[8px] text-slate-600 md:inline">Ctrl+Enter · run</span><button type="button" onClick={() => void run()} disabled={isRunning || physicsLock || activeFile !== 'main.ts'} className="inline-flex items-center gap-1 rounded border border-emerald-300/20 px-2 py-1 font-mono text-[8px] text-emerald-200 disabled:opacity-40"><Play className="h-3 w-3" /> Run</button></div></div>
-          <div className="h-[320px] min-h-[270px]" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void run(); } }}>
-            {activeFile === 'main.ts' ? <IdeCodeEditor filename={`main.${language === 'typescript' ? 'ts' : 'js'}`} language="typescript" startInMonaco value={source} onChange={setSource} onRunShortcut={() => void run()} /> : <pre className="h-full overflow-auto bg-[#030508] p-3 font-mono text-[10px] leading-relaxed text-slate-300">{JSON.stringify(scene, null, 2)}</pre>}
-          </div>
+          {lowerPanel === 'code' ? <>
+            <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#080c13] px-3 py-1.5"><div className="flex min-w-0 items-center gap-2"><FileCode2 className="h-3.5 w-3.5 text-cyan-200" /><span className="font-mono text-[10px] text-slate-200">{activeFile === 'main.ts' ? `main.${language === 'typescript' ? 'ts' : 'js'}` : 'scene.json'}</span><span className="rounded bg-cyan-300/10 px-1.5 py-0.5 font-mono text-[8px] text-cyan-100">{activeFile === 'main.ts' ? language.toUpperCase() : `JSON · v${scene.schemaVersion}`}</span></div><div className="flex items-center gap-2"><span className="hidden font-mono text-[8px] text-slate-600 md:inline">Ctrl+Enter · run</span><button type="button" onClick={() => void run()} disabled={isRunning || physicsLock || activeFile !== 'main.ts'} className="inline-flex items-center gap-1 rounded border border-emerald-300/20 px-2 py-1 font-mono text-[8px] text-emerald-200 disabled:opacity-40"><Play className="h-3 w-3" /> Run</button></div></div>
+            <div className="h-[320px] min-h-[270px]" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void run(); } }}>
+              {activeFile === 'main.ts' ? <IdeCodeEditor filename={`main.${language === 'typescript' ? 'ts' : 'js'}`} language="typescript" startInMonaco value={source} onChange={setSource} onRunShortcut={() => void run()} /> : <pre className="h-full overflow-auto bg-[#030508] p-3 font-mono text-[10px] leading-relaxed text-slate-300">{JSON.stringify(scene, null, 2)}</pre>}
+            </div>
+          </> : <Suspense fallback={<div className="grid h-[320px] place-items-center font-mono text-[9px] text-cyan-200" role="status">Chargement du laboratoire de mécanismes…</div>}><MechanismLab scene={scene} onChange={updateMechanism} traceTargets={traceTargets} onOpenCad={onOpenCad} onOpenKinematics={onOpenKinematics} /></Suspense>}
         </main>
 
         <aside className="flex min-h-[420px] flex-col border-t border-white/[0.08] bg-[#070b12] lg:min-h-0 lg:border-l lg:border-t-0">
@@ -351,6 +379,7 @@ export const SiSystemsWorkbench: React.FC<{ onNotify: (message: string) => void 
           {!selected || !draft ? <div className="flex flex-1 flex-col items-center justify-center p-6 text-center"><Circle className="mb-2 h-5 w-5 text-slate-700" /><p className="text-xs text-slate-500">Select an object in the scene or hierarchy.</p><p className="mt-1 text-[9px] text-slate-600">Transforms and material parameters will appear here.</p></div> : <div className="space-y-4 overflow-auto p-3">
             <label className="block"><span className="font-mono text-[8px] uppercase tracking-widest text-slate-500">Name</span><input key={selected.id} defaultValue={selected.name} onBlur={(event) => { const name = event.currentTarget.value.trim(); if (name && name !== selected.name) apply(nextCommand({ type: 'RENAME_OBJECT', targetObjectId: selected.id, name }), 'Renamed scene object.'); }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} className="mt-1 w-full rounded border border-white/10 bg-black/30 px-2 py-1.5 text-xs text-white outline-none focus:border-cyan-300/40" /></label>
             <div><div className="mb-2 flex items-center justify-between"><span className="font-mono text-[8px] uppercase tracking-widest text-cyan-200">Transform</span><span className="font-mono text-[8px] text-slate-600">{scene.unit}</span></div>{(['position', 'rotation', 'scale'] as const).map((axis) => <VectorEditor key={axis} label={axis} values={draft[axis]} onChange={(values) => setDraft((previous) => previous ? { ...previous, [axis]: values } : previous)} onCommit={commitTransform} />)}</div>
+            {selected.type !== 'group' && <label className="block border-t border-white/[0.07] pt-3"><span className="font-mono text-[8px] uppercase tracking-widest text-violet-200">Rigid equivalence class</span><select value={selected.parentId ?? ''} onChange={(event) => apply(nextCommand({ type: 'SET_PARENT', targetObjectId: selected.id, parentId: event.target.value || null }), 'Updated rigid equivalence class.')} className="mt-1 w-full rounded border border-white/10 bg-[#090e16] px-2 py-1.5 text-[9px] text-slate-200"><option value="">Independent body</option>{scene.objects.filter((object) => object.type === 'group' && object.id !== selected.id).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><p className="mt-1 text-[7px] text-slate-600">Parts parented to the same group form one rigid kinematic class.</p></label>}
             {mesh && <div className="border-t border-white/[0.07] pt-3"><span className="font-mono text-[8px] uppercase tracking-widest text-cyan-200">Mesh material</span><label className="mt-2 flex items-center justify-between rounded border border-white/[0.07] bg-black/20 px-2 py-1.5"><span className="font-mono text-[9px] text-slate-400">Base color</span><input type="color" value={mesh.material.color} disabled={physicsLock} onChange={(event) => updateMaterial({ ...mesh.material, color: event.currentTarget.value })} className="h-6 w-10 cursor-pointer border-0 bg-transparent" /></label><RangeControl label="Roughness" value={mesh.material.roughness} disabled={physicsLock} onChange={(value) => updateMaterial({ ...mesh.material, roughness: value })} /><RangeControl label="Metalness" value={mesh.material.metalness} disabled={physicsLock} onChange={(value) => updateMaterial({ ...mesh.material, metalness: value })} /><label className="mt-2 flex items-center gap-2 font-mono text-[9px] text-slate-400"><input type="checkbox" checked={mesh.material.wireframe} disabled={physicsLock} onChange={(event) => updateMaterial({ ...mesh.material, wireframe: event.currentTarget.checked })} /> Wireframe</label></div>}
             {physicsBody ? <div className="border-t border-white/[0.07] pt-3"><div className="flex items-center justify-between"><span className="font-mono text-[8px] uppercase tracking-widest text-violet-200">Rapier rigid body</span><button type="button" disabled={physicsLock} onClick={removePhysicsBody} className="font-mono text-[8px] text-rose-300 disabled:opacity-30">Remove</button></div><label className="mt-2 block font-mono text-[8px] text-slate-500">Body type<select disabled={physicsLock} value={physicsBody.bodyType} onChange={(event) => updatePhysicsBody({ ...physicsBody, bodyType: event.target.value as typeof physicsBody.bodyType })} className="mt-1 w-full rounded border border-white/10 bg-[#090e16] px-2 py-1.5 text-[9px] text-slate-200"><option value="dynamic">Dynamic</option><option value="fixed">Fixed</option><option value="kinematicPosition">Kinematic position · stationary</option></select></label><label className="mt-2 block font-mono text-[8px] text-slate-500">Mass · kg<input key={`${selected.id}-mass`} type="number" min="0.01" max="1000000" step="0.1" defaultValue={physicsBody.massKg} disabled={physicsLock} onBlur={(event) => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value > 0 && value !== physicsBody.massKg) updatePhysicsBody({ ...physicsBody, massKg: value }); }} className="mt-1 w-full rounded border border-white/10 bg-black/20 px-2 py-1.5 text-[9px] text-slate-200" /></label><RangeControl label="Friction" value={physicsBody.friction} disabled={physicsLock} onChange={(value) => updatePhysicsBody({ ...physicsBody, friction: value })} /><RangeControl label="Restitution" value={physicsBody.restitution} disabled={physicsLock} onChange={(value) => updatePhysicsBody({ ...physicsBody, restitution: value })} /><p className="mt-2 text-[8px] leading-relaxed text-slate-600">Primitive collider approximation · kinematic bodies have no motion driver yet · 1 scene unit = 1 {scene.unit}. Not a validated engineering solver.</p></div> : <button type="button" disabled={physicsLock} onClick={addPhysicsBody} className="w-full rounded border border-violet-300/15 px-2 py-2 text-left font-mono text-[9px] text-violet-200 hover:bg-violet-300/[0.06] disabled:opacity-30"><Plus className="mr-1 inline h-3 w-3" /> Add Rapier physics body</button>}
             <div className="border-t border-white/[0.07] pt-3"><span className="font-mono text-[8px] uppercase tracking-widest text-slate-500">Object</span><div className="mt-2 space-y-1 font-mono text-[9px] text-slate-500"><div>Type <span className="float-right text-slate-300">{selected.type}</span></div><div>Components <span className="float-right text-slate-300">{selected.components.length}</span></div><div>Parent <span className="float-right text-slate-300">{selected.parentId ?? 'Scene'}</span></div></div></div>
