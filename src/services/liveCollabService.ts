@@ -1,10 +1,13 @@
 import * as Y from 'yjs';
+import { IndexeddbPersistence } from 'y-indexeddb';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabaseClient';
 import type {
   LiveElementLock,
   LiveLogCategory,
   LiveLogEntry,
+  LiveCommentThread,
+  LiveRoomSnapshot,
   LivePeerPresence,
   LiveSessionState,
   LiveSharedPatch,
@@ -79,11 +82,9 @@ type CursorListener = (cursors: LivePointerCursor[]) => void;
 
 /**
  * Optional, non-destructive Real-Time Collaboration Engine powered by Yjs CRDT.
- * Supports:
- *  - Instant zero-config multi-tab sync via native BroadcastChannel (`broadcast` mode)
- *  - Cross-device collaboration via Supabase Realtime Broadcast (`supabase` / `hybrid` mode)
- *  - Soft element locking with automatic TTL expiration to prevent conflicting overwrites
- *  - Live activity journal shared across connected peers
+ * SI-Spark Multi-Work client: Yjs local persistence, optional same-device BroadcastChannel,
+ * and capability-authenticated Cloudflare WebSocket transport. The UI reports each transport
+ * independently; local presence never implies cross-device connectivity.
  */
 class LiveCollabService {
   private doc: Y.Doc = new Y.Doc();
@@ -92,7 +93,15 @@ class LiveCollabService {
 
   private bc: BroadcastChannel | null = null;
   private sbChannel: RealtimeChannel | null = null;
+  private ws: WebSocket | null = null;
+  private indexedDb: IndexeddbPersistence | null = null;
+  private sessionToken: string | null = null;
+  private invitationToken: string | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempt = 0;
+  private intentionalDisconnect = false;
+  private pendingCommands = new Map<string, { resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 
   private remotePeers = new Map<string, LivePeerPresence>();
   private remoteCursors = new Map<string, LivePointerCursor>();
@@ -102,16 +111,21 @@ class LiveCollabService {
   private fullProjectListeners = new Set<FullProjectListener>();
   private chatListeners = new Set<ChatListener>();
   private cursorListeners = new Set<CursorListener>();
-  private sseSource: EventSource | null = null;
   private lastProjectDigest = '';
+  private lastProjectSerialized = '';
 
   private state: LiveSessionState = {
     enabled: false,
     roomId: 'CI-LIVE-ALPHA',
-    transport: 'hybrid',
+    transport: 'cloudflare',
     connected: false,
     supabaseConnected: false,
+    collabConnected: false,
+    localConnected: false,
+    connectionError: null,
+    role: null,
     selfClientId: `peer-${randomCode(6)}`,
+    selfMemberId: null,
     selfName: 'Ingénieur #1',
     selfAvatarId: 'manager',
     selfColor: PEER_COLORS[Math.floor(Math.random() * PEER_COLORS.length)],
@@ -130,6 +144,8 @@ class LiveCollabService {
     syncCount: 0,
     sharedMotorQ: null,
     lastSyncedAt: null,
+    comments: [],
+    snapshots: [],
   };
 
   private activeWorkshop = 'home';
@@ -173,6 +189,7 @@ class LiveCollabService {
   }
 
   private syncLocksFromDoc() {
+    if (this.state.collabConnected) return;
     const now = Date.now();
     const next: Record<string, LiveElementLock> = {};
     this.locksMap.forEach((lock, key) => {
@@ -214,6 +231,8 @@ class LiveCollabService {
       peers: this.buildPeersList(),
       locks: { ...this.state.locks },
       logs: [...this.state.logs],
+      comments: [...this.state.comments],
+      snapshots: [...this.state.snapshots],
     };
   }
 
@@ -280,14 +299,48 @@ class LiveCollabService {
     return `CI-LIVE-${randomCode(4)}`;
   }
 
+  private async roomRequest(body: Record<string, unknown>) {
+    const response = await fetch('/api/rooms/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.ok) throw new Error(data?.message || data?.code || `Room API: HTTP ${response.status}`);
+    return data;
+  }
+
+  public async createSecureRoom() {
+    const data = await this.roomRequest({ action: 'create' });
+    this.sessionToken = data.token;
+    this.invitationToken = data.inviteToken;
+    return { roomId: data.roomId as string, role: data.role as 'owner' };
+  }
+
+  public async joinSecureRoom(roomId: string, inviteToken: string) {
+    const data = await this.roomRequest({ action: 'join', roomId, inviteToken });
+    this.sessionToken = data.token;
+    this.invitationToken = data.inviteToken;
+    return { roomId: data.roomId as string, role: data.role as 'owner' | 'editor' | 'reader' };
+  }
+
+  public async createInviteUrl(roomId: string, role: 'editor' | 'reader' = 'editor') {
+    if (!this.sessionToken) throw new Error('Aucune session sécurisée de room. Reconnectez-vous.');
+    const data = await this.roomRequest({ action: 'invite', roomId, token: this.sessionToken, role, hours: 72 });
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', roomId);
+    url.hash = new URLSearchParams({ room: roomId, invite: data.inviteToken }).toString();
+    return url.toString();
+  }
+
   public connect(roomId?: string, transport?: LiveTransportMode) {
-    this.disconnect(true);
-    const cleanRoom = (roomId || this.state.roomId || 'CI-LIVE-ALPHA')
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, '')
-      .slice(0, 28) || 'CI-LIVE-ALPHA';
+    this.disconnect(true, true);
+    const suppliedRoom = (roomId || this.state.roomId || 'CI-LIVE-ALPHA').trim();
+    const cleanRoom = /^room-[a-f0-9]{32}$/.test(suppliedRoom)
+      ? suppliedRoom
+      : suppliedRoom.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 28) || 'CI-LIVE-ALPHA';
     const nextTransport = transport ?? this.state.transport;
+    this.intentionalDisconnect = false;
 
     // Fresh Yjs Doc per room session
     this.doc.destroy();
@@ -296,21 +349,32 @@ class LiveCollabService {
     this.locksMap = this.doc.getMap('locks');
     this.bindDocObservers();
     this.remotePeers.clear();
-
+    this.remoteCursors.clear();
+    this.chatMessages = [];
+    this.state.peers = [];
+    this.state.locks = {};
     this.state.enabled = true;
     this.state.roomId = cleanRoom;
     this.state.transport = nextTransport;
-    this.state.connected = true;
+    this.state.connected = false;
     this.state.supabaseConnected = false;
+    this.state.collabConnected = false;
+    this.state.localConnected = false;
+    this.state.connectionError = null;
+    this.state.role = null;
+    if (typeof indexedDB !== 'undefined') {
+      this.indexedDb = new IndexeddbPersistence(`si-spark:${cleanRoom}`, this.doc);
+    }
 
-    // 1. Local multi-tab BroadcastChannel (zero-latency offline collaboration!)
+    // Local multi-tab sync is not an internet collaboration transport.
     if (
-      (nextTransport === 'broadcast' || nextTransport === 'hybrid') &&
+      (nextTransport === 'broadcast' || nextTransport === 'hybrid' || nextTransport === 'cloudflare') &&
       typeof BroadcastChannel !== 'undefined'
     ) {
       try {
         this.bc = new BroadcastChannel(`cinematics-live:${cleanRoom}`);
         this.bc.onmessage = (ev: MessageEvent<WireMessage>) => this.handleWire(ev.data);
+        this.state.localConnected = true;
       } catch {
         this.bc = null;
       }
@@ -333,6 +397,7 @@ class LiveCollabService {
         ch.subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             this.state.supabaseConnected = true;
+            this.state.connected = true;
             this.sendPresence();
             this.broadcastWire({
               kind: 'yjs-sync-req',
@@ -342,6 +407,7 @@ class LiveCollabService {
             this.emit();
           } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
             this.state.supabaseConnected = false;
+            this.state.connected = this.state.localConnected || this.state.collabConnected;
             this.emit();
           }
         });
@@ -351,12 +417,13 @@ class LiveCollabService {
       }
     }
 
-    // 3. Optional backend Express SSE relay (auto-closes silently if no API server running)
-    if (nextTransport === 'hybrid' || nextTransport === 'supabase') {
-      this.attachHttpRelay(cleanRoom);
+    if (nextTransport === 'cloudflare' || (nextTransport === 'hybrid' && this.sessionToken)) {
+      if (this.sessionToken && /^room-[a-f0-9]{32}$/.test(cleanRoom)) this.openCloudflareSocket(cleanRoom);
+      else this.state.connectionError = 'Session distante absente. Créez une nouvelle room ou rejoignez un lien d’invitation.';
     }
+    this.state.connected = this.state.localConnected || this.state.supabaseConnected;
 
-    // Request initial Yjs state & heartbeat presence
+    // Request initial Yjs state & heartbeat presence only on available transports
     this.sendPresence();
     this.broadcastWire({
       kind: 'yjs-sync-req',
@@ -381,7 +448,147 @@ class LiveCollabService {
     this.emit();
   }
 
-  public disconnect(silent = false) {
+  private async refreshSession(roomId: string) {
+    if (!this.invitationToken) throw new Error('Le lien d’invitation a expiré; rejoignez à nouveau la room.');
+    const data = await this.roomRequest({ action: 'join', roomId, inviteToken: this.invitationToken });
+    this.sessionToken = data.token;
+    this.state.role = data.role;
+  }
+
+  private openCloudflareSocket(roomId: string) {
+    const configuredUrl = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_SI_SPARK_COLLAB_URL;
+    if (!configuredUrl) {
+      this.state.connectionError = 'Relais Cloudflare non configuré. La room reste en mode local sur cet appareil.';
+      this.state.collabConnected = false;
+      this.emit();
+      return;
+    }
+    let socketUrl: URL;
+    try {
+      socketUrl = new URL(`/v1/rooms/${encodeURIComponent(roomId)}/socket`, configuredUrl);
+      socketUrl.protocol = socketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+      if (socketUrl.protocol !== 'wss:' && socketUrl.hostname !== 'localhost' && socketUrl.hostname !== '127.0.0.1') {
+        throw new Error('WebSocket distant exige HTTPS.');
+      }
+    } catch (error) {
+      this.state.connectionError = error instanceof Error ? error.message : 'URL de relais invalide.';
+      this.emit();
+      return;
+    }
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(socketUrl.toString(), ['si-spark-v1', this.sessionToken!]);
+    } catch {
+      this.state.connectionError = 'Impossible d’ouvrir le WebSocket collaboratif.';
+      this.emit();
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = async () => {
+      try { await this.indexedDb?.whenSynced; } catch { /* local persistence failure is surfaced by browser storage; keep the connection available */ }
+      if (this.ws !== ws || !this.state.enabled || ws.readyState !== WebSocket.OPEN) return;
+      this.reconnectAttempt = 0;
+      this.doc.transact(() => {
+        for (const key of Array.from(this.locksMap.keys())) this.locksMap.delete(key);
+      }, 'remote');
+      this.state.locks = {};
+      this.state.collabConnected = true;
+      this.state.connected = true;
+      this.state.connectionError = null;
+      this.sendPresence();
+      const offlineState = Y.encodeStateAsUpdate(this.doc);
+      if (offlineState.byteLength > 0) {
+        this.broadcastWire({ kind: 'yjs-update', senderId: this.state.selfClientId, payload: uint8ToBase64(offlineState) });
+      }
+      this.broadcastWire({ kind: 'yjs-sync-req', senderId: this.state.selfClientId, payload: null });
+      this.emit();
+    };
+    ws.onmessage = (event) => {
+      if (typeof event.data !== 'string' || event.data.length > 1_500_000) return;
+      try {
+        const envelope = JSON.parse(event.data);
+        if (envelope.type === 'wire' && envelope.wire) this.handleWire(envelope.wire as WireMessage);
+        else if (envelope.type === 'welcome') {
+          this.state.role = envelope.role;
+          this.state.selfMemberId = envelope.memberId || null;
+          this.emit();
+        } else if (envelope.type === 'room.state') {
+          const locks = envelope.locks || {};
+          const comments = envelope.comments || {};
+          this.state.comments = Object.values(comments) as LiveCommentThread[];
+          this.state.snapshots = Array.isArray(envelope.snapshots) ? envelope.snapshots : [];
+          this.state.locks = locks;
+          this.remotePeers = new Map((envelope.members || [])
+            .filter((peer: LivePeerPresence & { memberId?: string }) => !this.state.selfMemberId || peer.memberId !== this.state.selfMemberId)
+            .map((peer: LivePeerPresence) => [peer.clientId, { ...peer, isSelf: false }]));
+          this.emit();
+        } else if (envelope.type === 'chat.history' && Array.isArray(envelope.messages)) {
+          const known = new Set(this.chatMessages.map((message) => message.id));
+          this.chatMessages = [...this.chatMessages, ...envelope.messages.filter((message: LiveChatMessage) => !known.has(message.id))].slice(-120);
+          this.emitChat();
+        } else if (envelope.type === 'command.result') {
+          const pending = this.pendingCommands.get(envelope.id);
+          if (pending) {
+            clearTimeout(pending.timer);
+            this.pendingCommands.delete(envelope.id);
+            pending.resolve(envelope);
+          }
+        } else if (envelope.type === 'error') {
+          this.state.connectionError = envelope.message || envelope.code || 'Le relais a refusé une opération.';
+          this.emit();
+        }
+      } catch {
+        // Ignore malformed remote frames without exposing payload or token.
+      }
+    };
+    ws.onerror = () => {
+      if (this.ws === ws) {
+        this.state.collabConnected = false;
+        this.state.connected = this.state.localConnected || this.state.supabaseConnected;
+        this.state.connectionError = 'Connexion Cloudflare indisponible; nouvelle tentative en cours.';
+        this.emit();
+      }
+    };
+    ws.onclose = (event) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.state.collabConnected = false;
+      this.state.connected = this.state.localConnected || this.state.supabaseConnected;
+      if (!this.intentionalDisconnect && this.state.enabled && this.sessionToken) {
+        if (event.code === 4001 || event.code === 4003) {
+          this.state.connectionError = 'Accès à la room révoqué. Le propriétaire doit réinviter ce membre.';
+        } else {
+          this.state.connectionError = 'Hors ligne — mode local; reconnexion automatique en cours.';
+          const attempt = this.reconnectAttempt++;
+          const delay = Math.min(30_000, 1000 * 2 ** attempt);
+          if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            if (!this.state.enabled || this.intentionalDisconnect) return;
+            const reconnect = async () => {
+              try {
+                if (attempt >= 2) {
+                  await this.refreshSession(roomId);
+                  this.reconnectAttempt = 0;
+                }
+                if (this.state.enabled && !this.intentionalDisconnect) this.openCloudflareSocket(roomId);
+              } catch (error) {
+                this.state.connectionError = error instanceof Error ? error.message : 'Invitation expirée; rejoignez à nouveau.';
+                this.emit();
+              }
+            };
+            void reconnect();
+          }, delay);
+        }
+      }
+      this.emit();
+    };
+  }
+
+  public disconnect(silent = false, preserveAuth = false) {
+    this.intentionalDisconnect = true;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
     if (this.state.enabled) {
       this.releaseAllOwnLocks();
       this.broadcastWire({
@@ -400,13 +607,23 @@ class LiveCollabService {
       // ignore
     }
     this.bc = null;
-    if (this.sseSource) {
-      try {
-        this.sseSource.close();
-      } catch {
-        // ignore
-      }
-      this.sseSource = null;
+    for (const pending of this.pendingCommands.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error('Session terminée.'));
+    }
+    this.pendingCommands.clear();
+    if (this.ws) {
+      const socket = this.ws;
+      this.ws = null;
+      try { socket.close(1000, 'Client disconnected'); } catch { /* ignore */ }
+    }
+    if (this.indexedDb) {
+      void this.indexedDb.destroy();
+      this.indexedDb = null;
+    }
+    if (!preserveAuth) {
+      this.sessionToken = null;
+      this.invitationToken = null;
     }
     this.remoteCursors.clear();
     this.emitCursors();
@@ -423,10 +640,34 @@ class LiveCollabService {
     this.state.enabled = false;
     this.state.connected = false;
     this.state.supabaseConnected = false;
+    this.state.collabConnected = false;
+    this.state.localConnected = false;
+    this.state.connectionError = null;
+    this.state.role = null;
+    this.state.selfMemberId = null;
     if (!silent) {
       this.appendLog('presence', 'Mode Live mis en pause (retour en édition solo locale).');
     }
     this.emit();
+  }
+
+  private sendRoomCommand(action: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Le relais distant est hors ligne.'));
+    const id = `cmd-${Date.now()}-${randomCode(5)}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingCommands.delete(id);
+        reject(new Error('Le relais n’a pas répondu à temps.'));
+      }, 5000);
+      this.pendingCommands.set(id, { resolve, reject, timer });
+      try {
+        this.ws!.send(JSON.stringify({ type: 'command', id, action, payload }));
+      } catch {
+        clearTimeout(timer);
+        this.pendingCommands.delete(id);
+        reject(new Error('Envoi de commande impossible.'));
+      }
+    });
   }
 
   private broadcastWire(msg: WireMessage) {
@@ -443,6 +684,9 @@ class LiveCollabService {
       } catch {
         // ignore
       }
+    }
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try { this.ws.send(JSON.stringify({ type: 'wire', wire: msg })); } catch { /* reconnect handler owns failure state */ }
     }
   }
 
@@ -514,6 +758,7 @@ class LiveCollabService {
       };
       if (env.project && env.digest && env.digest !== this.lastProjectDigest) {
         this.lastProjectDigest = env.digest;
+        this.lastProjectSerialized = JSON.stringify(env.project);
         this.state.syncCount++;
         this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
         this.appendLog(
@@ -580,11 +825,15 @@ class LiveCollabService {
     return [...this.chatMessages];
   }
 
+  /** Secure-link helper retained for non-UI callers; legacy room codes cannot mint invitations. */
   public getInviteUrl(roomId?: string): string {
-    const code = (roomId || this.state.roomId || 'SI-DUO-ALPHA').toUpperCase();
-    if (typeof window === 'undefined') return `?room=${code}`;
+    if (!this.invitationToken || typeof window === 'undefined') {
+      return 'Invitation sécurisée indisponible — utilisez le bouton de partage dans Multi-Work.';
+    }
+    const code = roomId || this.state.roomId;
     const url = new URL(window.location.href);
     url.searchParams.set('room', code);
+    url.hash = new URLSearchParams({ room: code, invite: this.invitationToken }).toString();
     return url.toString();
   }
 
@@ -604,7 +853,6 @@ class LiveCollabService {
     this.emitChat();
     if (this.state.enabled) {
       this.broadcastWire({ kind: 'chat', senderId: this.state.selfClientId, payload: msg });
-      this.pushRelay({ kind: 'chat', senderId: this.state.selfClientId, payload: msg });
     }
     return msg;
   }
@@ -626,19 +874,15 @@ class LiveCollabService {
   /** Synchronise un snapshot complet MechaProject (solides, liaisons, segments, SysML) entre pairs Live */
   public publishFullProject(project: MechaProject, reason = 'Modification atelier') {
     if (!this.state.enabled) return;
-    const serialized = JSON.stringify({
-      id: project.id,
-      name: project.name,
-      solids: project.solids.length,
-      joints: project.joints,
-      segments: project.kinematics.segments,
-      reqs: project.requirements.length,
-      bdd: project.bddBlocks.length,
-      mu: project.mu,
-      mi: project.mi,
-    });
-    const digest = `${project.id}:${serialized.length}:${serialized.slice(-48)}`;
-    if (digest === this.lastProjectDigest) return;
+    const serializedProject = JSON.stringify(project);
+    if (serializedProject === this.lastProjectSerialized) return;
+    this.lastProjectSerialized = serializedProject;
+    let hash = 2166136261;
+    for (let index = 0; index < serializedProject.length; index += 1) {
+      hash ^= serializedProject.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    const digest = `${project.id}:${serializedProject.length}:${(hash >>> 0).toString(16)}`;
     this.lastProjectDigest = digest;
     const payload = {
       project,
@@ -650,58 +894,20 @@ class LiveCollabService {
     this.doc.transact(() => {
       this.metaMap.set('fullProjectJson', JSON.stringify(payload));
     }, 'local');
-    this.state.syncCount++;
-    this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
+    if (this.state.connected) {
+      this.state.syncCount++;
+      this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
+    }
     const wire: WireMessage = {
       kind: 'full-project',
       senderId: this.state.selfClientId,
       payload,
     };
     this.broadcastWire(wire);
-    this.pushRelay(wire);
     this.appendLog('sync', `${reason} diffusée (${project.solids.length}S / ${project.joints.length}L)`, {
       broadcast: true,
     });
     this.emit();
-  }
-
-  /** Optional Express/Vercel SSE fallback relay when running against backend server */
-  public attachHttpRelay(roomId: string) {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
-    if (this.sseSource) {
-      this.sseSource.close();
-      this.sseSource = null;
-    }
-    try {
-      const es = new EventSource(`/api/v1/collab/${encodeURIComponent(roomId)}/stream`);
-      es.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data) as WireMessage;
-          if (msg && msg.senderId !== this.state.selfClientId) {
-            this.handleWire(msg);
-          }
-        } catch {
-          // ignore malformed event
-        }
-      };
-      es.onerror = () => {
-        // Silently close if relay endpoint isn't running (BroadcastChannel + Supabase stay active!)
-        es.close();
-        if (this.sseSource === es) this.sseSource = null;
-      };
-      this.sseSource = es;
-    } catch {
-      this.sseSource = null;
-    }
-  }
-
-  private pushRelay(msg: WireMessage) {
-    if (!this.sseSource || typeof fetch !== 'function') return;
-    void fetch(`/api/v1/collab/${encodeURIComponent(this.state.roomId)}/push`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(msg),
-    }).catch(() => undefined);
   }
 
   private sendPresence() {
@@ -733,9 +939,11 @@ class LiveCollabService {
         this.metaMap.set('motorQ', patch.motorQ);
       }
     }, 'local');
-    this.state.syncCount++;
-    this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
-    this.appendLog('sync', patch.summary, { broadcast: true });
+    if (this.state.connected) {
+      this.state.syncCount++;
+      this.state.lastSyncedAt = new Date().toLocaleTimeString('fr-FR');
+    }
+    this.appendLog('sync', this.state.connected ? patch.summary : `${patch.summary} (conservée localement; hors ligne)`, { broadcast: true });
     this.emit();
   }
 
@@ -751,17 +959,76 @@ class LiveCollabService {
     this.emit();
   }
 
+  public async addRoomComment(text: string, objectId = '') {
+    return this.sendRoomCommand('comment.add', { text, objectId });
+  }
+
+  public async replyToRoomComment(threadId: string, text: string) {
+    return this.sendRoomCommand('comment.reply', { threadId, text });
+  }
+
+  public async resolveRoomComment(threadId: string, resolved: boolean) {
+    return this.sendRoomCommand('comment.resolve', { threadId, resolved });
+  }
+
+  public async createRoomSnapshot(name?: string) {
+    return this.sendRoomCommand('snapshot.create', { name: name || '' });
+  }
+
+  public async restoreRoomSnapshot(snapshotId: string) {
+    return this.sendRoomCommand('snapshot.restore', { snapshotId });
+  }
+
+  /** Legacy local lock API retained for non-Multi-Work consumers. */
   public acquireLock(elementId: string, elementLabel: string): { ok: boolean; holder?: string } {
     this.syncLocksFromDoc();
     const existing = this.state.locks[elementId];
     const now = Date.now();
-    if (existing && existing.ownerId !== this.state.selfClientId && existing.expiresAt > now) {
+    if (existing && existing.ownerId !== this.state.selfClientId && existing.expiresAt > now) return { ok: false, holder: existing.ownerName };
+    const lock: LiveElementLock = {
+      elementId,
+      elementLabel,
+      ownerId: this.state.selfClientId,
+      ownerName: this.state.selfName,
+      ownerColor: this.state.selfColor,
+      ownerAvatarId: this.state.selfAvatarId,
+      acquiredAt: now,
+      expiresAt: now + LOCK_TTL_MS,
+    };
+    this.selfLockedElementId = elementId;
+    this.doc.transact(() => this.locksMap.set(elementId, lock), 'local');
+    this.appendLog('lock', `Verrou léger posé sur « ${elementLabel} » (25s).`, { broadcast: true });
+    this.sendPresence();
+    return { ok: true };
+  }
+
+  public async acquireRoomLock(elementId: string, elementLabel: string): Promise<{ ok: boolean; holder?: string }> {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try {
+        const result = await this.sendRoomCommand('lock.acquire', { elementId, elementLabel });
+        if (result.ok !== true) return { ok: false, holder: typeof result.holder === 'string' ? result.holder : (typeof result.error === 'string' ? result.error : 'indisponible') };
+        const lock = result.lock as LiveElementLock;
+        if (lock) {
+          this.state.locks = { ...this.state.locks, [elementId]: lock };
+          this.selfLockedElementId = elementId;
+          this.sendPresence();
+          this.emit();
+        }
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, holder: error instanceof Error ? error.message : 'erreur de relais' };
+      }
+    }
+    this.syncLocksFromDoc();
+    const existing = this.state.locks[elementId];
+    const now = Date.now();
+    if (existing && existing.ownerId !== (this.state.selfMemberId || this.state.selfClientId) && existing.expiresAt > now) {
       return { ok: false, holder: existing.ownerName };
     }
     const lock: LiveElementLock = {
       elementId,
       elementLabel,
-      ownerId: this.state.selfClientId,
+      ownerId: this.state.selfMemberId || this.state.selfClientId,
       ownerName: this.state.selfName,
       ownerColor: this.state.selfColor,
       ownerAvatarId: this.state.selfAvatarId,
@@ -777,9 +1044,36 @@ class LiveCollabService {
     return { ok: true };
   }
 
+  /** Legacy local release API retained for non-Multi-Work consumers. */
   public releaseLock(elementId: string) {
     const existing = this.locksMap.get(elementId);
     if (existing && existing.ownerId === this.state.selfClientId) {
+      this.doc.transact(() => this.locksMap.delete(elementId), 'local');
+      if (this.selfLockedElementId === elementId) this.selfLockedElementId = null;
+      this.appendLog('lock', `Verrou libéré sur « ${existing.elementLabel} ».`, { broadcast: true });
+      this.sendPresence();
+    }
+  }
+
+  public async releaseRoomLock(elementId: string) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try {
+        const result = await this.sendRoomCommand('lock.release', { elementId });
+        if (result.ok !== true) return;
+        const nextLocks = { ...this.state.locks };
+        delete nextLocks[elementId];
+        this.state.locks = nextLocks;
+        if (this.selfLockedElementId === elementId) this.selfLockedElementId = null;
+        this.sendPresence();
+        this.emit();
+      } catch {
+        this.state.connectionError = 'Impossible de libérer le verrou distant; il expirera automatiquement.';
+        this.emit();
+      }
+      return;
+    }
+    const existing = this.locksMap.get(elementId);
+    if (existing && existing.ownerId === (this.state.selfMemberId || this.state.selfClientId)) {
       this.doc.transact(() => {
         this.locksMap.delete(elementId);
       }, 'local');
@@ -790,10 +1084,23 @@ class LiveCollabService {
   }
 
   private releaseAllOwnLocks() {
+    if (this.ws?.readyState === WebSocket.OPEN && this.state.collabConnected) {
+      for (const [elementId, lock] of Object.entries(this.state.locks)) {
+        if (lock.ownerId === (this.state.selfMemberId || this.state.selfClientId)) void this.sendRoomCommand('lock.release', { elementId }).catch(() => undefined);
+      }
+      this.state.locks = {};
+      this.selfLockedElementId = null;
+      return;
+    }
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.locksMap.forEach((lock, elementId) => {
+        if (lock.ownerId === (this.state.selfMemberId || this.state.selfClientId)) void this.sendRoomCommand('lock.release', { elementId }).catch(() => undefined);
+      });
+    }
     this.doc.transact(() => {
       const toDelete: string[] = [];
       this.locksMap.forEach((lock, key) => {
-        if (lock.ownerId === this.state.selfClientId) toDelete.push(key);
+        if (lock.ownerId === (this.state.selfMemberId || this.state.selfClientId)) toDelete.push(key);
       });
       toDelete.forEach((k) => this.locksMap.delete(k));
     }, 'local');

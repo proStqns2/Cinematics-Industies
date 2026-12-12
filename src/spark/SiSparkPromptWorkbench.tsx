@@ -6,6 +6,7 @@ import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
 import { buildTailoredLocalSystemDesign, readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
 import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
 import { normalizeSparkResponse, type RawSparkResponse } from '../engine/sparkGenerator';
+import { auditSiSparkProject } from './siSparkDeterministicAudit';
 
 const SystemDesignVisualStudio = React.lazy(() =>
   import('../components/system-design/SystemDesignVisualStudio').then((module) => ({ default: module.SystemDesignVisualStudio }))
@@ -246,14 +247,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
         }]);
         onNotify(`Architecture IA réelle reçue de ${aiProvider}.`);
       } else if (aiEnvelope && ['kinematics', 'sysml', 'cad3d'].includes(aiEnvelope.type)) {
-        const project = normalizeSparkResponse(aiEnvelope.data as RawSparkResponse, query);
+        const project = auditSiSparkProject(normalizeSparkResponse(aiEnvelope.data as RawSparkResponse, query));
         project.sourceSummary = `Généré par ${aiProvider} · Prompt : ${query}`;
         project.subtitle = `SI-Spark · ${aiEnvelope.type} · données IA validées`;
         setArtifact({ kind: 'mechanism', project });
         setEnvelope({ ...aiEnvelope, data: project });
         setConversation((items) => [...items, {
           role: 'assistant',
-          text: `Mécanisme structuré reçu de ${aiProvider}, converti en projet atelier. Les liaisons générées restent à vérifier avant toute validation technique.`,
+          text: `Mécanisme structuré reçu de ${aiProvider}, converti en projet atelier. ${project.ambiguities.filter((flag) => !flag.resolved).length} point(s) de revue déterministe sont affichés dans Structure; validation humaine requise avant toute approbation technique.`,
         }]);
         onNotify(`Mécanisme IA réel reçu de ${aiProvider}.`);
       } else if (aiEnvelope) {
@@ -270,6 +271,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
         // The local deterministic engine has no image understanding. Only a successfully
         // validated remote envelope may claim to have interpreted the attached pixels.
         const localImage = null;
+        let mechanicalReviewNote = '';
         if (resolved === 'systemDesign') {
           const generated = await runSparkMission2SystemDesign({ prompt: query, image: localImage, geminiConfig: localOnlyConfig, onLog });
           setArtifact({ kind: 'architecture', blueprint: generated.blueprint });
@@ -279,11 +281,13 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             prompt: query || 'Modèle mécanique dérivé du croquis joint.', image: localImage,
             options: { level: 'cpge', preferIsostatic: true }, generateRasterImage: false, geminiConfig: localOnlyConfig, onLog,
           });
-          setArtifact({ kind: 'mechanism', project: generated.project });
+          const auditedProject = auditSiSparkProject(generated.project);
+          mechanicalReviewNote = ` ${auditedProject.ambiguities.filter((flag) => !flag.resolved).length} point(s) de revue déterministe sont affichés dans Structure; validation humaine requise.`;
+          setArtifact({ kind: 'mechanism', project: auditedProject });
           setEnvelope({
             type: resolved === 'sysml' ? 'sysml' : resolved,
             summary: generated.summary,
-            data: generated.project,
+            data: auditedProject,
           });
         } else {
           const data = { note: 'Aucun fournisseur IA configuré. Le résultat reste éditable après configuration du routeur.', prompt: query };
@@ -298,7 +302,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             : ' Aucun fournisseur distant n’a été sélectionné.';
         setConversation((items) => [...items, {
           role: 'assistant',
-          text: `Mode de synthèse locale activé : un modèle d’ingénierie éditable a été préparé à partir de votre demande.${providerNote}${fallbackNote}`,
+          text: `Mode de synthèse locale activé : un modèle d’ingénierie éditable a été préparé à partir de votre demande.${providerNote}${mechanicalReviewNote}${fallbackNote}`,
         }]);
         onNotify(`Modèle local éditable prêt.${fallbackNote}`);
       }
@@ -553,6 +557,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             {previewTab === 'data' ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : previewTab === 'structure' ? (
               <div className="flex-1 overflow-auto p-4">
                 {artifact.kind === 'mechanism' ? <div className="space-y-4">
+                  {artifact.project.ambiguities.length > 0 && <section className="rounded-xl border border-amber-300/25 bg-amber-950/15 p-3"><h3 className="mb-2 text-xs font-bold text-amber-100">Revue déterministe · décision humaine requise</h3><ul className="space-y-2">{artifact.project.ambiguities.map((flag) => <li key={flag.id} className="rounded-lg border border-white/[.06] bg-black/15 p-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${flag.severity === 'critical' ? 'bg-rose-400/15 text-rose-200' : flag.severity === 'warning' ? 'bg-amber-300/15 text-amber-100' : 'bg-sky-300/15 text-sky-100'}`}>{flag.resolved ? 'Résolu' : flag.severity}</span><strong className="text-xs text-white/85">{flag.title}</strong></div><p className="mt-1 text-[11px] leading-5 text-white/60">{flag.description}</p>{flag.targetIds.length > 0 && <p className="mt-1 font-mono text-[9px] text-white/40">Cibles : {flag.targetIds.join(', ')}</p>}</li>)}</ul><p className="mt-2 text-[10px] text-amber-100/65">Ce contrôle vérifie la cohérence des données, pas la validité physique du mécanisme.</p></section>}
                   <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Classes solides</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.solids.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Liaisons</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.joints.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Cycles estimés · γ = L − N + 1</div><div className="mt-1 text-xl font-bold text-emerald-200">{Math.max(0, artifact.project.joints.length - artifact.project.solids.length + 1)}</div></div></div>
                   <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Solides / classes d’équivalence</h3><ul className="space-y-2">{artifact.project.solids.map((solid) => <li key={solid.id} className="flex items-start gap-2 rounded-lg bg-white/[.035] p-2 text-xs"><span className="shrink-0 rounded bg-emerald-400/10 px-1.5 py-0.5 font-mono text-emerald-200">{solid.id}</span><span><strong>{solid.name}</strong>{solid.role && <span className="block mt-0.5 text-white/50">{solid.role}</span>}</span>{solid.isGround && <span className="ml-auto text-[9px] uppercase tracking-wider text-amber-200">Bâti</span>}</li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Liaisons cinématiques</h3><ul className="space-y-2">{artifact.project.joints.map((joint) => <li key={joint.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><div className="flex items-center gap-2"><span className="rounded bg-amber-300/10 px-1.5 py-0.5 font-mono text-amber-100">{joint.id}</span><strong>{joint.name}</strong></div><div className="mt-1 text-white/50">{joint.solid1} ↔ {joint.solid2} · {joint.type}</div></li>)}</ul></section></div>
                 </div> : artifact.kind === 'architecture' ? <div className="grid gap-3 md:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Composants · {artifact.blueprint.nodes.length}</h3><ul className="space-y-2">{artifact.blueprint.nodes.map((node) => <li key={node.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><strong>{node.label}</strong><span className="block text-white/50">{node.kind} · {node.tech}</span></li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Flux · {artifact.blueprint.edges.length}</h3><ul className="space-y-2">{artifact.blueprint.edges.map((edge) => <li key={edge.id} className="rounded-lg bg-white/[.035] p-2 text-xs">{edge.from} → {edge.to}<span className="block text-white/50">{edge.protocol} · {edge.label}</span></li>)}</ul></section></div> : <pre className="overflow-auto rounded-xl bg-black/30 p-4 text-xs text-emerald-100">{prettyJson(artifact.data)}</pre>}
