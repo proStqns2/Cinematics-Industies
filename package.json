@@ -20,6 +20,7 @@
     "test:sysml-advanced": "node --experimental-strip-types --test tests/sysml-advanced-core.test.mjs",
     "test:si-cad": "node --experimental-strip-types --test tests/si-cad-workbench.test.mjs",
     "test:si-simlab": "node --experimental-strip-types --test tests/si-simlab-core.test.mjs",
+    "test:si-systems": "node --experimental-strip-types --test tests/si-systems-core.test.mjs tests/si-systems-integration.test.mjs tests/si-systems-physics.test.mjs",
     "test:mecascan": "node --experimental-strip-types --test tests/mecascan-engine.test.mjs",
     "typecheck": "tsc -b --noEmit",
     "nx:projects": "nx show projects",

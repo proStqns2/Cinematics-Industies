@@ -60,6 +60,7 @@ import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
 
 interface IdePro3DStudioProps {
   geminiConfig: GeminiConfig;
+  brandLabel?: string;
   onSendToSiCad?: (parts: CadFeaturePart[], label: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -101,6 +102,7 @@ function nowStamp(): string {
 
 export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   geminiConfig,
+  brandLabel = 'IDE PRO 3D',
   onSendToSiCad,
   onNotify,
 }) => {
@@ -510,7 +512,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/60 bg-cyan-400/15 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-cyan-200">
-              <Code2 className="h-3 w-3" /> PREMIUM · IDE PRO 3D
+              <Code2 className="h-3 w-3" /> PREMIUM · {brandLabel}
             </span>
             <h2 className="font-display text-sm font-bold text-white sm:text-base">
               Générateur 3D C# &amp; Three.js

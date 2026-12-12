@@ -237,14 +237,14 @@ export const App: React.FC = () => {
     const path = window.location.pathname.replace(/\/$/, '') || '/';
     if (path === '/sysml-advanced') return 'sysml-advanced';
     if (path === '/si-cad') return 'si-cad';
-    if (path === '/si-simlab') return 'modeling';
+    if (path === '/si-systems' || path === '/si-simlab') return 'modeling';
     if (path === '/settings') return 'settings';
     return 'home';
   });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
       const path = window.location.pathname.replace(/\/$/, '') || '/';
-      if (path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
+      if (path === '/si-systems' || path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
       setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
@@ -1008,7 +1008,7 @@ export const App: React.FC = () => {
 
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
-      const nextPath = tab === 'simlab' ? '/si-simlab' : '/';
+      const nextPath = tab === 'simlab' ? '/si-systems' : '/';
       if (window.location.pathname !== nextPath) window.history.pushState({ workspace: 'modeling', tab }, '', nextPath);
       restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
       triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);

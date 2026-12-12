@@ -15,8 +15,8 @@ import { ProWorkstationShell } from '../shared/ui/ProWorkstationShell';
 import { idePartsToNativeCadScene } from '../core/simlab/ideCadExport';
 import type { CadFeaturePart } from './si-cad/siCadSchema';
 
-const SiSimLabStudio = lazy(() =>
-  import('./simlab/SiSimLabStudio').then((m) => ({ default: m.SiSimLabStudio }))
+const SiSystemsStudio = lazy(() =>
+  import('./si-systems/SiSystemsStudio').then((m) => ({ default: m.SiSystemsStudio }))
 );
 const SiCadStudio = lazy(() =>
   import('./si-cad/SiCadStudio').then((m) => ({ default: m.SiCadStudio }))
@@ -148,14 +148,14 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 <div>
                   <div className="flex items-center gap-2">
                     <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
-                      <span className="bg-gradient-to-r from-[#00F0FF] to-[#a78bfa] bg-clip-text text-transparent">{tab === 'simlab' ? 'SI-SimLab' : 'Advanced Modeling'}</span>
+                      <span className="bg-gradient-to-r from-[#00F0FF] to-[#a78bfa] bg-clip-text text-transparent">{tab === 'simlab' ? 'SI-Systems' : 'Advanced Modeling'}</span>
                     </h1>
                     <span className="rounded-md border border-[#00F0FF]/40 bg-[#00F0FF]/10 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#00F0FF]">
                       PRO SUITE
                     </span>
                   </div>
                   <p className="font-mono text-[10px] text-slate-400">
-                    SI-CAD · SI-SimLab · IDE Pro 3D · calcul local
+                    SI-CAD · SI-Systems · IDE Pro 3D · calcul local
                   </p>
                 </div>
               </div>
@@ -187,7 +187,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
                 }`}
               >
                 <Box className={`h-3.5 w-3.5 ${tab === 'simlab' ? 'text-[#00F0FF]' : ''}`} />
-                <span>02 · SI-SimLab</span>
+                <span>02 · SI-Systems</span>
               </button>
               <button
                 type="button"
@@ -253,7 +253,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
               <span className="inline-flex items-center gap-1 text-slate-300">
                 <ShieldCheck className="h-3 w-3 text-[#00F0FF]" />
                 {tab === 'simlab'
-                  ? 'PREMIUM • SI-SIMLAB ENGINE — MATLAB / Python scientifique · RK45 · BDF2 · Crank–Nicolson'
+                  ? 'SI-SYSTEMS · IDE 3D · C# AST local restreint · GLSL compilé WebGL · runtimes externes non activés'
                   : tab === 'sicad'
                     ? 'SI-CAD · Assemblages multi-pièces · géométrie paramétrique · contraintes à vérifier'
                     : 'Mode IDE Procédural 3D — Éditeur natif 0ms + Monaco, AST C# zéro-eval, Booléens CSG en code, Validation GLSL WebGL, GLB/STL/OBJ, export natif .sicad.json → SI-CAD principal'}
@@ -266,12 +266,12 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
         </header>
 
         {/* ═══ ACTIVE ENGINE CANVAS ═══ */}
-        <main className="am-canvas-stage" aria-label={tab === 'simlab' ? 'Atelier SI-SimLab' : tab === 'sicad' ? 'Atelier SI-CAD' : tab === 'ide3d' ? 'Atelier IDE Pro 3D' : 'Atelier Arduino Studio'}>
+        <main className="am-canvas-stage" aria-label={tab === 'simlab' ? 'Atelier SI-Systems' : tab === 'sicad' ? 'Atelier SI-CAD' : tab === 'ide3d' ? 'Atelier IDE Pro 3D' : 'Atelier Arduino Studio'}>
           <Suspense
             fallback={
               <div className="flex min-h-[540px] flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-[#050811]/90 p-10 text-[#00F0FF]">
                 <LatticeLoader
-                  label={tab === 'simlab' ? 'Initialisation noyau SI-SimLab · calcul Worker' : tab === 'sicad' ? 'Initialisation SI-CAD · assemblage paramétrique' : 'Initialisation IDE Pro 3D & shaders GLSL'}
+                  label={tab === 'simlab' ? 'Initialisation SI-Systems · IDE de programmation 3D' : tab === 'sicad' ? 'Initialisation SI-CAD · assemblage paramétrique' : 'Initialisation IDE Pro 3D & shaders GLSL'}
                   pattern={tab === 'simlab' || tab === 'sicad' ? 'sweep' : 'orbit'}
                   grid={4}
                   cellSize={6}
@@ -284,7 +284,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
             }
           >
             {tab === 'simlab' ? (
-              <SiSimLabStudio onNotify={onNotify} />
+              <SiSystemsStudio onNotify={onNotify} />
             ) : tab === 'sicad' ? (
               <SiCadStudio
                 activeProject={activeProject}
