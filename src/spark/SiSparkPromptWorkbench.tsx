@@ -216,6 +216,20 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
         onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
       }
     }
+    if (!aiEnvelope && image && !query) {
+      const message = aiError
+        ? `Aucun schéma n’a été produit : l’image n’a pas été analysée par un fournisseur vision. ${aiError} Ajoutez une description textuelle, ou configurez une clé BYOK / serveur puis réessayez.`
+        : 'Aucun schéma n’a été produit : l’image seule ne permet pas au moteur local de lire les pixels. Ajoutez une description textuelle ou activez un fournisseur vision.';
+      setError(message);
+      setRequestState('error');
+      setConversation((items) => [...items, { role: 'assistant', text: message }]);
+      onLog('SYSTEM', 'warn', `[SI-Spark] ${message}`);
+      window.clearTimeout(generationTimeout);
+      requestControllerRef.current = null;
+      setBusy(false);
+      return;
+    }
+
     setRequestState(aiEnvelope ? 'rendering' : 'local');
 
     try {
@@ -253,7 +267,9 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       } else {
         setStage('Génération locale déterministe');
         const localOnlyConfig = { ...geminiConfig, apiKey: '' };
-        const localImage = provider === 'local' ? null : image;
+        // The local deterministic engine has no image understanding. Only a successfully
+        // validated remote envelope may claim to have interpreted the attached pixels.
+        const localImage = null;
         if (resolved === 'systemDesign') {
           const generated = await runSparkMission2SystemDesign({ prompt: query, image: localImage, geminiConfig: localOnlyConfig, onLog });
           setArtifact({ kind: 'architecture', blueprint: generated.blueprint });
@@ -274,11 +290,11 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
           setArtifact({ kind: 'json', data });
           setEnvelope({ type: 'systemDesign', summary: String(data.note), data });
         }
-        const fallbackNote = image ? ' Le fichier est joint, mais une analyse visuelle nécessite un fournisseur compatible actif.' : '';
+        const fallbackNote = image ? ' Le croquis joint n’a pas été analysé : ce résultat local est basé uniquement sur le texte, jamais sur les pixels.' : '';
         const providerNote = provider === 'local'
           ? ' Mode local choisi explicitement : aucun fournisseur distant n’a été appelé.'
           : aiError
-            ? ' Aucun fournisseur distant n’a répondu; le détail technique est conservé dans le journal.'
+            ? ` Aucun fournisseur distant n’a répondu (${aiError.slice(0, 220)}). Le résultat est un gabarit local déterministe, pas une réponse IA.`
             : ' Aucun fournisseur distant n’a été sélectionné.';
         setConversation((items) => [...items, {
           role: 'assistant',

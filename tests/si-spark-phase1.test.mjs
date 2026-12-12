@@ -54,6 +54,14 @@ test('Forge exposes explicit local-only mode, cancellation, honest provider stat
   assert.doesNotMatch(shell, /busy \? 'PROCESSING' : error \? 'ERROR' : 'READY'/);
 });
 
+test('an image without a returned vision analysis cannot masquerade as a locally analyzed mechanism', () => {
+  const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
+  assert.match(prompt, /if \(!aiEnvelope && image && !query\)/);
+  assert.match(prompt, /l’image n’a pas été analysée par un fournisseur vision/);
+  assert.match(prompt, /const localImage = null;/);
+  assert.match(prompt, /Le croquis joint n’a pas été analysé/);
+});
+
 test('Forge model picker no longer claims a specific model while Auto routes by server configuration', () => {
   const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
   assert.match(prompt, /value=\{provider === 'auto' \? 'auto' : provider === 'local' \? 'local' : model\}/);

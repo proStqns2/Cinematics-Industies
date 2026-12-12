@@ -1,73 +1,77 @@
-# SI-Spark · Phase 0 — diagnostic avec preuves
+# SI-Spark — Phase 0 : diagnostic et correction minimale
 
-État au 2026-12-05. Diagnostic du checkout actif `arena/49fa6515-cinematics-industies`, pas d’une session navigateur de production.
+Date du diagnostic : 2026-12-05. Périmètre : SI-Spark seulement, branche Arena active `arena/49fa6515-cinematics-industies`. La version de production reste la référence visuelle; aucune autre page ni aucun thème n’a été modifié.
 
-## Conclusion courte
+## Résultat principal
 
-Le clic d’envoi est câblé et le pipeline local de bielle-manivelle fonctionne dans le checkout. Je n’ai donc **pas pu reproduire « aucun résultat » dans le code actif**. L’erreur distante est transformée en synthèse locale et devrait afficher un modèle éditable. En revanche, deux défauts vérifiables rendent l’expérience trompeuse :
+La route de statut de la production répond actuellement `ok: true`, `configuredCount: 0`, `totalProviders: 15`. Cela prouve qu’aucun des 15 providers du registre courant n’est configuré côté serveur dans l’environnement de production observé. Le handler de génération envoie normalement la demande à `/api/v1/llm/route`; le routeur retourne `no_provider_configured` quand il ne trouve aucune clé et la route HTTP convertit ce cas en 503. Aucun appel fournisseur réel ne peut donc produire une réponse IA avec cette configuration.
 
-1. Le badge supérieur `READY` était calculé à partir d’états d’un autre atelier (`busy/error` dans `CinematicsSparkWorkshop`), sans rapport avec le statut du provider.
-2. Avec le provider `Auto`, `qwenSparkEngine.ts` envoyait `preferredModel: ''`. Le choix visible « Qwen 2.5 Coder 32B » ne pilotait donc pas le Smart Router. Ce n’est pas une preuve que le schéma ne pouvait pas apparaître, mais c’est une divergence d’interface/API réelle.
+Pour le texte « schéma cinématique d’une bielle-manivelle », le moteur local déterministe fonctionne : le scénario SSR Vite et son test rendent le preset `slider-crank`, **4 solides**, **4 liaisons** et un SVG vectoriel. Cela ne prouve pas que le clic et l’affichage fonctionnent dans le navigateur de production. Je n’ai pas pu reproduire le symptôme exact « écran sans schéma » avec DevTools dans cette session.
 
-Une cause d’environnement est également avérée : Vercel indique que le domaine de production (`cinematics-industies.vercel.app`) pointe sur `main`, commit `2358958cbd0428b0551a7d5d8f0f23e14e198b3b`; le checkout actif est sur une autre branche. Son déploiement Preview du commit `8ebd5a68b7a9647629909f7e3dbd815f74ab4a81` est `READY`, mais il ne remplace pas la production. La capture prise sur le domaine principal ne prouve donc pas le comportement du code de cette branche.
+Pour une image seule, le code précédent pouvait faire échouer l’appel IA puis passer par une ancienne route vision qui, sans provider, ne lisait pas les pixels. Un gabarit issu du texte/nom du fichier pouvait alors être présenté comme une synthèse locale. C’est une cause concrète de résultat absent ou trompeur pour l’image.
 
-## Chaîne d’envoi vérifiée
+## Parcours vérifié — « schéma cinématique d’une bielle-manivelle »
 
-| Étape | Preuve dans le checkout | Résultat observé |
+| Étape | Résultat constaté | Cause / preuve |
 |---|---|---|
-| Handler | `SiSparkPromptWorkbench.tsx` : `<form onSubmit>` appelle `generate()`; Entrée sans Maj appelle le même handler. Le bouton submit est désactivé uniquement si la consigne et l’image sont toutes deux absentes, ou pendant une génération. | La saisie et l’envoi sont reliés; aucun bouton d’envoi « mort » trouvé par lecture du handler. |
-| Construction du prompt | `qwenSparkEngine.ts` compose la cible, le contrat de schéma et la consigne puis envoie JSON à `/api/v1/llm/route`. | Le texte « schéma cinématique d’une bielle-manivelle » est classé comme cible cinématique par la règle `auto`. |
-| Provider | `llmProviderGateway.mjs` renvoie `reason: no_provider_configured` lorsque le serveur n’a aucune clé/configuration compatible. La route Express traduit ce cas en HTTP 503. | Reproduction **dans la fonction gateway, sans appel réseau** : `ok=false`, `reason=no_provider_configured`, erreur indiquant que le mode local reste actif. Pas un relevé HTTP de la production. |
-| Parsing / réparation | `parseEnvelope` valide l’enveloppe et les données par Zod. Le code précédent n’essayait qu’une seule réparation et ne transmettait pas l’erreur Zod au modèle. | Défaut confirmé dans le code; corrigé en Phase 1 avec au plus deux essais de réparation et détail de validation. |
-| Repli et rendu local | En cas d’erreur du provider, le workbench appelle `runSparkMission1Mechanical` avec clé vide; le synthétiseur local reconnait `bielle`/`manivelle`, choisit le preset `slider-crank`, dérive SysML et génère le SVG. | Reproduction SSR Vite : `mode=local-engine`, `preset=slider-crank`, **4 solides, 4 liaisons**, SVG de **7 974 caractères**; le modèle porte une note expliquant qu’il vient d’un gabarit prédéfini. Aucun provider ni pixel d’image simulé. |
+| Bouton et handler | Le bouton est un vrai `submit`; Entrée lance le même `generate()`. | Dans `SiSparkPromptWorkbench.tsx`, le formulaire appelle `generate`; il n’est pas inerte par lecture du code. Aucun clic navigateur n’a été enregistré. |
+| Prompt et cible | `Auto` classe par mots-clés : une bielle-manivelle devient `kinematics`. | Heuristique locale dans le workbench et `qwenSparkEngine.ts`, pas compréhension sémantique générale. |
+| Statut provider en production | `GET /api/v1/llm/providers` renvoie **0 provider configuré sur 15**. | Requête GET réelle via l’URL de production; la réponse ne révèle aucune clé. |
+| Appel IA texte | Le chemin est `/api/v1/llm/route` → `routeLlmCompletion`. | Le routeur sans provider retourne `no_provider_configured`; la route Express répondrait HTTP **503**. Ce statut 503 est établi par la branche du serveur et le test in-process, pas par une capture du POST production. |
+| Réponse fournisseur / statuts | Aucun fournisseur n’étant configuré, aucun appel upstream n’est tenté dans le scénario sans BYOK. | **401/403/429/5xx, quota, CORS et timeout : non observés** sur l’URL publique. Aucun POST de génération n’a été envoyé à la production depuis cette session. |
+| Parsing | Si un provider répond, le texte passe dans JSON.parse puis les schémas Zod; une réparation bornée existe. | Vérifié dans `qwenSparkEngine.ts` et par tests existants. Aucun JSON d’un vrai provider n’a été reçu pendant ce diagnostic. |
+| Repli texte et rendu | Le moteur déterministe produit `slider-crank`, 4 solides, 4 liaisons, SVG; l’objet `artifact` pilote l’aperçu SVG dans le workbench. | SSR Vite/test local sans clé. Ce n’est ni un résultat IA ni une validation technique d’un mécanisme mesuré. |
+| Image | Avant correction, l’échec remote pouvait mener à un proxy de secours sans analyse réelle des pixels. | Le handler d’image ancien masque certains échecs et peut générer un gabarit depuis le nom/texte. Aucun résultat visuel ne doit être revendiqué sans réponse vision valide. |
 
-### Ce qui n’a pas été mesuré sur la page publique
+### Limite de reproduction
 
-- Je n’ai pas ouvert le site dans un navigateur avec DevTools/Playwright : Playwright/Puppeteer ne sont pas installés dans ce checkout.
-- Je n’ai pas envoyé de requête HTTP à `cinematics-industies.vercel.app`, aux API providers, ni contrôlé CORS/401/403/429/503/timeout sur la production. L’accès réseau sortant disponible ici est limité; le statut `no_provider_configured` ci-dessus est un résultat in-process, pas une capture réseau.
-- Aucun relevé réel de console, modèle HF « loading », JSON fournisseur ou erreur avalée n’est disponible. Les `catch` vides repérés dans le pipeline vision ancien masquaient le motif d’indisponibilité; la voie Forge courante journalise désormais l’erreur distante avant le repli.
+`fetch_page` a permis de lire la page publique et le GET de statut, mais cette session ne fournit pas de navigateur instrumenté avec clics, console et panneau réseau. Playwright/Puppeteer et un navigateur Chromium ne sont pas installés dans le dépôt. Je n’affirme donc pas avoir vu un 503 HTTP sur un POST production, un message d’erreur console, ni le rendu vide dans un vrai navigateur. Le test HTTP/provider est simulé localement avec `env: {}`; il n’utilise pas de clé ni un vrai upstream.
 
-## Audit des éléments visibles dans la capture
+## Correction minimale Phase 0
 
-| Élément | Comportement attendu | Comportement réel dans le checkout avant correction | Cause / correction Phase 1 |
-|---|---|---|---|
-| Bouton `SI-Spark Forge` | Revenir au composeur Forge | `setStudioMode('forge')` | Relié; gardé. |
-| Sélecteur `Forge Prompt → Résultat` | Changer de module et revenir au Forge | La valeur contrôle `studioMode` | Relié; gardé. |
-| Bouton `SI-SimLab` | Naviguer vers l’atelier de simulation | Appelle `onOpenAdvancedModeling('simlab')` quand la prop existe | Relié sur l’intégration qui l’affiche; le bouton est masqué si la prop est absente. |
-| Thème `Trône DOOM (Émeraude)` | Piloter le preset d’ambiance | Modifiait l’état, mais le changement depuis la barre ne persistait pas dans `localStorage` | Défaut corrigé : persistance explicite du preset. |
-| `FOND ON/OFF` | Masquer/afficher le fond | Modifiait l’état, mais le clic de la barre/inspecteur ne persistait pas toujours le choix | Défaut corrigé : persistance explicite activée; couches du fond restent dans `DoomSparkBackdrop`. |
-| Pastille `READY` | Refléter l’état du fournisseur/traitement | Calculée par des états de l’ancien atelier, pas par le routeur Forge | Faux signal corrigé : `FORGE · SAISIE`; statut provider distinct dans le composeur (`configuré · non testé`, absent ou API indisponible). |
-| Icône palette (si thème Spark actif) | Basculer le thème du site | Appelle le callback parent | Reliée; la persistance dépend de l’intégration parente, non mesurée dans cette phase. |
-| Icône panneau latéral | Ouvrir/fermer l’inspecteur | `setInspectorOpen` pilote réellement le panneau clés/diagnostics/fond | Reliée. |
-| Fournisseur `Auto / HF / OpenRouter / Ollama` | Sélectionner la politique/provider | La sélection est transmise; `Ollama` est un service côté gateway, pas un Ollama localhost du navigateur | Relié, avec dépendance serveur/configuration. Ajout de `Local déterministe` sans provider. L’option Ollama indique désormais « passerelle privée ». |
-| Modèle Qwen / Gemini | Choisir le modèle affiché | En mode Auto, la config envoyait une chaîne vide : le choix visible était ignoré | Défaut corrigé côté UX : Auto affiche « modèle Smart Router » et désactive le picker; les choix de modèle ne sont actifs que pour un provider explicite. |
-| Bouton clés / API | Ouvrir coffre et tester/sauver les clés | Ouvre le panneau; les erreurs asynchrones de refresh/test/save pouvaient devenir des rejets non gérés | Relié; catches ajoutés pour afficher un retour explicite au lieu d’une erreur silencieuse. |
-| `Image / plan 2D` | Choisir PNG/JPG/WebP pour une analyse | Ouvre l’input fichier; collage image aussi géré; un modèle de vision distant est requis pour lire les pixels | Relié pour joindre/analyser avec provider vision; n’est pas un générateur d’image. Le mode local refuse une demande image seule et n’envoie pas l’image au synthétiseur. |
-| Cible `Auto` | Déduire cinématique/architecture | Règle locale simple par mots-clés, pas un agent de routage sémantique général | Reliée mais limitée; conservée et documentée comme heuristique. |
-| Envoyer / Entrée | Lancer puis afficher le résultat | Handler relié; l’échec API bascule localement, mais le modèle affiché et `READY` pouvaient brouiller le diagnostic | Relié; ajout d’un mode local explicite, d’Arrêter, d’un état de requête fini et d’un libellé de réessai. |
-| Puces Slides / Image / Video / Webpage / Playbook | Aider à lancer le bon type de création | Inséraient/sélectionnaient une consigne; les modes Slides/Video/Webpage/Playbook ne produisent pas encore le média/document promis | Ce sont des raccourcis de consigne, pas des générateurs multimédias. Le texte d’aide le dit maintenant explicitement. |
+Dans `SiSparkPromptWorkbench.tsx` seulement :
 
-Les choix `Live & Workers` et `Labo Tech` du sélecteur de modules étaient visibles même lorsque le contrôleur optionnel était absent. Les options sont désormais conditionnelles à la présence du contrôleur.
+- Si une image seule ne reçoit pas d’enveloppe vision valide, SI-Spark affiche maintenant une erreur explicite et demande une description texte ou un provider vision. Il ne crée plus un mécanisme local depuis le seul nom du fichier.
+- Si un provider échoue alors qu’un texte accompagne l’image, le repli local reçoit **texte seulement** (`image: null`). Le message précise que les pixels n’ont pas été analysés; il n’y a pas de seconde tentative via l’ancien proxy vision.
+- Si une génération texte distante échoue, le message de conversation expose le motif renvoyé par la passerelle et indique que le résultat disponible est un gabarit déterministe, pas une réponse IA.
 
-## Fixes Phase 1 dans le code actif
+Cette correction n’ajoute pas de provider et ne prétend pas rétablir l’inférence distante. Avec 0 provider, l’IA Arena/HF ne peut pas être activée par le front seul. L’ajout du provider Arena et la configuration de secrets restent Phase 1; je m’arrête avant cette phase.
 
-- Ajout d’un provider `Local déterministe · sans clé / sans réseau`; pas d’appel LLM pour générer un mécanisme textuel local.
-- Message bloquant utile si une image seule est soumise au mode local : il demande une description ou un provider vision configuré, sans inventer une analyse.
-- Picker de modèle non ambigu : Auto laisse le Smart Router choisir; provider/modèle explicite reste sélectionnable; Ollama est décrit comme passerelle côté serveur.
-- Machine d’état finie `idle → routing → validating/repairing → local/rendering → done/error/aborted`, bouton Arrêter pendant la requête distante et bouton de soumission libellé Réessayer après erreur. Le endpoint actuel reste une réponse JSON complète; **pas de streaming SSE**.
-- Auto-réparation Zod bornée à deux reprises; l’erreur de validation est communiquée et le JSON précédent est explicitement traité comme donnée non fiable.
-- Status provider libellé « configuré · non testé », « aucune clé distante », ou « statut serveur indisponible »; aucun faux statut de santé.
-- Erreurs de refresh, test et sauvegarde du panneau provider visibles dans l’interface.
-- Persistance des contrôles fond/preset; modes Live/Arcade masqués si leur contrôleur manque.
+## Audit statique des boutons SI-Spark
 
-## Vérification après Phase 1
+| Contrôle | Action observée dans le code | Limite actuelle |
+|---|---|---|
+| Envoyer / Entrée | Soumet le formulaire et appelle `generate()`. | Sans provider distant, résultat texte déterministe local; une image seule ne peut plus produire un faux résultat. |
+| Ajouter image / coller image | Ouvre un input PNG/JPG/WebP et lit le fichier; le bouton Retirer efface la pièce jointe. | Le moteur local ne comprend pas les pixels. Taille actuelle limitée à 3 Mo dans cette UI. |
+| Cible et provider | Changent les états `target` et `provider`. | `Auto` est une heuristique; le registre courant ne connaît pas Arena. |
+| Modèle IA | Sélectionnable uniquement pour certains providers explicites; en Auto il est désactivé. | Le modèle choisi par le router serveur n’est pas connu avant la réponse. |
+| Clés HF & API | Ouvre le panneau de configuration/test BYOK. | Les clés personnelles passent par headers transitoires; elles ne sont pas disponibles à ce diagnostic. Le coffre local préexistant est conservé. |
+| Slides / Video / Webpage / Playbook | Remplissent une consigne ou changent de cible. | Raccourcis texte seulement, pas de génération de diaporama, vidéo, image ou site. Le texte d’aide l’indique. |
+| Image | Ouvre le sélecteur de fichier. | Ce bouton n’est pas un générateur d’image. |
+| Onglets résultat | Changent l’aperçu, la structure et le JSON. | Pas d’édition humaine des liaisons dans cette phase. |
+| Exporter | Télécharge le JSON, ou le SVG déterministe pour un mécanisme. | Pas de PNG/PDF dans ce workbench. |
+| Appliquer à l’Atelier | Appelle les callbacks SI-Studio pour mécanisme/architecture. | Pour un artefact JSON brut, le bouton est désactivé avec une explication. |
+| Nouveau / Nouvelle conversation / fermer le panneau clés | Effacent ou ferment l’état correspondant. | Aucun contrôle mort identifié par inspection statique; ces interactions n’ont pas été cliquées en navigateur. |
 
-- `npm run typecheck` : **réussi** (`tsc -b --noEmit`).
-- `node --experimental-strip-types --test tests/si-spark-phase1.test.mjs` : **4/4 réussis**; le test SSR Vite confirme le mécanisme local offline, et les tests de l’interface vérifient les libellés/branches contrôlables statiquement.
-- `node --experimental-strip-types --test tests/v15-spark-qwen-and-ueg.test.mjs` : **5/5 réussis**.
-- `node --test tests/v8-sysml-copilot-and-llm.test.mjs tests/v6-express-and-solvers.test.mjs` : **26/26 réussis** (deux suites).
-- `git diff --check` : **réussi**.
-- `npm run build` : `tsc -b` est passé; l’étape Vite a transformé 2 789 modules puis a été **tuée par la limite mémoire de l’environnement** pendant le rendu. Une deuxième tentative avec heap Node limité à 1 400 Mo a échoué explicitement par `JavaScript heap out of memory` pendant `vite build`. Le build production complet n’est donc pas validé; les avertissements Rollup affichés concernent des annotations PURE dans les dépendances Zod.
-- Pas de navigateur/DevTools/Playwright : aucun test visuel/interactif réel, aucune console observée, aucune trace HTTP sur le déploiement Vercel. Le tableau d’UI est l’audit des handlers/branches dans le code, pas une validation manuelle par clic.
+## Arena — documentation officielle consultée
 
-Les docs provider actuelles, URLs/quota/CORS, streaming et disponibilité de modèles n’ont pas été revalidés auprès des fournisseurs externes; aucune nouvelle famille provider n’a été ajoutée. Le statut READY du déploiement Vercel précédent ne couvre pas ces changements locaux.
+- [API Arena](https://platform.arena.ai/docs/api) indique la base OpenAI-compatible `https://api.arena.ai/v1`, l’authentification `Authorization: Bearer`, le modèle routeur `coding-router-preview`, les routes `/v1/chat/completions`, `/v1/responses`, `/v1/models` et une facturation sur le solde du workspace. Les appels directs nécessitent des crédits payants ou promotionnels; aucune gratuité générale n’est promise.
+- La documentation précise que `coding-router-preview` est optimisé pour les outils de code et peut se comporter de façon inattendue hors de ce contexte; le routeur Arena ne bascule pas vers un autre modèle si un appel échoue.
+- [Configuration OpenCode Arena](https://platform.arena.ai/docs/opencode) décrit, dans cet exemple d’intégration, une entrée `coding-router-preview` avec modalités texte/image et tool calling. Cela ne constitue pas une garantie documentée de JSON Schema strict pour tous les modèles ou toutes les routes API.
+- [Erreurs et statuts Arena](https://platform.arena.ai/docs/errors) documente notamment 401/403, 429 avec `Retry-After`, et 500/502/503/504 pour erreurs upstream. Le conseil pour 429/5xx est de respecter `Retry-After`/backoff; la doc précise qu’Arena ne choisit pas automatiquement un autre modèle.
+- Les identifiants directs doivent être obtenus par `GET /v1/models` avec une clé valide ou depuis la page Models. **Je n’ai pas appelé cette route** et ne connais donc pas les modèles activés pour ton compte, leur vision/JSON strict, ni les limites de ton workspace. La doc API consultée ne spécifie pas explicitement une garantie JSON Schema; je ne la suppose pas. CORS n’a pas été vérifié; l’architecture actuelle appelle Arena côté serveur, donc le navigateur n’a pas à contacter `api.arena.ai` directement.
+
+**Écart actuel important :** le registre serveur contient `HF_TOKEN` et d’autres providers historiques, mais aucun provider/env `ARENA_API_KEY`. Ajouter cette variable dans Vercel aujourd’hui ne serait pas suffisant : le code actuel ne la lit pas. `HF_TOKEN` est présent dans le catalogue de code, mais y est déclaré sans JSON strict ni vision. La route Arena et le vrai repli HF sont donc à construire/valider en Phase 1 après le « continue ».
+
+## Secrets
+
+Aucun secret réel n’a été trouvé dans les fichiers applicatifs suivis. Les quelques valeurs ressemblant à des clés trouvées par scan sont des placeholders de test explicitement factices; leurs valeurs ne sont pas recopiées ici. La clé postée dans le message n’a pas été utilisée, ajoutée à un fichier, envoyée à un endpoint, ni incluse dans le rapport. Si c’est une vraie clé, révoque-la et crée-en une nouvelle; ne la reposte pas. Pour la prochaine phase, les variables serveur attendues à documenter sont `ARENA_API_KEY` et `HF_TOKEN`; elles devront être lues côté serveur uniquement. L’utilisateur configure lui-même les valeurs Vercel.
+
+## Tests réellement effectués
+
+- `npm run typecheck` : réussi.
+- `node --experimental-strip-types --test tests/si-spark-phase1.test.mjs tests/v15-spark-qwen-and-ueg.test.mjs tests/v6-express-and-solvers.test.mjs tests/v8-sysml-copilot-and-llm.test.mjs` : **36 tests réussis, 0 échec**. Inclut la génération SSR locale, le routage sans provider, le fallback sans secret et le garde-fou image-only.
+- `git diff --check` : à lancer à nouveau après édition finale du rapport.
+- Non effectué : test manuel navigateur/Playwright, capture console/réseau du clic de production, vrai POST Arena/HF, vérification compte/quota du modèle, build Vite complet et audit Lighthouse.
+
+**État final Phase 0 :** diagnostic documenté et garde-fou image corrigé. Les causes de l’absence d’IA distante sont établies (zéro provider serveur, Arena non câblé); la reproduction visuelle complète reste limitée faute d’accès navigateur/POST instrumenté. Arrêt ici en attente de « continue » avant Phase 1.
