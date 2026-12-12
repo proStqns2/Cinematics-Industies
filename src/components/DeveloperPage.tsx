@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, Sparkles, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DeveloperAtmosphere } from './DeveloperAtmosphere';
 
@@ -8,11 +8,26 @@ interface DeveloperPageProps {
 }
 
 type IntroPhase = 'playing' | 'fading' | 'revealed';
-const INTRO_FADE_MS = 620;
-const INTRO_VIDEO = '/videos/111.mp4';
+const INTRO_FADE_MS = 720;
+const INTRO_FALLBACK_MS = 7000;
+const INTRO_STARTUP_TIMEOUT_MS = 12000;
+const INTRO_PLAYBACK_RATE = 1.08;
+const INTRO_VIDEO = '/videos/MMM.mp4';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getIntroVideoSource() {
+  if (typeof window === 'undefined') return INTRO_VIDEO;
+
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  const slowConnection = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
+  const useCompactVideo = window.matchMedia('(max-width: 640px)').matches || connection?.saveData || slowConnection;
+
+  return useCompactVideo ? '/videos/MMM-mobile.mp4' : INTRO_VIDEO;
 }
 
 export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
@@ -22,15 +37,26 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   );
   const videoRef = useRef<HTMLVideoElement>(null);
   const bufferingTimerRef = useRef<number | null>(null);
-  const [videoBuffering, setVideoBuffering] = useState(false);
+  const [videoBuffering, setVideoBuffering] = useState(() => !prefersReducedMotion());
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [introVideoSource] = useState(getIntroVideoSource);
   const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
     if (introPhase !== 'playing') return;
     const video = videoRef.current;
-    if (video) {
-      void video.play().catch(() => setIntroPhase('fading'));
-    }
+    if (!video) return;
+
+    // Never leave the visitor staring at a poster if autoplay or the network stalls.
+    bufferingTimerRef.current = window.setTimeout(() => setIntroPhase('fading'), INTRO_STARTUP_TIMEOUT_MS);
+    void video.play().catch(() => setIntroPhase('fading'));
+
+    return () => {
+      if (bufferingTimerRef.current !== null) {
+        window.clearTimeout(bufferingTimerRef.current);
+        bufferingTimerRef.current = null;
+      }
+    };
   }, [introPhase]);
 
   useEffect(() => {
@@ -66,7 +92,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       bufferingTimerRef.current = null;
       setVideoBuffering(false);
       beginReveal();
-    }, 10000);
+    }, INTRO_FALLBACK_MS);
   };
   const handleVideoError = () => {
     if (bufferingTimerRef.current !== null) {
@@ -74,6 +100,16 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       bufferingTimerRef.current = null;
     }
     beginReveal();
+  };
+  const handleVideoProgress = () => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || video.buffered.length === 0) return;
+    const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+    setVideoProgress(Math.min(100, Math.round((bufferedEnd / video.duration) * 100)));
+  };
+  const handleVideoLoadedMetadata = () => {
+    if (videoRef.current) videoRef.current.playbackRate = INTRO_PLAYBACK_RATE;
+    handleVideoProgress();
   };
   const handleVideoPlaying = () => {
     setVideoBuffering(false);
@@ -163,17 +199,21 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
           animate={{ opacity: introPhase === 'fading' ? 0 : 1 }}
           transition={{ duration: shouldReduceMotion ? 0 : INTRO_FADE_MS / 1000, ease: [0.22, 0.61, 0.36, 1] }}
           role="status"
-          aria-label="Introduction vidéo Dr Doom"
+          aria-label="Introduction vidéo MMM"
           aria-live="polite"
         >
           <video
             ref={videoRef}
             className="h-full w-full bg-transparent object-contain object-center"
-            src={INTRO_VIDEO}
+            src={introVideoSource}
+            poster="/videos/MMM-poster.jpg"
             autoPlay
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
+            onLoadedMetadata={handleVideoLoadedMetadata}
+            onLoadedData={handleVideoProgress}
+            onProgress={handleVideoProgress}
             onPlaying={handleVideoPlaying}
             onWaiting={handleVideoWaiting}
             onStalled={handleVideoWaiting}
@@ -182,10 +222,39 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             aria-hidden="true"
           />
           {videoBuffering && introPhase === 'playing' && (
-            <div className="absolute left-6 top-6 flex items-center gap-3 rounded-full border border-white/15 bg-black/55 px-4 py-2 text-xs text-white/85 shadow-lg backdrop-blur-md" role="status">
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/35 border-t-amber-200" aria-hidden="true" />
-              Chargement de la vidéo…
-            </div>
+            <motion.div
+              className="absolute left-1/2 top-1/2 w-[min(21rem,calc(100%-3rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl border border-white/20 bg-[#080b0a]/75 px-7 py-6 text-center shadow-[0_24px_90px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: [0, -3, 0], scale: 1 }}
+              transition={{ opacity: { duration: 0.35 }, y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }, scale: { duration: 0.35 } }}
+              role="status"
+            >
+              <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full border border-amber-100/25 bg-amber-100/10 text-amber-100 shadow-[0_0_30px_rgba(255,220,150,0.12)]">
+                <Sparkles className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
+              </span>
+              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-100/70">SI-STUDIO présente</p>
+              <p className="mt-2 text-lg font-medium tracking-wide text-white">Les étoiles s’alignent…</p>
+              <p className="mt-1 text-xs text-white/65">Le voyage commence dans un instant</p>
+              <div className="mt-5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-white/55" aria-hidden="true">
+                <span>Préparation de la scène</span>
+                <span>{videoProgress}%</span>
+              </div>
+              <div
+                className="mt-2 h-1 overflow-hidden rounded-full bg-white/15"
+                role="progressbar"
+                aria-label="Chargement de la vidéo"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={videoProgress}
+              >
+                <motion.div
+                  className="h-full origin-left rounded-full bg-gradient-to-r from-amber-200/50 via-amber-100 to-teal-100"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: Math.max(videoProgress / 100, 0.06) }}
+                  transition={{ duration: 0.3, ease: 'easeOut' }}
+                />
+              </div>
+            </motion.div>
           )}
           <button
             type="button"
