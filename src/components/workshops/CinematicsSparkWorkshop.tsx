@@ -44,7 +44,9 @@ import { MiniKinematicPreview } from '../kinematics/MiniKinematicPreview';
 import { MathFormula } from '../../utils/mathLatex';
 import { exportSvgFromElement, slugify } from '../../engine/exportEngine';
 import { PySparkStudio } from '../spark/PySparkStudio';
-import { FreeLlmRouterPanel } from '../spark/FreeLlmRouterPanel';
+const LazyFreeLlmRouterPanel = React.lazy(() =>
+  import('../spark/FreeLlmRouterPanel').then((module) => ({ default: module.FreeLlmRouterPanel }))
+);
 import {
   DoomSparkBackdrop,
   DOOM_BG_ENABLED_KEY,
@@ -805,7 +807,9 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             onNotify={onNotify}
           />
         ) : studioMode === 'router' ? (
-          <FreeLlmRouterPanel onNotify={onNotify} />
+          <Suspense fallback={<div className="flex min-h-40 items-center justify-center gap-2 text-sm text-white/60"><Loader2 className="h-4 w-4 animate-spin" />Chargement du routeur LLM…</div>}>
+            <LazyFreeLlmRouterPanel onNotify={onNotify} />
+          </Suspense>
         ) : studioMode === 'arcade' && liveWorkersController ? (
           <TechPlaygroundArena
             project={activeProject ?? result}

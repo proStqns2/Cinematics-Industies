@@ -250,7 +250,7 @@ export interface SysmlAuditWorkerResult {
 // Live Collaboration Mode (Yjs CRDT + Presence + Soft Locks + Event Log)
 // ============================================================================
 
-export type LiveTransportMode = 'broadcast' | 'supabase' | 'hybrid';
+export type LiveTransportMode = 'broadcast' | 'supabase' | 'hybrid' | 'cloudflare';
 
 export interface LivePeerPresence {
   clientId: string;
@@ -298,13 +298,38 @@ export interface LiveSharedPatch {
   serializedProject?: string;
 }
 
+export interface LiveCommentThread {
+  id: string;
+  objectId: string;
+  text: string;
+  authorId: string;
+  authorName: string;
+  createdAt: number;
+  resolved: boolean;
+  resolvedBy?: string;
+  resolvedAt?: number;
+  replies: Array<{ id: string; authorId: string; authorName: string; text: string; createdAt: number }>;
+}
+
+export interface LiveRoomSnapshot {
+  id: string;
+  name: string;
+  author: string;
+  createdAt: number;
+}
+
 export interface LiveSessionState {
   enabled: boolean;
   roomId: string;
   transport: LiveTransportMode;
   connected: boolean;
   supabaseConnected: boolean;
+  collabConnected: boolean;
+  localConnected: boolean;
+  connectionError: string | null;
+  role: 'owner' | 'editor' | 'reader' | null;
   selfClientId: string;
+  selfMemberId: string | null;
   selfName: string;
   selfAvatarId: string;
   selfColor: string;
@@ -314,4 +339,6 @@ export interface LiveSessionState {
   syncCount: number;
   sharedMotorQ: number | null;
   lastSyncedAt: string | null;
+  comments: LiveCommentThread[];
+  snapshots: LiveRoomSnapshot[];
 }
