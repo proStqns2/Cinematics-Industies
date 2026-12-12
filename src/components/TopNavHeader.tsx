@@ -35,8 +35,6 @@ interface TopNavHeaderProps {
   onOpenAuditTab: () => void;
   onToggleConsole: () => void;
   onOpenDeveloperPage?: () => void;
-  onReplayIntro?: () => void;
-  introReplayButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 const KINEMATIC_ITEMS: Array<{
@@ -98,8 +96,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onOpenAuditTab,
   onToggleConsole,
   onOpenDeveloperPage,
-  onReplayIntro,
-  introReplayButtonRef,
 }) => {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -210,17 +206,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70"
         >
           <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
-        </button>
-        <button
-          ref={introReplayButtonRef}
-          type="button"
-          onClick={onReplayIntro}
-          aria-label="Revoir l’introduction cinématique"
-          title="Revoir l’introduction"
-          className="intro-replay-thumb relative inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-100/30 bg-black/60 shadow-[0_0_22px_rgba(245,190,110,0.1)] transition hover:border-amber-100/70 hover:shadow-[0_0_28px_rgba(245,190,110,0.24)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
-        >
-          <img src="/media/intro/intro.v1.poster-end.webp" alt="" className="h-full w-full object-cover" loading="eager" aria-hidden="true" />
-          <span className="sr-only">Revoir l’introduction</span>
         </button>
         </div>
 

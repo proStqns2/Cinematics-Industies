@@ -53,9 +53,6 @@ import {
 const LivePresenceBar = lazy(() =>
   import('./live/LivePresenceBar').then((module) => ({ default: module.LivePresenceBar }))
 );
-const IntroCinematic = lazy(() =>
-  import('./components/IntroCinematic').then((module) => ({ default: module.IntroCinematic }))
-);
 import { useSIStudioStore } from './core/store/useSIStudioStore';
 import { persistenceManager } from './core/backend/persistenceManager';
 import type { SparkStudioMode } from './components/workshops/CinematicsSparkWorkshop';
@@ -74,8 +71,6 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { DeveloperPage } from './components/DeveloperPage';
-import type { IntroCinematicHandle } from './components/IntroCinematic';
-import { INTRO_MEDIA, shouldAutoPlayIntro } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -256,9 +251,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
-  const introReplayButtonRef = useRef<HTMLButtonElement>(null);
-  const introCinematicRef = useRef<IntroCinematicHandle>(null);
-  const [showIntroBootFallback] = useState(shouldAutoPlayIntro);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
@@ -1160,18 +1152,7 @@ export const App: React.FC = () => {
         onOpenAuditTab={openAuditTab}
         onToggleConsole={() => setConsoleOpen((v) => !v)}
         onOpenDeveloperPage={() => setDeveloperPageOpen(true)}
-        onReplayIntro={() => introCinematicRef.current?.replay()}
-        introReplayButtonRef={introReplayButtonRef}
       />
-      <Suspense
-        fallback={showIntroBootFallback ? (
-          <div className="fixed inset-0 z-[220] grid place-items-center bg-[#050507]" aria-hidden="true">
-            <img src={INTRO_MEDIA.poster} alt="" className="h-full w-full object-contain" style={{ objectPosition: 'center 43%' }} fetchPriority="high" />
-          </div>
-        ) : null}
-      >
-        <IntroCinematic ref={introCinematicRef} replayButtonRef={introReplayButtonRef} />
-      </Suspense>
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}

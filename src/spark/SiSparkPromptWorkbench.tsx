@@ -14,7 +14,8 @@ const FreeLlmRouterPanel = React.lazy(() =>
   import('../components/spark/FreeLlmRouterPanel').then((module) => ({ default: module.FreeLlmRouterPanel }))
 );
 
-type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Terminé';
+type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Terminé' | 'Interrompu';
+type RequestState = 'idle' | 'routing' | 'validating' | 'repairing' | 'local' | 'rendering' | 'done' | 'error' | 'aborted';
 type WorkbenchArtifact = { kind: 'mechanism'; project: MechaProject } | { kind: 'architecture'; blueprint: SystemDesignBlueprint } | { kind: 'json'; data: unknown };
 
 interface Props {
@@ -97,12 +98,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [artifact, setArtifact] = useState<WorkbenchArtifact | null>(null);
   const [envelope, setEnvelope] = useState<SparkEnvelope | null>(null);
   const [stage, setStage] = useState<Stage>('Analyse de la demande');
+  const [requestState, setRequestState] = useState<RequestState>('idle');
   const [busy, setBusy] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState('');
   const [previewTab, setPreviewTab] = useState<'overview' | 'structure' | 'data'>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number } | null>(null);
+  const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number; apiReachable: boolean } | null>(null);
+  const requestControllerRef = useRef<AbortController | null>(null);
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
   const [selectedQuickTool, setSelectedQuickTool] = useState<QuickToolId | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -117,16 +120,21 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     return () => window.clearInterval(timer);
   }, [busy]);
   useEffect(() => {
+    if (provider === 'local') {
+      setProviderStatus({ configuredCount: 0, totalProviders: 0, apiReachable: false });
+      return;
+    }
     const controller = new AbortController();
     fetch('/api/v1/llm/providers', { signal: controller.signal, cache: 'no-store' })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error('provider status unavailable')))
       .then((status) => setProviderStatus({
         configuredCount: Number(status.configuredCount) || 0,
         totalProviders: Number(status.totalProviders) || 0,
+        apiReachable: true,
       }))
-      .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0 }));
+      .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0, apiReachable: false }));
     return () => controller.abort();
-  }, []);
+  }, [provider]);
 
   const handleImage = async (file?: File) => {
     if (!file) return;
@@ -142,12 +150,23 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     catch (e) { onNotify(e instanceof Error ? e.message : 'Lecture du croquis impossible.'); }
   };
 
+  const stopGeneration = () => {
+    requestControllerRef.current?.abort();
+  };
+
   const generate = async (text = prompt) => {
     const query = text.trim();
     if ((!query && !image) || busy) return;
+    if (provider === 'local' && !query && image) {
+      setError('Le mode local ne peut pas interpréter les pixels. Ajoutez une description textuelle du plan, ou choisissez un fournisseur vision configuré.');
+      return;
+    }
     setBusy(true);
+    setRequestState(provider === 'local' ? 'local' : 'routing');
+    setStage(provider === 'local' ? 'Génération locale déterministe' : 'Analyse de la demande');
     setPreviewTab('overview');
     const requestController = new AbortController();
+    requestControllerRef.current = requestController;
     const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
     setError('');
     setArtifact(null);
@@ -156,24 +175,48 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     let aiEnvelope: SparkEnvelope | null = null;
     let aiProvider = '';
     let aiError = '';
-    try {
-      const result = await generateQwenSparkEnvelope({
-        prompt: query || 'Analyse ce croquis et propose un modèle d’ingénierie.',
-        target,
-        model: imageModel,
-        provider: model === 'gemini' ? undefined : provider,
-        imageDataUrl: image?.dataUrl,
-        signal: requestController.signal,
-        onStage: (s) => setStage(({ analysis: 'Analyse de la demande', generation: 'Génération JSON', validation: 'Validation Zod', repair: 'Auto-réparation' })[s] as Stage),
-      });
-      aiEnvelope = result.envelope;
-      aiProvider = `${result.provider} · ${result.model}`;
-      setEnvelope(result.envelope);
-      onLog('COPILOTE', 'success', `[SI-Spark/Qwen] ${result.model} · ${result.latencyMs} ms · JSON validé Zod`);
-    } catch (e) {
-      aiError = e instanceof Error ? e.message : 'Moteur IA indisponible.';
-      onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
+    if (provider === 'local') {
+      aiError = 'Mode local déterministe sélectionné : aucun appel réseau ni analyse d’image par IA.';
+      onLog('SYSTEM', 'info', `[SI-Spark] ${aiError}`);
+    } else {
+      try {
+        const result = await generateQwenSparkEnvelope({
+          prompt: query || 'Analyse ce croquis et propose un modèle d’ingénierie.',
+          target,
+          model: imageModel,
+          provider: model === 'gemini' ? undefined : provider,
+          imageDataUrl: image?.dataUrl,
+          signal: requestController.signal,
+          onStage: (s) => {
+            setStage(({ analysis: 'Analyse de la demande', generation: 'Génération JSON', validation: 'Validation Zod', repair: 'Auto-réparation' })[s] as Stage);
+            const requestStateByStage: Record<'analysis' | 'generation' | 'validation' | 'repair', RequestState> = {
+              analysis: 'routing', generation: 'routing', validation: 'validating', repair: 'repairing',
+            };
+            setRequestState(requestStateByStage[s]);
+          },
+        });
+        aiEnvelope = result.envelope;
+        aiProvider = `${result.provider} · ${result.model}`;
+        setEnvelope(result.envelope);
+        onLog('COPILOTE', 'success', `[SI-Spark/Qwen] ${result.model} · ${result.latencyMs} ms · JSON validé Zod`);
+      } catch (e) {
+        if (requestController.signal.aborted) {
+          const message = 'Génération interrompue. Vous pouvez relancer la demande.';
+          setError(message);
+          setStage('Interrompu');
+          setRequestState('aborted');
+          setConversation((items) => [...items, { role: 'assistant', text: message }]);
+          onLog('SYSTEM', 'warn', '[SI-Spark] Requête annulée par l’utilisateur ou par la limite de 60 s.');
+          window.clearTimeout(generationTimeout);
+          requestControllerRef.current = null;
+          setBusy(false);
+          return;
+        }
+        aiError = e instanceof Error ? e.message : 'Moteur IA indisponible.';
+        onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
+      }
     }
+    setRequestState(aiEnvelope ? 'rendering' : 'local');
 
     try {
       const resolved = target === 'auto'
@@ -210,13 +253,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       } else {
         setStage('Génération locale déterministe');
         const localOnlyConfig = { ...geminiConfig, apiKey: '' };
+        const localImage = provider === 'local' ? null : image;
         if (resolved === 'systemDesign') {
-          const generated = await runSparkMission2SystemDesign({ prompt: query, image, geminiConfig: localOnlyConfig, onLog });
+          const generated = await runSparkMission2SystemDesign({ prompt: query, image: localImage, geminiConfig: localOnlyConfig, onLog });
           setArtifact({ kind: 'architecture', blueprint: generated.blueprint });
           setEnvelope({ type: 'systemDesign', summary: generated.summary, data: generated.blueprint });
         } else if (resolved === 'kinematics' || resolved === 'sysml' || resolved === 'cad3d') {
           const generated = await runSparkMission1Mechanical({
-            prompt: query || 'Modèle mécanique dérivé du croquis joint.', image,
+            prompt: query || 'Modèle mécanique dérivé du croquis joint.', image: localImage,
             options: { level: 'cpge', preferIsostatic: true }, generateRasterImage: false, geminiConfig: localOnlyConfig, onLog,
           });
           setArtifact({ kind: 'mechanism', project: generated.project });
@@ -231,7 +275,11 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
           setEnvelope({ type: 'systemDesign', summary: String(data.note), data });
         }
         const fallbackNote = image ? ' Le fichier est joint, mais une analyse visuelle nécessite un fournisseur compatible actif.' : '';
-        const providerNote = aiError ? ' Aucun fournisseur distant n’a répondu; le détail technique est conservé dans le journal.' : ' Aucun fournisseur distant n’a été sélectionné.';
+        const providerNote = provider === 'local'
+          ? ' Mode local choisi explicitement : aucun fournisseur distant n’a été appelé.'
+          : aiError
+            ? ' Aucun fournisseur distant n’a répondu; le détail technique est conservé dans le journal.'
+            : ' Aucun fournisseur distant n’a été sélectionné.';
         setConversation((items) => [...items, {
           role: 'assistant',
           text: `Mode de synthèse locale activé : un modèle d’ingénierie éditable a été préparé à partir de votre demande.${providerNote}${fallbackNote}`,
@@ -239,12 +287,15 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
         onNotify(`Modèle local éditable prêt.${fallbackNote}`);
       }
       setStage('Terminé');
+      setRequestState('done');
     } catch (e) {
       const message = e instanceof Error ? e.message : 'La génération a échoué.';
+      setRequestState('error');
       setError(message);
       setConversation((items) => [...items, { role: 'assistant', text: message }]);
     } finally {
       window.clearTimeout(generationTimeout);
+      requestControllerRef.current = null;
       setBusy(false);
     }
   };
@@ -336,13 +387,27 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 <Sparkles size={14} className="text-emerald-300" />
                 SI-Spark · Atelier de conception
               </span>
-              <select aria-label="Fournisseur IA" value={provider} onChange={(e) => setProvider(e.target.value as SparkQwenProvider)} className="max-w-[175px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
+              <select aria-label="Fournisseur IA" value={provider} onChange={(e) => {
+                const nextProvider = e.target.value as SparkQwenProvider;
+                setProvider(nextProvider);
+                if (nextProvider === 'ollama') setModel('ollama');
+                else if (model === 'ollama') setModel('qwen-coder');
+              }} className="max-w-[175px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
                 <option value="auto">Auto · Smart Router</option>
                 <option value="huggingface">Hugging Face Inference</option>
                 <option value="openrouter">OpenRouter</option>
-                <option value="ollama">Ollama · serveur privé</option>
+                <option value="ollama">Ollama · passerelle privée</option>
+                <option value="local">Local déterministe · sans clé</option>
               </select>
-              <select aria-label="Modèle IA" value={model} onChange={(e) => setModel(e.target.value as SparkQwenModel)} className="max-w-[195px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
+              <select aria-label="Modèle IA" value={provider === 'auto' ? 'auto' : provider === 'local' ? 'local' : model} disabled={provider === 'auto' || provider === 'local'} title={provider === 'auto' ? 'Le Smart Router choisit le modèle configuré et disponible.' : provider === 'local' ? 'Le moteur déterministe local n’utilise pas de modèle IA.' : 'Modèle envoyé uniquement au fournisseur choisi.'} onChange={(e) => {
+                const nextModel = e.target.value as SparkQwenModel;
+                setModel(nextModel);
+                if (nextModel === 'ollama') setProvider('ollama');
+                else if (provider === 'ollama') setProvider('openrouter');
+                else if (nextModel === 'gemini') setProvider('auto');
+              }} className="max-w-[195px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-55">
+                <option value="auto">Modèle · Smart Router</option>
+                <option value="local">Aucun modèle · synthèse déterministe</option>
                 {MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
               <button type="button" onClick={() => setSettingsOpen(true)} title="Clés HF & API" aria-label="Ouvrir les clés Hugging Face et API" aria-expanded={settingsOpen} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-emerald-400/[.06] px-2.5 py-1.5 text-[10px] text-emerald-100/80 transition hover:border-emerald-200/50 hover:text-white"><KeyRound size={13} /><span>Clés HF &amp; API</span><Settings2 size={13} /></button>
@@ -382,16 +447,20 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                   {TARGETS.map((item) => <option key={item.id} value={item.id} className="bg-[#202124]">{item.label}</option>)}
                 </select>
               </label>
-              <span className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/40 sm:inline-flex" aria-live="polite">
-                <span className={`h-1.5 w-1.5 rounded-full ${providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                {providerStatus ? (providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) actif(s)` : 'Mode local disponible') : 'Vérification IA…'}
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/45" aria-live="polite">
+                <span className={`h-1.5 w-1.5 rounded-full ${provider !== 'local' && providerStatus?.configuredCount && providerStatus.apiReachable ? 'bg-emerald-400' : 'bg-amber-300'}`} />
+                {provider === 'local'
+                  ? 'Local déterministe · sans clé / sans réseau'
+                  : providerStatus?.apiReachable
+                    ? providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) configuré(s) · non testé` : 'Aucune clé distante · local disponible'
+                    : providerStatus ? 'Statut serveur indisponible · local disponible' : 'Vérification du statut…'}
               </span>
-              <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label="Envoyer la consigne" title="Lancer SI-Spark · Entrée" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
+              <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label={error ? 'Réessayer la génération' : 'Envoyer la consigne'} title={error ? 'Réessayer SI-Spark · Entrée' : 'Lancer SI-Spark · Entrée'} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
               </button>
             </div>
 
-            {busy && <div className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">La réponse est traitée dans la limite de 60 s.</span></div>}
+            {busy && <div role="status" data-request-state={requestState} className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">{stage === 'Génération locale déterministe' ? 'Calcul local déterministe, sans appel LLM.' : 'La requête distante est limitée à 60 s.'}</span>{stage !== 'Génération locale déterministe' && <button type="button" onClick={stopGeneration} className="ml-auto rounded-lg border border-rose-300/25 px-2.5 py-1 text-[10px] text-rose-100 hover:border-rose-200/60" aria-label="Arrêter la génération distante">Arrêter</button>}</div>}
             {error && <p role="alert" className="mt-3 px-2 text-sm text-rose-300">{error}</p>}
           </form>
 
@@ -406,7 +475,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               );
             })}
           </nav>
-          <p className="mt-5 text-center text-[10px] text-white/35">Slides, vidéo et playbooks sont préparés comme consignes textuelles. L’analyse d’image accepte les fichiers PNG, JPG et WebP.</p>
+          <p className="mt-5 text-center text-[10px] text-white/45">Slides, Video, Webpage et Playbook préparent des consignes textuelles : aucun diaporama, site Web, image ou vidéo n’est rendu par ces boutons. Image / plan joint sert à l’analyse visuelle distante (PNG, JPG, WebP) ; le mode local ne lit pas les pixels.</p>
         </section>
       ) : (
         <section className="grid min-h-[72vh] gap-4 lg:grid-cols-[minmax(280px,35fr)_minmax(0,65fr)]">

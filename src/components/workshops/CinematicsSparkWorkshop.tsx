@@ -47,6 +47,8 @@ import { PySparkStudio } from '../spark/PySparkStudio';
 import { FreeLlmRouterPanel } from '../spark/FreeLlmRouterPanel';
 import {
   DoomSparkBackdrop,
+  DOOM_BG_ENABLED_KEY,
+  DOOM_BG_STYLE_KEY,
   readStoredDoomBgEnabled,
   readStoredDoomBgIntensity,
   readStoredDoomBgStyle,
@@ -147,6 +149,14 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   const [doomBgEnabled, setDoomBgEnabled] = useState<boolean>(() => readStoredDoomBgEnabled());
   const [doomBgPreset, setDoomBgPreset] = useState<DoomBackdropPreset>(() => readStoredDoomBgStyle());
   const [doomBgIntensity, setDoomBgIntensity] = useState<number>(() => readStoredDoomBgIntensity());
+  const persistDoomBackgroundEnabled = (next: boolean) => {
+    setDoomBgEnabled(next);
+    try { window.localStorage.setItem(DOOM_BG_ENABLED_KEY, next ? '1' : '0'); } catch { /* private browsing / storage denial */ }
+  };
+  const persistDoomBackgroundPreset = (next: DoomBackdropPreset) => {
+    setDoomBgPreset(next);
+    try { window.localStorage.setItem(DOOM_BG_STYLE_KEY, next); } catch { /* private browsing / storage denial */ }
+  };
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
   const [apiPingBusy, setApiPingBusy] = useState(false);
   const [apiPingResult, setApiPingResult] = useState<ApiTestResult | null>(null);
@@ -382,12 +392,14 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     },
   ];
 
-  const engineStatusLabel = busy ? 'PROCESSING' : error ? 'ERROR' : 'READY';
+  const engineStatusLabel = studioMode === 'forge' ? 'FORGE · SAISIE' : busy ? 'PROCESSING' : error ? 'ERROR' : 'ATTENTE';
   const engineStatusCls = busy
     ? 'border-[#A88A50]/70 bg-[#A88A50]/15 text-[#C9AD72]'
     : error
       ? 'border-rose-500/60 bg-rose-950/50 text-rose-300'
-      : 'border-[#087A50]/70 bg-[#063C2C]/65 text-[#20B879]';
+      : studioMode === 'forge'
+        ? 'border-white/15 bg-white/[.04] text-white/65'
+        : 'border-[#087A50]/70 bg-[#063C2C]/65 text-[#20B879]';
 
   const currentProjectAnalysis = useMemo(
     () => computeMechanicalAnalysis(currentSparkProject),
@@ -400,9 +412,9 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       defaultStyle="sanctum"
       workerLoad={workerLoad}
       enabled={doomBgEnabled}
-      onEnabledChange={setDoomBgEnabled}
+      onEnabledChange={persistDoomBackgroundEnabled}
       preset={doomBgPreset}
-      onPresetChange={setDoomBgPreset}
+      onPresetChange={persistDoomBackgroundPreset}
       intensityOverride={doomBgIntensity}
       onIntensityChange={setDoomBgIntensity}
       showFloatingDock={false}
@@ -487,8 +499,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
               <option value="console">Console &amp; Historique</option>
               <option value="home">Cockpit Lab</option>
               <option value="router">Routeur IA</option>
-              <option value="live">Live &amp; Workers</option>
-              <option value="arcade">Labo Tech</option>
+              {liveWorkersController && <option value="live">Live &amp; Workers</option>}
+              {liveWorkersController && <option value="arcade">Labo Tech</option>}
               <option value="ai">Ancien atelier Méca-IA</option>
             </select>
 
@@ -509,7 +521,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
               <select
                 aria-label="Ambiance du fond SI-Spark"
                 value={doomBgPreset}
-                onChange={(e) => setDoomBgPreset(e.target.value as DoomBackdropPreset)}
+                onChange={(e) => persistDoomBackgroundPreset(e.target.value as DoomBackdropPreset)}
                 className="hidden rounded-xl border border-emerald-400/25 bg-[#071511]/90 px-2.5 py-1.5 font-mono text-[10.5px] text-emerald-100 focus:border-emerald-400 focus:outline-none sm:inline-block cursor-pointer"
               >
                 <option value="sanctum">Trône DOOM (Émeraude)</option>
@@ -521,7 +533,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 type="button"
                 onClick={() => {
                   const next = !doomBgEnabled;
-                  setDoomBgEnabled(next);
+                  persistDoomBackgroundEnabled(next);
                   onNotify(`Fond SI-Spark ${next ? 'activé' : 'désactivé'}.`);
                 }}
                 className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider transition cursor-pointer ${
@@ -537,7 +549,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
               <span
                 className={`hidden items-center gap-1 rounded-xl border px-2 py-1.5 font-mono text-[9.5px] font-semibold tracking-wider xl:inline-flex ${engineStatusCls}`}
-                title="État du moteur SI-Spark"
+                title={studioMode === 'forge' ? 'État de l’interface, pas du fournisseur IA. Le statut fournisseur est dans le formulaire.' : 'État du moteur de l’atelier actif.'}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -1473,7 +1485,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                     <span>Atmosphère Sanctum</span>
                     <button
                       type="button"
-                      onClick={() => setDoomBgEnabled(!doomBgEnabled)}
+                      onClick={() => persistDoomBackgroundEnabled(!doomBgEnabled)}
                       className={`rounded border px-1.5 py-0.5 text-[8.5px] font-bold cursor-pointer ${
                         doomBgEnabled
                           ? 'border-[#087A50] bg-[#063C2C]/70 text-[#20B879]'
@@ -1487,7 +1499,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                     <>
                       <select
                         value={doomBgPreset}
-                        onChange={(e) => setDoomBgPreset(e.target.value as DoomBackdropPreset)}
+                        onChange={(e) => persistDoomBackgroundPreset(e.target.value as DoomBackdropPreset)}
                         className="doom-mono w-full rounded border border-[#303943] bg-[#080A0D] px-2 py-1.5 text-[10px] text-[#E6EDF3] focus:border-[#20B879] focus:outline-none cursor-pointer"
                       >
                         <option value="sanctum">Trône Sanctum (Obsidienne/Émeraude)</option>

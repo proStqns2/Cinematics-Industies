@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createServer } from 'vite';
+import { routeLlmCompletion } from '../src/server/llmProviderGateway.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+test('offline bielle-manivelle request deterministically produces a valid local mechanism and SVG', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('Network must not be used in explicit local mode.'); };
+  try {
+    const { runSparkMission1Mechanical } = await vite.ssrLoadModule('/src/engine/sparkMultimodalEngine.ts');
+    const result = await runSparkMission1Mechanical({
+      prompt: 'schéma cinématique d’une bielle-manivelle',
+      options: { level: 'cpge', preferIsostatic: true },
+      geminiConfig: { apiKey: '', model: 'gemini-2.5-flash' },
+    });
+    assert.equal(result.mode, 'local-engine');
+    assert.equal(result.project.kinematics.preset, 'slider-crank');
+    assert.equal(result.project.solids.length, 4);
+    assert.equal(result.project.joints.length, 4);
+    assert.match(result.blueprintSvg, /<svg/);
+    assert.match(result.project.pedagogicalNotes, /gabarit prédéfini/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await vite.close();
+  }
+});
+
+test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {
+  const result = await routeLlmCompletion({
+    userPrompt: 'schéma cinématique d’une bielle-manivelle',
+    preferredProvider: 'auto',
+    env: {},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'no_provider_configured');
+  assert.match(result.error, /mode analytique local/i);
+});
+
+test('Forge exposes explicit local-only mode, cancellation, honest provider status and does not claim READY', () => {
+  const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
+  const shell = fs.readFileSync(path.join(ROOT, 'src/components/workshops/CinematicsSparkWorkshop.tsx'), 'utf8');
+  assert.match(prompt, /value="local">Local déterministe · sans clé/);
+  assert.match(prompt, /provider === 'local'\) \{/);
+  assert.match(prompt, /requestControllerRef\.current\?\.abort\(\)/);
+  assert.match(prompt, /Arrêter la génération distante/);
+  assert.match(prompt, /fournisseur\(s\) configuré\(s\) · non testé/);
+  assert.match(prompt, /aucun diaporama, site Web, image ou vidéo n’est rendu/);
+  assert.match(shell, /FORGE · SAISIE/);
+  assert.doesNotMatch(shell, /busy \? 'PROCESSING' : error \? 'ERROR' : 'READY'/);
+});
+
+test('Forge model picker no longer claims a specific model while Auto routes by server configuration', () => {
+  const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
+  assert.match(prompt, /value=\{provider === 'auto' \? 'auto' : provider === 'local' \? 'local' : model\}/);
+  assert.match(prompt, /disabled=\{provider === 'auto' \|\| provider === 'local'\}/);
+  assert.match(prompt, /Modèle envoyé uniquement au fournisseur choisi/);
+});

@@ -719,34 +719,3 @@ input[type="range"].hud-slider::-moz-range-thumb {
     display: block !important;
   }
 }
-
-/* Cinematic intro: a restrained film grain and a quiet replay-thumbnail orbit. */
-.intro-cinematic-grain::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.055;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
-}
-
-.intro-replay-thumb::after {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  border: 1px solid rgba(255, 224, 173, 0.48);
-  border-radius: inherit;
-  pointer-events: none;
-  animation: intro-replay-ring 3.8s ease-in-out infinite;
-}
-
-@keyframes intro-replay-ring {
-  0%, 100% { opacity: 0.24; transform: scale(0.96); }
-  50% { opacity: 0.82; transform: scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .intro-cinematic-grain::before { display: none; }
-  .intro-replay-thumb::after { animation: none; }
-}
