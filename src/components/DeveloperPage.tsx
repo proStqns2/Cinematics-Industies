@@ -10,6 +10,12 @@ interface DeveloperPageProps {
 type IntroPhase = 'playing' | 'fading' | 'revealed';
 const INTRO_FADE_MS = 720;
 
+function selectIntroVideo() {
+  if (typeof window === 'undefined') return '/videos/dr-doom-arrival.mp4';
+  const has4kViewport = window.matchMedia('(min-width: 1600px)').matches && window.devicePixelRatio >= 1.75;
+  return has4kViewport ? '/videos/dr-doom-arrival-4k.mp4' : '/videos/dr-doom-arrival.mp4';
+}
+
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -20,22 +26,28 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     prefersReducedMotion() ? 'revealed' : 'playing',
   );
   const videoRef = useRef<HTMLVideoElement>(null);
+  const bufferingTimerRef = useRef<number | null>(null);
+  const [videoBuffering, setVideoBuffering] = useState(false);
+  const [videoSource, setVideoSource] = useState(selectIntroVideo);
   const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
     if (introPhase !== 'playing') return;
     const video = videoRef.current;
     if (video) {
-      video.currentTime = 0;
       void video.play().catch(() => setIntroPhase('fading'));
     }
-  }, [introPhase]);
+  }, [introPhase, videoSource]);
 
   useEffect(() => {
     if (introPhase !== 'fading') return;
     const timer = window.setTimeout(() => setIntroPhase('revealed'), INTRO_FADE_MS);
     return () => window.clearTimeout(timer);
   }, [introPhase]);
+
+  useEffect(() => () => {
+    if (bufferingTimerRef.current !== null) window.clearTimeout(bufferingTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -45,7 +57,46 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const beginReveal = () => setIntroPhase((phase) => (phase === 'playing' ? 'fading' : phase));
+  const beginReveal = () => {
+    if (bufferingTimerRef.current !== null) {
+      window.clearTimeout(bufferingTimerRef.current);
+      bufferingTimerRef.current = null;
+    }
+    setVideoBuffering(false);
+    setIntroPhase((phase) => (phase === 'playing' ? 'fading' : phase));
+  };
+  const handleVideoWaiting = () => {
+    setVideoBuffering(true);
+    if (bufferingTimerRef.current !== null) window.clearTimeout(bufferingTimerRef.current);
+    bufferingTimerRef.current = window.setTimeout(() => {
+      bufferingTimerRef.current = null;
+      if (videoSource.includes('-4k')) {
+        setVideoSource('/videos/dr-doom-arrival.mp4');
+        return;
+      }
+      setVideoBuffering(false);
+      beginReveal();
+    }, 10000);
+  };
+  const handleVideoError = () => {
+    if (bufferingTimerRef.current !== null) {
+      window.clearTimeout(bufferingTimerRef.current);
+      bufferingTimerRef.current = null;
+    }
+    if (videoSource.includes('-4k')) {
+      setVideoSource('/videos/dr-doom-arrival.mp4');
+      setVideoBuffering(true);
+      return;
+    }
+    beginReveal();
+  };
+  const handleVideoPlaying = () => {
+    setVideoBuffering(false);
+    if (bufferingTimerRef.current !== null) {
+      window.clearTimeout(bufferingTimerRef.current);
+      bufferingTimerRef.current = null;
+    }
+  };
 
   return (
     <section
@@ -53,10 +104,10 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       aria-label="Qui a développé ce site ?"
     >
       <img
-        src="/images/developer-doom-background.png"
+        src="/images/developer-doom-background-4k.webp"
         alt=""
         className="absolute inset-0 z-0 h-full w-full object-cover"
-        style={{ objectPosition: 'center 58%', filter: 'brightness(1.24) contrast(1.06) saturate(1.06)' }}
+        style={{ objectPosition: 'center 58%', filter: 'brightness(1.48) contrast(1.09) saturate(1.12)' }}
         fetchPriority="high"
         aria-hidden="true"
       />
@@ -129,16 +180,25 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
         >
           <video
             ref={videoRef}
-            className="h-full w-full object-contain"
-            src="/videos/dr-doom-arrival.mp4"
+            className="h-full w-full object-cover object-center"
+            src={videoSource}
             autoPlay
             muted
             playsInline
             preload="auto"
+            onPlaying={handleVideoPlaying}
+            onWaiting={handleVideoWaiting}
+            onStalled={handleVideoWaiting}
             onEnded={beginReveal}
-            onError={beginReveal}
+            onError={handleVideoError}
             aria-hidden="true"
           />
+          {videoBuffering && introPhase === 'playing' && (
+            <div className="absolute left-6 top-6 flex items-center gap-3 rounded-full border border-white/15 bg-black/55 px-4 py-2 text-xs text-white/85 shadow-lg backdrop-blur-md" role="status">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/35 border-t-amber-200" aria-hidden="true" />
+              Chargement de la vidéo…
+            </div>
+          )}
           <button
             type="button"
             onClick={beginReveal}
