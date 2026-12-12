@@ -46,6 +46,7 @@ export interface FreeLlmRouteResult {
 }
 
 export const PROVIDER_HEADER_MAP: Record<string, string> = {
+  arena: 'x-arena-key',
   gemini: 'x-gemini-key',
   openai: 'x-openai-key',
   groq: 'x-groq-key',
@@ -69,6 +70,21 @@ const SALT_KEY = 'si_spark_freellm_salt_v1';
 const PREF_KEY = 'si_spark_freellm_pref_v1';
 
 export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
+  {
+    id: 'arena',
+    name: 'Arena API',
+    protocol: 'openai-compat',
+    envKey: 'ARENA_API_KEY',
+    baseUrl: 'https://api.arena.ai/v1',
+    defaultModel: 'coding-router-preview',
+    fallbackModels: [],
+    freeQuotaNote: 'Payant selon le solde workspace Arena; aucune gratuité garantie. Jamais sélectionné en mode Auto.',
+    signupUrl: 'https://platform.arena.ai/',
+    supportsJson: false,
+    supportsVision: false,
+    priority: 2,
+    serverConfigured: false,
+  },
   {
     id: 'gemini',
     name: 'Google Gemini (AI Studio)',

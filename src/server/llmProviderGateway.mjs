@@ -44,6 +44,21 @@ export const FREE_LLM_PROVIDERS = [
     priority: 1,
   },
   {
+    id: 'arena',
+    name: 'Arena API',
+    protocol: 'openai-compat',
+    envKey: 'ARENA_API_KEY',
+    baseUrl: 'https://api.arena.ai/v1',
+    defaultModel: 'coding-router-preview',
+    fallbackModels: [],
+    freeQuotaNote: 'Payant selon le solde workspace Arena; aucune gratuité garantie. Jamais sélectionné en mode Auto.',
+    signupUrl: 'https://platform.arena.ai/',
+    supportsJson: false,
+    // Model-level vision support and strict JSON mode are not guaranteed by the verified docs.
+    supportsVision: false,
+    priority: 2,
+  },
+  {
     id: 'openai',
     name: 'OpenAI API',
     protocol: 'openai-compat',
@@ -437,6 +452,7 @@ async function callOpenAiCompat({
   timeoutMs,
   extraHeaders = {},
   fetchImpl = fetch,
+  retryTransient = true,
 }) {
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
   const attempt = async (withJsonFormat) => {
@@ -495,7 +511,7 @@ async function callOpenAiCompat({
     if (err?.status === 400 && expectJson) {
       return await attempt(false);
     }
-    if (shouldRetryStatus(err?.status)) {
+    if (retryTransient && shouldRetryStatus(err?.status)) {
       await new Promise((r) => setTimeout(r, 450));
       return await attempt(false);
     }
@@ -525,17 +541,22 @@ export async function routeLlmCompletion({
   usageMetrics.lastRequestAt = new Date().toISOString();
 
   const attempts = [];
-  const ordered = [...FREE_LLM_PROVIDERS].sort((a, b) => {
-    if (preferredProvider && preferredProvider !== 'auto') {
-      if (a.id === preferredProvider) return -1;
-      if (b.id === preferredProvider) return 1;
-    }
-    return a.priority - b.priority;
-  });
+  const ordered = [...FREE_LLM_PROVIDERS]
+    .filter((provider) => preferredProvider !== 'arena' || provider.id === 'arena')
+    .sort((a, b) => {
+      if (preferredProvider && preferredProvider !== 'auto') {
+        if (a.id === preferredProvider) return -1;
+        if (b.id === preferredProvider) return 1;
+      }
+      return a.priority - b.priority;
+    });
 
   // Collect configured candidates
   const candidates = [];
   for (const provider of ordered) {
+    // Arena is a paid workspace API. Never invoke it as a hidden Auto/failover choice;
+    // a user must explicitly select Arena for this request.
+    if (provider.id === 'arena' && preferredProvider !== 'arena') continue;
     const serverKey = (env[provider.envKey] || '').trim();
     const byokKey = typeof transientKeys[provider.id] === 'string' ? transientKeys[provider.id].trim() : '';
     const effectiveKey = serverKey || byokKey;
@@ -617,7 +638,11 @@ export async function routeLlmCompletion({
 
   let failovers = 0;
   for (const cand of eligibleCandidates) {
-    const modelsToTry = cand.provider.id === 'gemini' ? cand.modelList.slice(0, 4) : cand.modelList.slice(0, 2);
+    const modelsToTry = cand.provider.id === 'gemini'
+      ? cand.modelList.slice(0, 4)
+      : cand.provider.id === 'arena'
+        ? cand.modelList.slice(0, 1)
+        : cand.modelList.slice(0, 2);
     for (const model of modelsToTry) {
       const t0 = Date.now();
       try {
@@ -657,11 +682,12 @@ export async function routeLlmCompletion({
             systemInstruction,
             userPrompt,
             imageDataUrl,
-            expectJson,
+            expectJson: expectJson && cand.provider.supportsJson !== false,
             temperature,
             timeoutMs,
             extraHeaders,
             fetchImpl: typeof customFetchImpl === 'function' ? customFetchImpl : fetch,
+            retryTransient: cand.provider.id !== 'arena',
           });
         }
 

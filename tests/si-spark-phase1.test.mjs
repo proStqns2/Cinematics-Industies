@@ -62,9 +62,17 @@ test('an image without a returned vision analysis cannot masquerade as a locally
   assert.match(prompt, /Le croquis joint n’a pas été analysé/);
 });
 
+test('Arena route is explicit, BYOK-compatible, and skips paid automatic JSON repair', () => {
+  const engine = fs.readFileSync(path.join(ROOT, 'src/engines/ai/qwenSparkEngine.ts'), 'utf8');
+  assert.match(engine, /request\.provider === 'arena'\s*\? \{ provider: 'arena', model: 'coding-router-preview' \}/);
+  assert.match(engine, /const maxRepairAttempts = request\.provider === 'arena' \? 0 : 2/);
+  assert.match(engine, /if \(repairAttempt >= maxRepairAttempts\)/);
+});
+
 test('Forge model picker no longer claims a specific model while Auto routes by server configuration', () => {
   const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
-  assert.match(prompt, /value=\{provider === 'auto' \? 'auto' : provider === 'local' \? 'local' : model\}/);
-  assert.match(prompt, /disabled=\{provider === 'auto' \|\| provider === 'local'\}/);
+  assert.match(prompt, /value=\{provider === 'auto' \? 'auto' : provider === 'local' \? 'local' : provider === 'arena' \? 'arena' : model\}/);
+  assert.match(prompt, /disabled=\{provider === 'auto' \|\| provider === 'local' \|\| provider === 'arena'\}/);
+  assert.match(prompt, /Arena · coding-router-preview \(peut être payant\)/);
   assert.match(prompt, /Modèle envoyé uniquement au fournisseur choisi/);
 });

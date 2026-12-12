@@ -407,15 +407,16 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 const nextProvider = e.target.value as SparkQwenProvider;
                 setProvider(nextProvider);
                 if (nextProvider === 'ollama') setModel('ollama');
-                else if (model === 'ollama') setModel('qwen-coder');
+                else if (model === 'ollama' || model === 'gemini') setModel('qwen-coder');
               }} className="max-w-[175px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
                 <option value="auto">Auto · Smart Router</option>
+                <option value="arena">Arena · coding-router-preview (peut être payant)</option>
                 <option value="huggingface">Hugging Face Inference</option>
                 <option value="openrouter">OpenRouter</option>
                 <option value="ollama">Ollama · passerelle privée</option>
                 <option value="local">Local déterministe · sans clé</option>
               </select>
-              <select aria-label="Modèle IA" value={provider === 'auto' ? 'auto' : provider === 'local' ? 'local' : model} disabled={provider === 'auto' || provider === 'local'} title={provider === 'auto' ? 'Le Smart Router choisit le modèle configuré et disponible.' : provider === 'local' ? 'Le moteur déterministe local n’utilise pas de modèle IA.' : 'Modèle envoyé uniquement au fournisseur choisi.'} onChange={(e) => {
+              <select aria-label="Modèle IA" value={provider === 'auto' ? 'auto' : provider === 'local' ? 'local' : provider === 'arena' ? 'arena' : model} disabled={provider === 'auto' || provider === 'local' || provider === 'arena'} title={provider === 'auto' ? 'Le Smart Router choisit le modèle configuré et disponible.' : provider === 'local' ? 'Le moteur déterministe local n’utilise pas de modèle IA.' : provider === 'arena' ? 'Arena utilise coding-router-preview; son coût dépend du workspace.' : 'Modèle envoyé uniquement au fournisseur choisi.'} onChange={(e) => {
                 const nextModel = e.target.value as SparkQwenModel;
                 setModel(nextModel);
                 if (nextModel === 'ollama') setProvider('ollama');
@@ -424,6 +425,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               }} className="max-w-[195px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-55">
                 <option value="auto">Modèle · Smart Router</option>
                 <option value="local">Aucun modèle · synthèse déterministe</option>
+                <option value="arena">Arena coding-router-preview</option>
                 {MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
               <button type="button" onClick={() => setSettingsOpen(true)} title="Clés HF & API" aria-label="Ouvrir les clés Hugging Face et API" aria-expanded={settingsOpen} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-emerald-400/[.06] px-2.5 py-1.5 text-[10px] text-emerald-100/80 transition hover:border-emerald-200/50 hover:text-white"><KeyRound size={13} /><span>Clés HF &amp; API</span><Settings2 size={13} /></button>
@@ -522,6 +524,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                     else { setModel('qwen-coder'); setProvider(value); }
                   }} className="max-w-[150px] bg-transparent text-white/85 outline-none">
                     <option value="auto" className="bg-[#07100f]">Auto · Smart Router</option>
+                    <option value="arena" className="bg-[#07100f]">Arena · coding-router-preview (peut être payant)</option>
                     <option value="huggingface" className="bg-[#07100f]">Hugging Face Router</option>
                     <option value="openrouter" className="bg-[#07100f]">OpenRouter</option>
                     <option value="ollama" className="bg-[#07100f]">Ollama · privé</option>

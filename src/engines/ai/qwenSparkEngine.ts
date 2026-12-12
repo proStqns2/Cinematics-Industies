@@ -3,7 +3,7 @@ import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
 
 export type SparkTarget = 'auto' | 'kinematics' | 'sysml' | 'systemDesign' | 'cad3d';
 export type SparkQwenModel = 'qwen-coder' | 'qwen-vl' | 'ollama' | 'gemini';
-export type SparkQwenProvider = 'auto' | 'openrouter' | 'huggingface' | 'ollama' | 'local';
+export type SparkQwenProvider = 'auto' | 'arena' | 'openrouter' | 'huggingface' | 'ollama' | 'local';
 
 const SparkMechanismDataSchema = z.object({
   name: z.string().min(3).max(160),
@@ -120,8 +120,10 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
   model: string;
   latencyMs: number;
 }> {
-  const cfg = request.model === 'gemini'
-    ? MODEL_CONFIG.gemini
+  const cfg = request.provider === 'arena'
+    ? { provider: 'arena', model: 'coding-router-preview' }
+    : request.model === 'gemini'
+      ? MODEL_CONFIG.gemini
     : request.provider === 'ollama' || request.model === 'ollama'
       ? { provider: 'ollama', model: request.imageDataUrl ? 'qwen2.5vl:7b' : 'qwen2.5-coder:7b' }
       : request.provider === 'auto'
@@ -185,7 +187,9 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
   request.onStage?.('analysis');
   request.onStage?.('generation');
   let body = await call();
-  for (let repairAttempt = 0; repairAttempt <= 2; repairAttempt += 1) {
+  // Arena usage is billed to the user's workspace: never spend extra requests on automatic repairs.
+  const maxRepairAttempts = request.provider === 'arena' ? 0 : 2;
+  for (let repairAttempt = 0; repairAttempt <= maxRepairAttempts; repairAttempt += 1) {
     request.onStage?.('validation');
     try {
       return {
@@ -195,9 +199,9 @@ export async function generateQwenSparkEnvelope(request: QwenSparkRequest): Prom
         latencyMs: body.latencyMs || Math.round(performance.now() - started),
       };
     } catch (error) {
-      if (repairAttempt === 2) {
+      if (repairAttempt >= maxRepairAttempts) {
         const detail = error instanceof Error ? error.message : 'Schéma JSON non conforme.';
-        throw new Error(`Réponse fournisseur invalide après deux réparations : ${detail}`);
+        throw new Error(`Réponse fournisseur invalide après ${maxRepairAttempts} réparation(s) : ${detail}`);
       }
       request.onStage?.('repair');
       body = await call({

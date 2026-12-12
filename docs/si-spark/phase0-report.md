@@ -74,4 +74,4 @@ Aucun secret réel n’a été trouvé dans les fichiers applicatifs suivis. Les
 - `git diff --check` : à lancer à nouveau après édition finale du rapport.
 - Non effectué : test manuel navigateur/Playwright, capture console/réseau du clic de production, vrai POST Arena/HF, vérification compte/quota du modèle, build Vite complet et audit Lighthouse.
 
-**État final Phase 0 :** diagnostic documenté et garde-fou image corrigé. Les causes de l’absence d’IA distante sont établies (zéro provider serveur, Arena non câblé); la reproduction visuelle complète reste limitée faute d’accès navigateur/POST instrumenté. Arrêt ici en attente de « continue » avant Phase 1.
+**État à la clôture du diagnostic Phase 0 :** diagnostic documenté et garde-fou image corrigé. Les causes de l’absence d’IA distante sont établies (zéro provider serveur, Arena non câblé); la reproduction visuelle complète reste limitée faute d’accès navigateur/POST instrumenté. À cette date, Phase 1 n’était pas démarrée. L’utilisateur a ensuite autorisé son démarrage; l’implémentation initiale Arena et ses limites sont consignées dans `docs/si-spark/phase1-arena-provider.md`.

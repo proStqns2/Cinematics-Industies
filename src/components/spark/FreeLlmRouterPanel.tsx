@@ -209,8 +209,8 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#20B879]" />
           <div className="space-y-1">
             <div>
-              <strong className="text-[#E6EDF3]">Sécurité stricte — zéro clé codée en dur :</strong> pour des raisons de sécurité, aucun token tiers privé n’est inclus dans le code GitHub. Configurez vos propres clés gratuites soit dans{' '}
-              <strong className="text-[#C9AD72]">Vercel → Settings → Environment Variables</strong> (ex. <code className="text-[#20B879]">GEMINI_API_KEY</code>, <code className="text-[#20B879]">GROQ_API_KEY</code>, <code className="text-[#20B879]">OPENROUTER_API_KEY</code>), soit temporairement ci-dessous (chiffré <strong>AES-GCM</strong> en <code className="text-slate-300">sessionStorage</code>, effacé à la fermeture de l’onglet, jamais journalisé côté serveur).
+              <strong className="text-[#E6EDF3]">Sécurité stricte — zéro clé codée en dur :</strong> pour des raisons de sécurité, aucun token tiers privé n’est inclus dans le code GitHub. Configurez vos clés fournisseur soit dans{' '}
+              <strong className="text-[#C9AD72]">Vercel → Settings → Environment Variables</strong> (ex. <code className="text-[#20B879]">GEMINI_API_KEY</code>, <code className="text-[#20B879]">GROQ_API_KEY</code>, <code className="text-[#20B879]">OPENROUTER_API_KEY</code>, <code className="text-[#20B879]">ARENA_API_KEY</code>), soit temporairement ci-dessous (chiffré <strong>AES-GCM</strong> en <code className="text-slate-300">sessionStorage</code>, effacé à la fermeture de l’onglet, jamais journalisé côté serveur).
             </div>
             <div className="doom-mono flex flex-wrap items-center gap-3 text-[10px] text-[#68737E]">
               <span>
@@ -381,7 +381,7 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
                     rel="noreferrer"
                     className="doom-mono inline-flex items-center gap-1 text-[9px] text-[#A88A50] hover:text-[#E5D5B0]"
                   >
-                    Obtenir clé gratuite <ExternalLink className="h-2.5 w-2.5" />
+                    {p.id === 'arena' ? 'Voir tarification Arena' : 'Obtenir une clé / quota'} <ExternalLink className="h-2.5 w-2.5" />
                   </a>
                   <div className="flex items-center gap-1.5">
                     {p.id === 'huggingface' && (

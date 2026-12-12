@@ -68,14 +68,88 @@ const SAMPLE_PROJECT_CONTEXT = {
   ibdConnectors: [],
 };
 
-test('1. Provider catalog exposes 15 providers with zero secret leakage', () => {
-  assert.equal(FREE_LLM_PROVIDERS.length, 15);
+test('1. Provider catalog exposes 16 providers with zero secret leakage', () => {
+  assert.equal(FREE_LLM_PROVIDERS.length, 16);
   const pub = listPublicProviders({ GEMINI_API_KEY: 'AIzaSyFAKE_SECRET_DO_NOT_LEAK_123456' });
   const raw = JSON.stringify(pub);
   assert.equal(raw.includes('AIzaSyFAKE'), false, 'API key leaked into public provider list!');
   const gemini = pub.find((p) => p.id === 'gemini');
   assert.equal(gemini.serverConfigured, true);
   assert.equal(pub.find((p) => p.id === 'groq').serverConfigured, false);
+  const arena = pub.find((p) => p.id === 'arena');
+  assert.equal(arena.serverConfigured, false);
+  assert.equal(arena.supportsVision, false, 'unverified Arena model modalities are not advertised');
+  assert.match(arena.freeQuotaNote, /aucune gratuité garantie/i);
+});
+
+test('Arena credentials are not called by Auto routing, even when configured', async () => {
+  let calls = 0;
+  const result = await routeLlmCompletion({
+    userPrompt: 'return json only',
+    preferredProvider: 'auto',
+    env: { ARENA_API_KEY: 'arena-test-secret-not-real' },
+    customFetchImpl: async () => { calls += 1; return new Response('{}'); },
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'no_provider_configured');
+});
+
+test('Explicit Arena errors do not silently cascade into a different provider', async () => {
+  const providersCalled = [];
+  const result = await routeLlmCompletion({
+    userPrompt: 'Return JSON only.',
+    preferredProvider: 'arena',
+    env: { ARENA_API_KEY: 'arena-test-secret-not-real', GROQ_API_KEY: 'groq-test-secret-not-real' },
+    customFetchImpl: async (url) => {
+      providersCalled.push(url);
+      return new Response('{"error":"unauthorized"}', { status: 401 });
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(providersCalled, ['https://api.arena.ai/v1/chat/completions']);
+  assert.deepEqual(result.attempts.map((attempt) => attempt.provider), ['arena']);
+});
+
+test('Arena is not treated as a verified vision model for image requests', async () => {
+  let calls = 0;
+  const result = await routeLlmCompletion({
+    userPrompt: 'Analyze this drawing.',
+    imageDataUrl: 'data:image/png;base64,AA==',
+    preferredProvider: 'arena',
+    env: { ARENA_API_KEY: 'arena-test-secret-not-real' },
+    customFetchImpl: async () => { calls += 1; return new Response('{}'); },
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'no_vision_provider_configured');
+});
+
+test('Explicit Arena routing uses one server-side completion, no strict-JSON claim, and no secret leakage', async () => {
+  const seen = [];
+  const secret = 'arena-test-secret-not-real';
+  const result = await routeLlmCompletion({
+    systemInstruction: 'Return JSON.',
+    userPrompt: 'Build a crank-slider JSON model.',
+    preferredProvider: 'arena',
+    preferredModel: 'coding-router-preview',
+    env: { ARENA_API_KEY: secret },
+    customFetchImpl: async (url, init) => {
+      seen.push({ url, init, body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.provider, 'arena');
+  assert.equal(result.model, 'coding-router-preview');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, 'https://api.arena.ai/v1/chat/completions');
+  assert.equal(seen[0].init.headers.Authorization, `Bearer ${secret}`);
+  assert.equal('response_format' in seen[0].body, false);
+  assert.equal(JSON.stringify(result).includes(secret), false);
+  assert.equal(JSON.stringify(result.attempts).includes(secret), false);
 });
 
 test('2. sanitizeErrorMessage redacts Google/OpenAI/Groq/HF bearer tokens', () => {
@@ -343,7 +417,7 @@ test('13. Express 5 HTTP integration: /api/sysml-copilot alias, /api/v1/llm/prov
     assert.equal(pRes.status, 200);
     const pJson = await pRes.json();
     assert.equal(pJson.ok, true);
-    assert.equal(pJson.totalProviders, 15);
+    assert.equal(pJson.totalProviders, 16);
 
     const uRes = await fetch(`${srv.baseUrl}/api/v1/llm/usage`);
     assert.equal(uRes.status, 200);

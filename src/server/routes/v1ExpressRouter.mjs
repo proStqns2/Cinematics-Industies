@@ -38,6 +38,7 @@ function readTransientByokHeaders(req) {
   // Optional per-request BYOK headers forwarded strictly in-memory — never logged or returned.
   const keys = {};
   const map = {
+    'x-arena-key': 'arena',
     'x-gemini-key': 'gemini',
     'x-openai-key': 'openai',
     'x-groq-key': 'groq',
@@ -63,7 +64,7 @@ function readTransientByokHeaders(req) {
   if (typeof bundle === 'string' && bundle.length <= 8192) {
     try {
       const entries = JSON.parse(bundle);
-      const allowed = new Set(['gemini', 'openai', 'groq', 'openrouter', 'huggingface']);
+      const allowed = new Set(['arena', 'gemini', 'openai', 'groq', 'openrouter', 'huggingface']);
       if (Array.isArray(entries)) for (const entry of entries.slice(0, 5)) {
         if (entry && allowed.has(entry.provider) && typeof entry.key === 'string' && entry.key.trim().length <= 512 && !keys[entry.provider]) keys[entry.provider] = entry.key.trim();
       }
@@ -486,7 +487,7 @@ export function createV1ExpressRouter(options = {}) {
 
   /* ── V8 Multi-Provider FreeLLMAPI Registry & Smart Failover Router ─────── */
   router.get('/llm/providers', (_req, res) => {
-    const providers = listPublicProviders(process.env);
+    const providers = listPublicProviders(env);
     const configuredCount = providers.filter((p) => p.serverConfigured).length;
     return res.json({
       ok: true,
