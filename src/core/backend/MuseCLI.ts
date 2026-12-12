@@ -48,7 +48,7 @@ export interface MuseCliContext {
   auditReport?: SysMLAuditReport;
   geminiConfig?: GeminiConfig;
   onSelectWorkshop?: (workshop: WorkshopId) => void;
-  onOpenAdvancedModeling?: (subTab?: 'sicad' | 'ide3d') => void;
+  onOpenAdvancedModeling?: (subTab?: 'simlab' | 'ide3d') => void;
   onOpenApiModal?: () => void;
   onRunSparkPrompt?: (prompt: string) => void;
   onApplyProject?: (project: MechaProject, reason?: string) => void;
@@ -258,11 +258,14 @@ function buildStandaloneKinematicSvg(project: MechaProject, analysis: Mechanical
 
 function buildWorkshopTarget(rawArg: string): {
   workshop?: WorkshopId;
-  modelingSubTab?: 'sicad' | 'ide3d';
+  modelingSubTab?: 'simlab' | 'ide3d';
 } {
   const key = rawArg.trim().toLowerCase();
   if (key === 'sicad' || key === 'si-cad' || key === 'cad') {
-    return { workshop: 'modeling', modelingSubTab: 'sicad' };
+    return { workshop: 'si-cad' };
+  }
+  if (key === 'simlab' || key === 'si-simlab') {
+    return { workshop: 'modeling', modelingSubTab: 'simlab' };
   }
   if (key === 'ide3d' || key === 'ide' || key === 'csharp' || key === 'cs') {
     return { workshop: 'modeling', modelingSubTab: 'ide3d' };

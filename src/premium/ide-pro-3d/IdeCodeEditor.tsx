@@ -9,6 +9,7 @@ interface IdeCodeEditorProps {
   language: 'csharp' | 'typescript' | 'glsl' | 'json';
   value: string;
   readOnly?: boolean;
+  startInMonaco?: boolean;
   errorLines?: number[];
   onChange: (next: string) => void;
   onRunShortcut?: () => void;
@@ -86,11 +87,12 @@ export const IdeCodeEditor: React.FC<IdeCodeEditorProps> = ({
   language,
   value,
   readOnly = false,
+  startInMonaco = false,
   errorLines = [],
   onChange,
   onRunShortcut,
 }) => {
-  const [useMonaco, setUseMonaco] = useState(false);
+  const [useMonaco, setUseMonaco] = useState(startInMonaco);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const taRef = useRef<HTMLTextAreaElement | null>(null);

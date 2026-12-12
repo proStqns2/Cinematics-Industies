@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUp, BookOpen, Check, Code2, Globe2, ImagePlus, LoaderCircle, Paperclip, Presentation, Settings2, SlidersHorizontal, Sparkles, Video, X } from 'lucide-react';
+import { Activity, ArrowUp, BookOpen, Check, Globe2, ImagePlus, KeyRound, LoaderCircle, Presentation, Settings2, SlidersHorizontal, Sparkles, Video, X } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../types/mecha';
 import type { SystemDesignBlueprint } from '../types/systemDesign';
 import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
-import { readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
+import { buildTailoredLocalSystemDesign, readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
 import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
-import { activeSparkKeys, loadSparkKeyVault, type SparkKeyEntry } from '../core/spark/SparkKeyVault';
+import { normalizeSparkResponse, type RawSparkResponse } from '../engine/sparkGenerator';
 
 const SystemDesignVisualStudio = React.lazy(() =>
   import('../components/system-design/SystemDesignVisualStudio').then((module) => ({ default: module.SystemDesignVisualStudio }))
+);
+const FreeLlmRouterPanel = React.lazy(() =>
+  import('../components/spark/FreeLlmRouterPanel').then((module) => ({ default: module.FreeLlmRouterPanel }))
 );
 
 type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Terminé';
@@ -42,6 +45,36 @@ const MODELS: Array<{ id: SparkQwenModel; label: string }> = [
   { id: 'gemini', label: 'Gemini 2.5 Flash' },
 ];
 
+
+function normalizeRemoteSystemDesign(data: unknown, prompt: string): SystemDesignBlueprint {
+  const fallback = buildTailoredLocalSystemDesign(prompt || 'Architecture SI-Spark');
+  const remote = data && typeof data === 'object' ? data as Partial<SystemDesignBlueprint> : {};
+  if (!Array.isArray(remote.nodes) || !Array.isArray(remote.edges)) {
+    fallback.prompt = prompt;
+    fallback.notes = `Architecture distante partielle — les champs absents conservent le canevas éditable.
+Réponse fournisseur: ${JSON.stringify(data).slice(0, 5000)}`;
+    return fallback;
+  }
+  return {
+    ...fallback,
+    ...remote,
+    id: `sd-spark-${Date.now().toString(36)}`,
+    name: typeof remote.name === 'string' ? remote.name : fallback.name,
+    prompt,
+    nodes: remote.nodes as SystemDesignBlueprint['nodes'],
+    edges: remote.edges as SystemDesignBlueprint['edges'],
+    functionalReqs: Array.isArray(remote.functionalReqs) ? remote.functionalReqs : fallback.functionalReqs,
+    outOfScope: Array.isArray(remote.outOfScope) ? remote.outOfScope : fallback.outOfScope,
+    flows: Array.isArray(remote.flows) ? remote.flows : fallback.flows,
+    endpoints: Array.isArray(remote.endpoints) ? remote.endpoints : fallback.endpoints,
+    tables: Array.isArray(remote.tables) ? remote.tables : fallback.tables,
+    scalingItems: Array.isArray(remote.scalingItems) ? remote.scalingItems : fallback.scalingItems,
+    tradeoffs: Array.isArray(remote.tradeoffs) ? remote.tradeoffs : fallback.tradeoffs,
+    extensions10x: Array.isArray(remote.extensions10x) ? remote.extensions10x : fallback.extensions10x,
+    notes: typeof remote.notes === 'string' ? remote.notes : fallback.notes,
+  };
+}
+
 type QuickToolId = 'slides' | 'image' | 'video' | 'webpage' | 'playbook';
 const QUICK_TOOLS: Array<{ id: QuickToolId; label: string; prompt: string; target: SparkTarget }> = [
   { id: 'slides', label: 'Slides', prompt: 'Prépare le plan d’une présentation technique claire sur :', target: 'systemDesign' },
@@ -59,7 +92,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [prompt, setPrompt] = useState(initialPrompt);
   const [target, setTarget] = useState<SparkTarget>('auto');
   const [model, setModel] = useState<SparkQwenModel>('qwen-coder');
-  const [provider, setProvider] = useState<SparkQwenProvider>('openrouter');
+  const [provider, setProvider] = useState<SparkQwenProvider>('auto');
   const [image, setImage] = useState<UploadedImageInput | null>(null);
   const [artifact, setArtifact] = useState<WorkbenchArtifact | null>(null);
   const [envelope, setEnvelope] = useState<SparkEnvelope | null>(null);
@@ -67,10 +100,9 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [busy, setBusy] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState('');
-  const [showJson, setShowJson] = useState(false);
+  const [previewTab, setPreviewTab] = useState<'overview' | 'structure' | 'data'>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [providerStatus, setProviderStatus] = useState<{ configuredCount: number; totalProviders: number } | null>(null);
-  const [activeVaultKeys, setActiveVaultKeys] = useState<SparkKeyEntry[]>([]);
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
   const [selectedQuickTool, setSelectedQuickTool] = useState<QuickToolId | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -95,9 +127,6 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       .catch(() => setProviderStatus({ configuredCount: 0, totalProviders: 0 }));
     return () => controller.abort();
   }, []);
-  useEffect(() => {
-    void loadSparkKeyVault().then((entries) => setActiveVaultKeys(activeSparkKeys(entries)));
-  }, []);
 
   const handleImage = async (file?: File) => {
     if (!file) return;
@@ -117,6 +146,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     const query = text.trim();
     if ((!query && !image) || busy) return;
     setBusy(true);
+    setPreviewTab('overview');
     const requestController = new AbortController();
     const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
     setError('');
@@ -149,14 +179,32 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       const resolved = target === 'auto'
         ? (/(backend|microservice|architecture|service|cluster|système distribué|plateforme|application web)/i.test(query) ? 'systemDesign' : 'kinematics')
         : target;
-      if (aiEnvelope) {
-        // Show exactly the validated gateway response. Do not silently replace a successful
-        // AI result with a second, unrelated local/Gemini generation.
+      if (aiEnvelope?.type === 'systemDesign') {
+        const blueprint = normalizeRemoteSystemDesign(aiEnvelope.data, query);
+        setArtifact({ kind: 'architecture', blueprint });
+        setEnvelope({ ...aiEnvelope, data: blueprint });
+        setConversation((items) => [...items, {
+          role: 'assistant',
+          text: `Architecture système structurée reçue de ${aiProvider}, prête à être revue et ajustée dans l’atelier.`,
+        }]);
+        onNotify(`Architecture IA réelle reçue de ${aiProvider}.`);
+      } else if (aiEnvelope && ['kinematics', 'sysml', 'cad3d'].includes(aiEnvelope.type)) {
+        const project = normalizeSparkResponse(aiEnvelope.data as RawSparkResponse, query);
+        project.sourceSummary = `Généré par ${aiProvider} · Prompt : ${query}`;
+        project.subtitle = `SI-Spark · ${aiEnvelope.type} · données IA validées`;
+        setArtifact({ kind: 'mechanism', project });
+        setEnvelope({ ...aiEnvelope, data: project });
+        setConversation((items) => [...items, {
+          role: 'assistant',
+          text: `Mécanisme structuré reçu de ${aiProvider}, converti en projet atelier. Les liaisons générées restent à vérifier avant toute validation technique.`,
+        }]);
+        onNotify(`Mécanisme IA réel reçu de ${aiProvider}.`);
+      } else if (aiEnvelope) {
         setArtifact({ kind: 'json', data: aiEnvelope.data });
         setEnvelope(aiEnvelope);
         setConversation((items) => [...items, {
           role: 'assistant',
-          text: `Résultat JSON validé par ${aiProvider}. Consultez-le, téléchargez-le ou ajustez votre demande pour une nouvelle génération.`,
+          text: `Résultat JSON validé par ${aiProvider}. Consultez-le et téléchargez-le.`,
         }]);
         onNotify(`Résultat IA réel reçu de ${aiProvider} et validé.`);
       } else {
@@ -182,12 +230,13 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
           setArtifact({ kind: 'json', data });
           setEnvelope({ type: 'systemDesign', summary: String(data.note), data });
         }
-        const fallbackNote = image ? ' Le croquis joint n’a pas été interprété par le moteur local.' : '';
+        const fallbackNote = image ? ' Le fichier est joint, mais une analyse visuelle nécessite un fournisseur compatible actif.' : '';
+        const providerNote = aiError ? ' Aucun fournisseur distant n’a répondu; le détail technique est conservé dans le journal.' : ' Aucun fournisseur distant n’a été sélectionné.';
         setConversation((items) => [...items, {
           role: 'assistant',
-          text: `Réponse IA indisponible (${aiError}). Résultat déterministe local préparé; il ne s’agit pas d’une réponse fournisseur.${fallbackNote}`,
+          text: `Mode de synthèse locale activé : un modèle d’ingénierie éditable a été préparé à partir de votre demande.${providerNote}${fallbackNote}`,
         }]);
-        onNotify(`Résultat local déterministe prêt. Configurez un fournisseur IA pour activer la génération distante.${fallbackNote}`);
+        onNotify(`Modèle local éditable prêt.${fallbackNote}`);
       }
       setStage('Terminé');
     } catch (e) {
@@ -242,6 +291,20 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
 
   return (
     <main className={`spark-innovation-workbench mx-auto w-full max-w-[1500px] px-3 pb-8 text-white sm:px-6 ${artifact ? 'min-h-[calc(100vh-112px)]' : 'flex min-h-[calc(100vh-112px)] flex-col justify-center'}`}>
+      {settingsOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="spark-keys-title" className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-emerald-300/25 bg-[#07100f] shadow-2xl">
+            <header className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+              <div><p className="font-mono text-[9px] uppercase tracking-[.2em] text-emerald-300">SI-SPARK · ROUTEUR</p><h2 id="spark-keys-title" className="mt-1 text-base font-bold text-white">Clés Hugging Face &amp; API</h2></div>
+              <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Fermer les paramètres de clés" className="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X size={17} /></button>
+            </header>
+            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
+              <p className="mb-4 rounded-xl border border-amber-300/15 bg-amber-300/[.04] p-3 text-[11px] leading-relaxed text-amber-100/80">Les clés BYOK sont chiffrées dans le coffre de session du navigateur et transmises au serveur uniquement pour la requête choisie. Pour un déploiement d’équipe, préférez les variables serveur. N’utilisez pas de secret dans une variable <code>VITE_*</code> : elle serait exposée au navigateur.</p>
+              <React.Suspense fallback={<div className="flex min-h-40 items-center justify-center text-sm text-white/60">Chargement du coffre API…</div>}><FreeLlmRouterPanel onNotify={onNotify} /></React.Suspense>
+            </div>
+          </section>
+        </div>
+      )}
       {!artifact ? (
         <section className="spark-chat-home mx-auto flex w-full max-w-5xl flex-col justify-center">
           <header className="mb-7 flex flex-col items-center text-center">
@@ -273,17 +336,26 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 <Sparkles size={14} className="text-emerald-300" />
                 SI-Spark · Atelier de conception
               </span>
-              <select aria-label="Modèle IA" value={model} onChange={(e) => setModel(e.target.value as SparkQwenModel)} className="max-w-[220px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
-                {activeVaultKeys.length > 0 && <option value="qwen-coder">Auto Smart-Router · {activeVaultKeys.length} clé(s) active(s)</option>}
+              <select aria-label="Fournisseur IA" value={provider} onChange={(e) => setProvider(e.target.value as SparkQwenProvider)} className="max-w-[175px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
+                <option value="auto">Auto · Smart Router</option>
+                <option value="huggingface">Hugging Face Inference</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="ollama">Ollama · serveur privé</option>
+              </select>
+              <select aria-label="Modèle IA" value={model} onChange={(e) => setModel(e.target.value as SparkQwenModel)} className="max-w-[195px] rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[10px] text-white/75 outline-none focus:border-emerald-300/40">
                 {MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
-              <button type="button" onClick={() => setSettingsOpen((v) => !v)} title="Paramètres du fournisseur IA" aria-label="Paramètres du fournisseur IA" aria-expanded={settingsOpen} className="rounded-lg border border-white/10 p-1.5 text-white/55 transition hover:border-white/25 hover:text-white"><Settings2 size={15} /></button>
+              <button type="button" onClick={() => setSettingsOpen(true)} title="Clés HF & API" aria-label="Ouvrir les clés Hugging Face et API" aria-expanded={settingsOpen} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-emerald-400/[.06] px-2.5 py-1.5 text-[10px] text-emerald-100/80 transition hover:border-emerald-200/50 hover:text-white"><KeyRound size={13} /><span>Clés HF &amp; API</span><Settings2 size={13} /></button>
             </div>
 
             <textarea
               ref={promptRef}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              onPaste={(e) => {
+                const pastedImage = Array.from(e.clipboardData.files).find((file) => file.type.startsWith('image/'));
+                if (pastedImage) void handleImage(pastedImage);
+              }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void generate(); } }}
               rows={3}
               placeholder="Assignez une tâche ou demandez quelque chose à SI-Spark…"
@@ -300,8 +372,8 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             )}
 
             <div className="flex flex-wrap items-center gap-2 border-t border-white/[.08] px-1 pt-3">
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handleImage(e.target.files?.[0])} />
-              <button type="button" onClick={() => fileRef.current?.click()} aria-label="Joindre une image ou un croquis" title="Joindre un croquis (PNG, JPG, WebP)" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/65 transition hover:border-white/25 hover:bg-white/[.06] hover:text-white"><Paperclip size={17} /></button>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void handleImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+              <button type="button" onClick={() => fileRef.current?.click()} aria-label="Ajouter une image ou un plan 2D" title="Ajouter une image ou un plan 2D · PNG, JPG ou WebP · collage Ctrl+V" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 px-3 text-[10px] text-white/65 transition hover:border-white/25 hover:bg-white/[.06] hover:text-white"><ImagePlus size={15} /><span>Image / plan 2D</span></button>
               <span className="h-5 w-px bg-white/10" aria-hidden="true" />
               <label className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/15 px-3 py-2 text-[10px] text-white/60">
                 <SlidersHorizontal size={13} />
@@ -311,28 +383,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                 </select>
               </label>
               <span className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-white/40 sm:inline-flex" aria-live="polite">
-                <span className={`h-1.5 w-1.5 rounded-full ${activeVaultKeys.length || providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                {activeVaultKeys.length
-                  ? `${activeVaultKeys.length} Clé(s) Active(s) • Smart Router`
-                  : providerStatus?.configuredCount
-                    ? `${providerStatus.configuredCount} fournisseur(s) actif(s)`
-                    : 'Mode local disponible'}
+                <span className={`h-1.5 w-1.5 rounded-full ${providerStatus?.configuredCount ? 'bg-emerald-400' : 'bg-amber-300'}`} />
+                {providerStatus ? (providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) actif(s)` : 'Mode local disponible') : 'Vérification IA…'}
               </span>
               <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label="Envoyer la consigne" title="Lancer SI-Spark · Entrée" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
               </button>
             </div>
 
-            {settingsOpen && (
-              <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3">
-                <label className="flex flex-wrap items-center gap-2 text-xs text-white/80">Provider Qwen
-                  <select aria-label="Provider Qwen" value={provider} onChange={(e) => setProvider(e.target.value as SparkQwenProvider)} className="rounded-lg border border-white/10 bg-[#202124] px-2.5 py-1.5 text-xs text-white outline-none">
-                    <option value="openrouter">OpenRouter</option><option value="huggingface">Hugging Face · Inference API</option><option value="ollama">Ollama · serveur privé</option>
-                  </select>
-                </label>
-                <p className="text-[11px] leading-5 text-white/45">{providerStatus?.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) sont configurés côté serveur.` : 'Aucun fournisseur distant configuré : SI-Spark indiquera clairement son repli local.'} Les clés restent côté serveur et ne sont jamais intégrées au navigateur.</p>
-              </div>
-            )}
             {busy && <div className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">La réponse est traitée dans la limite de 60 s.</span></div>}
             {error && <p role="alert" className="mt-3 px-2 text-sm text-rose-300">{error}</p>}
           </form>
@@ -370,14 +428,48 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                   <span className="font-mono text-[8px] font-semibold uppercase tracking-[.16em] text-emerald-100/70">SI-Spark · Premium workspace</span>
                 </span>
               </div>
-              <button type="button" onClick={() => { setArtifact(null); setEnvelope(null); setError(''); setConversation([]); setPrompt(''); setImage(null); setSelectedQuickTool(null); }} className="shrink-0 rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-white/85 transition hover:border-emerald-200/60 hover:bg-emerald-950/70">Nouveau</button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[10px] text-white/75" title="Choisir le moteur de génération">
+                  <span className="sr-only">Moteur IA actif</span>
+                  <select aria-label="Moteur IA actif" value={model === 'gemini' ? 'gemini' : provider} onChange={(event) => {
+                    const value = event.target.value as SparkQwenProvider | 'gemini';
+                    if (value === 'gemini') setModel('gemini');
+                    else { setModel('qwen-coder'); setProvider(value); }
+                  }} className="max-w-[150px] bg-transparent text-white/85 outline-none">
+                    <option value="auto" className="bg-[#07100f]">Auto · Smart Router</option>
+                    <option value="huggingface" className="bg-[#07100f]">Hugging Face Router</option>
+                    <option value="openrouter" className="bg-[#07100f]">OpenRouter</option>
+                    <option value="ollama" className="bg-[#07100f]">Ollama · privé</option>
+                    <option value="gemini" className="bg-[#07100f]">Google Gemini</option>
+                  </select>
+                </label>
+                <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Clés HF et API" title="Configurer Hugging Face et les clés API" className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-black/30 px-2.5 py-2 text-[10px] font-semibold text-emerald-100/90 transition hover:border-emerald-200/60 hover:bg-emerald-950/70"><KeyRound size={13} /><span className="hidden sm:inline">Clés HF &amp; API</span></button>
+                <button type="button" onClick={() => { setArtifact(null); setEnvelope(null); setError(''); setConversation([]); setPrompt(''); setImage(null); setSelectedQuickTool(null); }} className="rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-white/85 transition hover:border-emerald-200/60 hover:bg-emerald-950/70">Nouveau</button>
+              </div>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto">{conversation.map((entry, i) => <div key={`${i}-${entry.role}`} className={`rounded-2xl p-3 text-sm ${entry.role === 'user' ? 'ml-5 bg-white/10' : 'mr-3 border border-emerald-300/15 bg-emerald-950/30 text-emerald-50/90'}`}><div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">{entry.role === 'user' ? 'Vous' : 'SI-Spark'}</div>{entry.text}</div>)}{busy && <div className="space-y-2 rounded-2xl border border-emerald-300/20 bg-black/20 p-3 text-xs">{['Analyse de la demande', 'Génération JSON', 'Validation Zod'].map((s) => <div key={s} className={`flex items-center gap-2 ${stage === s ? 'text-emerald-200' : 'text-white/40'}`}>{stage === s ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />}{s}</div>)}</div>}</div>
-            <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-2"><textarea aria-label="Affiner le résultat" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} placeholder="Affiner le résultat…" className="w-full resize-none bg-transparent p-2 text-sm outline-none placeholder:text-white/40" /><button disabled={busy || !prompt.trim()} className="ml-auto flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"><ArrowUp size={14} /> Itérer</button></form>
+            <form onSubmit={(e) => { e.preventDefault(); void generate(); }} className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-2">
+              <textarea aria-label="Affiner le résultat" value={prompt} onChange={(e) => setPrompt(e.target.value)} onPaste={(e) => { const pastedImage = Array.from(e.clipboardData.files).find((file) => file.type.startsWith('image/')); if (pastedImage) void handleImage(pastedImage); }} rows={2} placeholder="Affiner le résultat…" className="w-full resize-none bg-transparent p-2 text-sm outline-none placeholder:text-white/40" />
+              {image && <div className="mx-2 mb-2 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-1.5"><img src={image.dataUrl} alt="Aperçu de l’image jointe" className="h-8 w-8 rounded object-cover" /><span className="max-w-36 truncate text-[10px] text-white/70">{image.name}</span><button type="button" onClick={() => setImage(null)} aria-label="Retirer l’image" className="p-1 text-white/55 hover:text-white"><X size={13} /></button></div>}
+              <div className="flex items-center justify-between gap-2 border-t border-white/[.08] px-1 pt-2">
+                <><input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleImage(event.target.files?.[0]); event.currentTarget.value = ''; }} /><button type="button" onClick={() => fileRef.current?.click()} title="Joindre une image ou un plan · PNG, JPG, WebP" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1.5 text-[10px] text-white/65 hover:border-emerald-200/40 hover:text-white"><ImagePlus size={13} />Image / plan</button></>
+                <button disabled={busy || (!prompt.trim() && !image)} className="flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"><ArrowUp size={14} /> Itérer</button>
+              </div>
+            </form>
           </aside>
           <article className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-emerald-300/25 bg-[rgba(3,14,10,.56)] backdrop-blur-[18px]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300/70">Aperçu résultat · {envelope?.type ?? 'ingénierie'}</div><h2 className="mt-1 text-lg font-bold">{artifact.kind === 'mechanism' ? artifact.project.name : artifact.kind === 'architecture' ? artifact.blueprint.name : 'Modèle généré'}</h2></div><div className="flex gap-2"><button type="button" onClick={() => setShowJson((v) => !v)} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40"><Code2 size={14} />{showJson ? 'Aperçu' : 'Voir JSON / Code'}</button><button type="button" onClick={exportResult} className="rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40">Exporter</button></div></div>
-            {showJson ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300/70">Aperçu résultat · {envelope?.type ?? 'ingénierie'}</div><h2 className="mt-1 text-lg font-bold">{artifact.kind === 'mechanism' ? artifact.project.name : artifact.kind === 'architecture' ? artifact.blueprint.name : 'Modèle généré'}</h2></div><button type="button" onClick={exportResult} className="rounded-xl border border-white/15 px-3 py-2 text-xs hover:border-emerald-300/40">Exporter</button></div>
+            <nav aria-label="Vues du résultat SI-Spark" className="flex flex-wrap gap-1.5 border-b border-white/10 px-4 py-3">
+              {([{ id: 'overview', label: artifact.kind === 'mechanism' ? 'Schéma cinématique ISO' : 'Aperçu' }, { id: 'structure', label: artifact.kind === 'mechanism' ? 'Graphe des liaisons' : 'Structure' }, { id: 'data', label: 'JSON / Code' }] as const).map((tab) => <button key={tab.id} type="button" onClick={() => setPreviewTab(tab.id)} aria-pressed={previewTab === tab.id} className={`rounded-lg border px-3 py-2 text-[11px] font-semibold transition ${previewTab === tab.id ? 'border-emerald-300/35 bg-emerald-400/10 text-emerald-100' : 'border-white/10 text-white/55 hover:border-white/25 hover:text-white/85'}`}>{tab.label}</button>)}
+            </nav>
+            {previewTab === 'data' ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : previewTab === 'structure' ? (
+              <div className="flex-1 overflow-auto p-4">
+                {artifact.kind === 'mechanism' ? <div className="space-y-4">
+                  <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Classes solides</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.solids.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Liaisons</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.joints.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Cycles estimés · γ = L − N + 1</div><div className="mt-1 text-xl font-bold text-emerald-200">{Math.max(0, artifact.project.joints.length - artifact.project.solids.length + 1)}</div></div></div>
+                  <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Solides / classes d’équivalence</h3><ul className="space-y-2">{artifact.project.solids.map((solid) => <li key={solid.id} className="flex items-start gap-2 rounded-lg bg-white/[.035] p-2 text-xs"><span className="shrink-0 rounded bg-emerald-400/10 px-1.5 py-0.5 font-mono text-emerald-200">{solid.id}</span><span><strong>{solid.name}</strong>{solid.role && <span className="block mt-0.5 text-white/50">{solid.role}</span>}</span>{solid.isGround && <span className="ml-auto text-[9px] uppercase tracking-wider text-amber-200">Bâti</span>}</li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Liaisons cinématiques</h3><ul className="space-y-2">{artifact.project.joints.map((joint) => <li key={joint.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><div className="flex items-center gap-2"><span className="rounded bg-amber-300/10 px-1.5 py-0.5 font-mono text-amber-100">{joint.id}</span><strong>{joint.name}</strong></div><div className="mt-1 text-white/50">{joint.solid1} ↔ {joint.solid2} · {joint.type}</div></li>)}</ul></section></div>
+                </div> : artifact.kind === 'architecture' ? <div className="grid gap-3 md:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Composants · {artifact.blueprint.nodes.length}</h3><ul className="space-y-2">{artifact.blueprint.nodes.map((node) => <li key={node.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><strong>{node.label}</strong><span className="block text-white/50">{node.kind} · {node.tech}</span></li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Flux · {artifact.blueprint.edges.length}</h3><ul className="space-y-2">{artifact.blueprint.edges.map((edge) => <li key={edge.id} className="rounded-lg bg-white/[.035] p-2 text-xs">{edge.from} → {edge.to}<span className="block text-white/50">{edge.protocol} · {edge.label}</span></li>)}</ul></section></div> : <pre className="overflow-auto rounded-xl bg-black/30 p-4 text-xs text-emerald-100">{prettyJson(artifact.data)}</pre>}
+              </div>
+            ) : (
               <div className="flex-1 overflow-auto p-4">
                 {artifact.kind === 'mechanism' ? <div className="overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#06110d]/80"><img alt="Schéma cinématique généré" className="h-auto w-full" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderEngineeringBlueprintSvg(artifact.project))}`} /></div> : artifact.kind === 'architecture' ? (
                   <div className="spark-workflow-preview overflow-hidden rounded-2xl border border-white/10 bg-[#060b12]">

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const CAD_MODIFIER_KINDS = ['mirror', 'array', 'bevel'] as const;
 export type CadModifierKind = (typeof CAD_MODIFIER_KINDS)[number];
-export type CadPrimitiveKind = 'box' | 'cylinder' | 'sphere' | 'mesh';
+export type CadPrimitiveKind = 'box' | 'cylinder' | 'sphere' | 'tube' | 'gear' | 'spring' | 'bracket' | 'belt' | 'mesh';
 export type CadViewTab = 'viewport' | 'drawing' | 'features' | 'diagnostics';
 export type CadShading = 'solid' | 'wireframe' | 'xray';
 
@@ -29,6 +29,14 @@ export interface CadPrimitiveParameters {
   depth: number;
   radius: number;
   segments: number;
+  innerRadius: number;
+  teeth: number;
+  moduleMm: number;
+  chamferMm: number;
+  pitchMm: number;
+  driveRadius: number;
+  drivenRadius: number;
+  centerDistance: number;
 }
 
 export interface CadObject {
@@ -78,7 +86,7 @@ export const CadModifierSchema = z.object({
 export const CadObjectSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(120),
-  kind: z.enum(['box', 'cylinder', 'sphere', 'mesh']),
+  kind: z.enum(['box', 'cylinder', 'sphere', 'tube', 'gear', 'spring', 'bracket', 'belt', 'mesh']),
   visible: z.boolean(),
   suppressed: z.boolean(),
   materialId: z.string().min(1),
@@ -95,6 +103,14 @@ export const CadObjectSchema = z.object({
     depth: z.number().positive(),
     radius: z.number().positive(),
     segments: z.number().int().min(8).max(128),
+    innerRadius: z.number().min(0).max(990).default(0),
+    teeth: z.number().int().min(6).max(120).default(20),
+    moduleMm: z.number().positive().max(20).default(2),
+    chamferMm: z.number().min(0).max(50).default(0),
+    pitchMm: z.number().positive().max(200).default(12),
+    driveRadius: z.number().positive().max(1000).default(22.5),
+    drivenRadius: z.number().positive().max(1000).default(140),
+    centerDistance: z.number().positive().max(2000).default(258.5),
   }),
   modifiers: z.array(CadModifierSchema),
   meshPositions: z.array(z.number().finite()).optional(),
@@ -138,6 +154,12 @@ export const CAD_MATERIALS = [
   { id: 'ss-304', name: 'Inox 304', densityKgM3: 8000, color: '#c1c9d4', metalness: 0.9, roughness: 0.21 },
   { id: 'cfrp', name: 'Carbone CFRP', densityKgM3: 1600, color: '#384554', metalness: 0.28, roughness: 0.32 },
   { id: 'abs', name: 'ABS technique', densityKgM3: 1040, color: '#d28b2c', metalness: 0.08, roughness: 0.38 },
+  { id: 'steel-s235', name: 'Acier S235JR', densityKgM3: 7850, color: '#8995a3', metalness: 0.82, roughness: 0.34 },
+  { id: 'steel-hardened', name: 'Acier trempé', densityKgM3: 7850, color: '#596777', metalness: 0.9, roughness: 0.22 },
+  { id: 'inox-316l', name: 'Inox 316L', densityKgM3: 8000, color: '#d7e0ea', metalness: 0.94, roughness: 0.16 },
+  { id: 'rubber', name: 'Caoutchouc / Élastomère', densityKgM3: 1150, color: '#222a33', metalness: 0.03, roughness: 0.78 },
+  { id: 'cast-concrete', name: 'Fonte / béton (hypothèse)', densityKgM3: 2100, color: '#6c7074', metalness: 0.14, roughness: 0.82 },
+  { id: 'copper', name: 'Cuivre', densityKgM3: 8960, color: '#bf754a', metalness: 0.88, roughness: 0.3 },
 ] as const;
 
 export function createBlankCadScene(name = 'Untitled CAD assembly'): CadScene {
@@ -164,7 +186,7 @@ export function createCadObject(kind: CadPrimitiveKind, name?: string): CadObjec
     color: defaultMaterial.color,
     densityKgM3: defaultMaterial.densityKgM3,
     transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
-    parameters: { width: 40, height: 24, depth: 30, radius: 16, segments: 32 },
+    parameters: { width: 40, height: 24, depth: 30, radius: 16, segments: 32, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 0, pitchMm: 12, driveRadius: 22.5, drivenRadius: 140, centerDistance: 258.5 },
     modifiers: [],
   };
 }

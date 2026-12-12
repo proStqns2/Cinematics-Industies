@@ -73,7 +73,6 @@ import { computeWorkerClusterMetrics } from '../../live/liveBridge';
 import type { SiSparkAgentId } from '../../extensions/schemas/siStudioSchemas';
 import { AGENT_MASCOT_SQUAD } from '../../types/liveWorkers';
 import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
-import { SanctumDoomIntroOverlay } from '../spark/SanctumDoomIntroOverlay';
 
 export type SparkStudioMode =
   | 'forge'
@@ -116,7 +115,7 @@ interface CinematicsSparkWorkshopProps {
     openBuilder?: boolean
   ) => void;
   onOpenSystemDesign?: (blueprint: SystemDesignBlueprint, dim: 'flow2d' | 'live3d') => void;
-  onOpenAdvancedModeling?: (tab: 'sicad' | 'ide3d') => void;
+  onOpenAdvancedModeling?: (tab: 'simlab' | 'ide3d') => void;
   onSaveToCloud: (project: MechaProject, isSpark: boolean) => Promise<void>;
   onLog: TelemetryEmitter;
   onNotify: (msg: string) => void;
@@ -154,21 +153,6 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   const [taskHistory, setTaskHistory] = useState<SparkTaskHistoryEntry[]>(() =>
     loadSparkTaskHistory()
   );
-  const [introPlaying, setIntroPlaying] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('si_spark_intro_auto_v1') !== '0';
-    } catch {
-      return true;
-    }
-  });
-  const [introAuto, setIntroAuto] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('si_spark_intro_auto_v1') !== '0';
-    } catch {
-      return true;
-    }
-  });
-  const [introReplayKey, setIntroReplayKey] = useState(0);
 
   const handleQuickApiPing = async () => {
     if (apiPingBusy) return;
@@ -411,14 +395,6 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   );
 
   return (
-    <>
-    {introPlaying && (
-      <SanctumDoomIntroOverlay
-        replayKey={introReplayKey}
-        onFinished={() => setIntroPlaying(false)}
-      />
-    )}
-    <div className={introPlaying ? 'invisible' : 'visible'}>
     <DoomSparkBackdrop
       defaultMode="balanced"
       defaultStyle="sanctum"
@@ -518,38 +494,16 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
             {/* Right compact backdrop & external PRO workspace bridge */}
             <div className="flex shrink-0 items-center gap-1.5 pl-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setIntroReplayKey((value) => value + 1);
-                  setIntroPlaying(true);
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-950/70 px-2.5 font-mono text-[10px] text-emerald-100"
-              >
-                <Play className="h-3 w-3" /> Rejouer l&apos;entrée DOOM
-              </button>
-              <label className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-[#071511]/90 px-2.5 font-mono text-[10px] text-emerald-100">
-                <input
-                  type="checkbox"
-                  checked={introAuto}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setIntroAuto(checked);
-                    window.localStorage.setItem('si_spark_intro_auto_v1', checked ? '1' : '0');
-                  }}
-                />
-                Intro Auto
-              </label>
               {onOpenAdvancedModeling && (
                 <button
                   type="button"
-                  onClick={() => onOpenAdvancedModeling('sicad')}
-                  aria-label="Ouvrir Advanced Modeling dans SI-CAD 3D"
-                  title="Ouvrir l'espace dédié Advanced Modeling PRO (SI-CAD & IDE Pro 3D)"
+                  onClick={() => onOpenAdvancedModeling('simlab')}
+                  aria-label="Ouvrir SI-SimLab"
+                  title="Ouvrir SI-SimLab · calcul scientifique"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#00F0FF]/40 bg-[#04141d]/85 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#00F0FF] transition hover:border-[#00F0FF]/80 hover:bg-[#00F0FF]/15 cursor-pointer"
                 >
                   <Box className="h-3 w-3" />
-                  <span className="hidden sm:inline">Advanced Modeling</span>
+                  <span className="hidden sm:inline">SI-SimLab</span>
                 </button>
               )}
               <select
@@ -1600,7 +1554,5 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
         </footer>
       </div>
     </DoomSparkBackdrop>
-    </div>
-    </>
   );
 };

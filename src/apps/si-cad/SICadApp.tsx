@@ -5,13 +5,16 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import {
   Activity, AlertTriangle, Box, Boxes, Check, ChevronDown, CircleHelp, Clipboard, Command, Component,
-  Download, Eye, EyeOff, FileDown, FilePlus2, FolderOpen, Gauge, Layers3, LoaderCircle, Minus, MousePointer2,
+  Download, Eye, EyeOff, FileDown, FilePlus2, FolderOpen, Gauge, Layers3, LoaderCircle, Minus, MousePointer2, ImagePlus, KeyRound,
   Plus, Redo2, Rotate3D, Ruler, Save, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Square, Trash2,
   Undo2, Upload, X,
 } from 'lucide-react';
 import { computeCadMetrics, createAsciiStl } from './analysis';
+import { buildCadAssemblyProposal, CadAssemblyProposalSchema, estimateCadAssemblyMass, type CadAssemblyProposal } from '../../core/cad/CadAiArchitect';
+import { buildTransientProviderHeaders, loadByokProviderTokens, saveByokProviderTokens } from '../../engine/freeLlmGateway';
 import { createDxfTopProjection, createSvgTopProjection } from './drawingExport';
 import { evaluateBooleanGeometry, generateObjectGeometry, terminateGeometryWorker } from './geometryClient';
 import {
@@ -142,6 +145,29 @@ function exportObj(objects: CadObject[], geometries: Map<string, Float32Array>):
   return lines.join('\n');
 }
 
+function buildSceneExportGroup(objects: CadObject[], geometries: Map<string, Float32Array>): THREE.Group {
+  const group = new THREE.Group();
+  for (const object of objects) {
+    const positions = geometries.get(object.id);
+    if (!positions || !object.visible || object.suppressed) continue;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.computeVertexNormals();
+    const materialSpec = CAD_MATERIALS.find((entry) => entry.id === object.materialId);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: object.color, metalness: materialSpec?.metalness ?? 0.65, roughness: materialSpec?.roughness ?? 0.3 }));
+    mesh.name = object.name;
+    mesh.position.set(...object.transform.position);
+    mesh.rotation.set(...object.transform.rotation.map((value) => THREE.MathUtils.degToRad(value)) as [number, number, number]);
+    mesh.scale.set(...object.transform.scale);
+    group.add(mesh);
+  }
+  return group;
+}
+
+function primitiveCount(proposal: CadAssemblyProposal): number {
+  return proposal.operations.filter((operation) => operation.op === 'ADD_PRIMITIVE').length;
+}
+
 export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }) => {
   const storageKey = `${STORAGE_KEY}:${userId ?? 'local'}`;
   const [scene, setScene] = useState<CadScene>(() => loadInitialScene(storageKey));
@@ -162,6 +188,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   const [snapStep, setSnapStep] = useState(1);
   const [cursorPosition, setCursorPosition] = useState<[number, number, number]>([0, 0, 0]);
   const [viewToken, setViewToken] = useState<{ view: 'iso' | 'front' | 'right' | 'top'; sequence: number }>({ view: 'iso', sequence: 0 });
+  const [fitSequence, setFitSequence] = useState(0);
   const [past, setPast] = useState<CadScene[]>([]);
   const [future, setFuture] = useState<CadScene[]>([]);
   const [status, setStatus] = useState('Prêt · aucune géométrie dans la scène');
@@ -170,6 +197,13 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiResponse, setAiResponse] = useState<CopilotResponse | null>(null);
+  const [assemblyProposal, setAssemblyProposal] = useState<CadAssemblyProposal | null>(null);
+  const [autoBuild, setAutoBuild] = useState(false);
+  const [aiEngine, setAiEngine] = useState<'auto' | 'huggingface' | 'trellis' | 'multi'>('auto');
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [providerKeys, setProviderKeys] = useState<Record<string, string>>({});
+  const [keyTestStatus, setKeyTestStatus] = useState('');
+  const [aiImage, setAiImage] = useState<File | null>(null);
   const [booleanTarget, setBooleanTarget] = useState('');
   const [projectName, setProjectName] = useState(scene.name);
   const [lastOperation, setLastOperation] = useState('');
@@ -180,6 +214,8 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   const selected = scene.objects.find((object) => object.id === selectedId) ?? null;
   const metrics = useMemo(() => computeCadMetrics(scene.objects, geometries), [scene.objects, geometries]);
   const geometrySignature = useMemo(() => JSON.stringify(scene.objects.map(({ id, kind, parameters, modifiers, meshPositions }) => ({ id, kind, parameters, modifiers, meshPositions }))), [scene.objects]);
+
+  useEffect(() => { void loadByokProviderTokens().then(setProviderKeys).catch(() => setProviderKeys({})); }, []);
 
   const saveHistory = useCallback((snapshot: CadScene) => {
     setPast((items) => [...items.slice(-39), snapshot]);
@@ -384,8 +420,11 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   };
 
   const exportStl = () => {
-    downloadBlob(new Blob([createAsciiStl(scene.objects, geometries, scene.name)], { type: 'model/stl' }), `${scene.name.replace(/\s+/g, '-')}.stl`);
-    setStatus('STL ASCII exporté depuis les triangles présents dans la scène.');
+    const group = buildSceneExportGroup(scene.objects, geometries);
+    const result = new STLExporter().parse(group, { binary: true });
+    const blob = result instanceof DataView ? new Blob([result], { type: 'model/stl' }) : new Blob([result], { type: 'model/stl' });
+    downloadBlob(blob, `${scene.name.replace(/\s+/g, '-')}.stl`);
+    setStatus('STL binaire exporté depuis les triangles présents dans la scène.');
   };
 
   const exportObjFile = () => {
@@ -408,25 +447,44 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
   };
 
   const exportGlb = () => {
-    const group = new THREE.Group();
-    for (const object of scene.objects) {
-      const positions = geometries.get(object.id);
-      if (!positions || !object.visible || object.suppressed) continue;
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geometry.computeVertexNormals();
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: object.color, metalness: 0.65, roughness: 0.3 }));
-      mesh.name = object.name;
-      mesh.position.set(...object.transform.position);
-      mesh.rotation.set(...object.transform.rotation.map((value) => THREE.MathUtils.degToRad(value)) as [number, number, number]);
-      mesh.scale.set(...object.transform.scale);
-      group.add(mesh);
-    }
+    const group = buildSceneExportGroup(scene.objects, geometries);
     new GLTFExporter().parse(group, (result) => {
       const blob = result instanceof ArrayBuffer ? new Blob([result], { type: 'model/gltf-binary' }) : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' });
       downloadBlob(blob, `${scene.name.replace(/\s+/g, '-')}.glb`);
       setStatus('GLB généré depuis les maillages évalués.');
     }, (error) => setStatus(`GLB export failed · ${error.message}`), { binary: true });
+  };
+
+  const exportServerFormat = async (format: 'step_ap214' | 'cadquery_py') => {
+    try {
+      const headers = await buildTransientProviderHeaders();
+      const response = await fetch('/api/v1/si-cad/export-step', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ assemblyName: scene.name, format, parts: scene.objects.filter((object) => !object.suppressed).map((object) => ({
+          id: object.id, name: object.name,
+          kind: object.kind === 'gear' ? 'spur_gear' : object.kind === 'tube' ? 'tube_bore' : object.kind === 'bracket' ? 'bracket_l' : object.kind === 'sphere' || object.kind === 'spring' || object.kind === 'mesh' ? 'csg_result' : object.kind === 'cylinder' ? 'cylinder_shaft' : 'extrude_box',
+          materialId: object.materialId === 'steel-s235' ? 'steel_s235' : object.materialId === 'steel-hardened' ? 'steel_42crmo4' : object.materialId === 'inox-316l' ? 'inox_316l' : object.materialId === 'ti-6al-4v' ? 'titanium_ti6al4v' : object.materialId === 'rubber' ? 'abs_polymer' : object.materialId === 'copper' ? 'brass_cuzn39' : object.materialId === 'cast-concrete' ? 'steel_s235' : 'alu_6061',
+          densityKgM3: object.densityKgM3, position: object.transform.position, rotationDeg: object.transform.rotation,
+          dimensions: { width: object.parameters.width, height: object.parameters.height, depth: object.parameters.depth, radius: object.parameters.radius, innerRadius: object.parameters.innerRadius, teeth: object.parameters.teeth, moduleMm: object.parameters.moduleMm, chamferMm: object.parameters.chamferMm, boltCount: 0 },
+        })) }), signal: AbortSignal.timeout(30_000),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok || typeof result.content !== 'string') throw new Error(result.error || `Export HTTP ${response.status}`);
+      downloadBlob(new Blob([result.content], { type: result.mimeType || 'application/step' }), result.filename || `${scene.name}.${format === 'step_ap214' ? 'step' : 'py'}`);
+      setStatus(`Export ${format === 'step_ap214' ? 'STEP AP214' : 'CadQuery Python'} généré pour ${scene.objects.length} pièce(s).`);
+    } catch (error) { setStatus(error instanceof Error ? `Export indisponible · ${error.message}` : 'Export serveur indisponible.'); }
+  };
+
+  const exportBomCsv = () => {
+    const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+    const rows: Array<Array<string | number>> = [['Name', 'Kind', 'Material', 'Count', 'Volume_cm3', 'Mass_kg', 'Position_X_mm', 'Position_Y_mm', 'Position_Z_mm']];
+    for (const object of scene.objects.filter((item) => item.visible && !item.suppressed)) {
+      const report = computeCadMetrics([object], geometries);
+      rows.push([object.name, object.kind, CAD_MATERIALS.find((material) => material.id === object.materialId)?.name ?? object.materialId, 1, (report.volumeMm3 / 1000).toFixed(3), report.massKg.toFixed(5), ...object.transform.position.map((value) => value.toFixed(2))]);
+    }
+    rows.push(['TOTAL', '', '', scene.objects.filter((item) => item.visible && !item.suppressed).length, (metrics.volumeMm3 / 1000).toFixed(3), metrics.massKg.toFixed(5), ...metrics.centerOfMassMm.map((value) => value.toFixed(2))]);
+    downloadBlob(new Blob([rows.map((row) => row.map(escape).join(';')).join('\\r\\n')], { type: 'text/csv;charset=utf-8' }), `${scene.name.replace(/\\s+/g, '-')}-bom.csv`);
+    setStatus('BOM CSV exportée depuis les géométries et densités courantes.');
   };
 
   const importFile = async (file: File) => {
@@ -450,43 +508,222 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
     finally { if (importRef.current) importRef.current.value = ''; }
   };
 
-  const constructWithCopilot = async () => {
-    if (aiPrompt.trim().length < 2) return;
-    if (aiMode === 'audit' && scene.objects.length === 0) { setStatus('Audit impossible · la scène ne contient aucun maillage.'); return; }
-    setAiBusy(true); setAiResponse(null);
+  const applyAssemblyProposal = async (untrustedProposal: CadAssemblyProposal) => {
+    const proposal = CadAssemblyProposalSchema.parse(untrustedProposal);
+    const primitiveOps = proposal.operations.filter((operation) => operation.op === 'ADD_PRIMITIVE');
+    const constraints = proposal.operations.filter((operation) => operation.op === 'ADD_CONSTRAINT');
+    const materialFor = (label: string) => {
+      if (label.startsWith('Aluminium')) return 'al-6061';
+      if (label.startsWith('Inox')) return 'inox-316l';
+      if (label.startsWith('Titane')) return 'ti-6al-4v';
+      if (label.startsWith('ABS')) return 'abs';
+      if (label.startsWith('Caoutchouc')) return 'rubber';
+      if (label.startsWith('Cuivre')) return 'copper';
+      if (label.startsWith('Fonte')) return 'cast-concrete';
+      if (label.includes('trempé')) return 'steel-hardened';
+      return 'steel-s235';
+    };
+    const kindFor = (kind: string): CadObject['kind'] => ({
+      box: 'box', chamfered_box: 'box', cylinder: 'cylinder', hollow_tube: 'tube', spur_gear: 'gear',
+      flange_iso: 'tube', l_bracket: 'bracket', spring_helix: 'spring', belt_loop: 'belt', sphere: 'sphere',
+    } as Record<string, CadObject['kind']>)[kind] ?? 'box';
+    const objects = primitiveOps.map((operation) => {
+      const object = createCadObject(kindFor(operation.kind), operation.name);
+      const dimensions = operation.dimensions;
+      Object.assign(object.parameters, {
+        width: dimensions.width ?? object.parameters.width,
+        height: dimensions.height ?? object.parameters.height,
+        depth: dimensions.depth ?? object.parameters.depth,
+        radius: dimensions.radius ?? object.parameters.radius,
+        innerRadius: dimensions.innerRadius ?? 0,
+        teeth: dimensions.teeth ?? 20,
+        moduleMm: dimensions.module ?? 2,
+        chamferMm: operation.kind === 'chamfered_box' ? 1.5 : 0,
+        pitchMm: dimensions.pitchMm ?? 12,
+        driveRadius: dimensions.driveRadius ?? 22.5,
+        drivenRadius: dimensions.drivenRadius ?? 140,
+        centerDistance: dimensions.centerDistance ?? 258.5,
+      });
+      const materialId = materialFor(operation.material);
+      const material = CAD_MATERIALS.find((entry) => entry.id === materialId) ?? CAD_MATERIALS[0];
+      object.materialId = material.id;
+      object.color = operation.color || material.color;
+      object.densityKgM3 = operation.densityKgM3;
+      object.transform.position = [...operation.position];
+      object.transform.rotation = [...operation.rotation];
+      return object;
+    });
+    if (objects.length < 2) { setStatus('La proposition ne contient pas assez de pièces exécutables.'); return; }
+    const constraintNote = constraints.length ? ` · ${constraints.length} contraintes de montage proposées (à résoudre/valider)` : '';
+    commitScene('Build AI CAD assembly', (current) => ({ ...current, name: proposal.name, objects: [...current.objects, ...objects] }), objects[0].id, `${objects.length} pièces paramétriques${constraintNote}`);
+    setProjectName(proposal.name);
+    setSelectedId(objects[0].id);
+    setFitSequence((value) => value + 1);
+    setTab('viewport');
+    const byProposalId = new Map(primitiveOps.map((operation, index) => [operation.id, objects[index]]));
+    for (const operation of proposal.operations) {
+      if (operation.op === 'CSG_BOOLEAN') {
+        const target = byProposalId.get(operation.targetId); const tool = byProposalId.get(operation.toolId);
+        if (!target || !tool) continue;
+        try {
+          const [rawA, rawB] = await Promise.all([generateObjectGeometry(target), generateObjectGeometry(tool)]);
+          const result = await evaluateBooleanGeometry(meshWorldPositions(target, rawA), meshWorldPositions(tool, rawB), operation.operation.toLowerCase() as BooleanKind);
+          if (result.length < 9) throw new Error('Le résultat CSG est vide.');
+          const baked: CadObject = { ...target, kind: 'mesh', name: `${target.name} · ${operation.operation} ${tool.name}`, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, modifiers: [], meshPositions: Array.from(result) };
+          commitScene(`AI CSG ${operation.operation}`, (current) => ({ ...current, objects: current.objects.map((object) => object.id === target.id ? baked : object).filter((object) => object.id !== tool.id) }), target.id, `${result.length / 9} triangles · boolean mesh réel`);
+          byProposalId.set(operation.targetId, baked);
+          byProposalId.delete(operation.toolId);
+        } catch (error) { setStatus(`Assemblage construit; opération CSG ignorée (${error instanceof Error ? error.message : 'erreur géométrique'}).`); }
+      } else if (operation.op === 'IMPORT_GLB_MESH' && operation.glbBase64) {
+        try {
+          const bytes = Uint8Array.from(atob(operation.glbBase64), (character) => character.charCodeAt(0));
+          const positions = await importMeshFile(new File([bytes], `${operation.partId}.glb`, { type: 'model/gltf-binary' }));
+          const mesh = createCadObject('mesh', operation.partId); mesh.meshPositions = Array.from(positions); mesh.parameters.width = 1; mesh.parameters.height = 1; mesh.parameters.depth = 1;
+          commitScene('Import AI generated GLB', (current) => ({ ...current, objects: [...current.objects, mesh] }), mesh.id, `${positions.length / 9} triangles · GLB source`);
+        } catch (error) { setStatus(`Assemblage construit; import GLB non exploitable (${error instanceof Error ? error.message : 'erreur de maillage'}).`); }
+      }
+    }
+    setFitSequence((value) => value + 1);
+    setStatus(`Assemblage ${proposal.name} construit · ${objects.length} pièces${constraintNote} · maillages évalués localement.`);
+  };
+
+  const providerKeysHeader = () => JSON.stringify(Object.entries(providerKeys).filter(([provider, key]) => ['huggingface', 'gemini', 'openrouter', 'groq', 'openai'].includes(provider) && key.trim()).map(([provider, key]) => ({ provider, key: key.trim() })));
+
+  const testProviderKeys = async (provider: 'huggingface' | 'gemini' | 'openrouter' | 'groq' | 'openai') => {
+    setKeyTestStatus(`Test ${provider}…`);
     try {
-      const auditObjects = selected ? [selected] : scene.objects;
+      await saveByokProviderTokens(providerKeys);
+      const headers = await buildTransientProviderHeaders();
+      if (provider === 'huggingface') {
+        const response = await fetch('/api/v1/hf/whoami', { method: 'POST', headers: { ...headers, 'X-HF-Token': providerKeys.huggingface ?? '', 'X-Provider-Keys': providerKeysHeader() } });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body.ok) throw new Error(body.error || `HTTP ${response.status}`);
+        setKeyTestStatus(`HF actif · compte ${body.username}`);
+      } else {
+        const response = await fetch('/api/v1/llm/route', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...headers, 'X-Provider-Keys': providerKeysHeader() },
+          body: JSON.stringify({ systemInstruction: 'Reply with strict JSON.', userPrompt: 'Return {"status":"ok"}.', preferredProvider: provider, expectJson: true }),
+          signal: AbortSignal.timeout(25_000),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body.ok) throw new Error(body.error || `HTTP ${response.status}`);
+        setKeyTestStatus(`${body.providerName ?? provider} actif · ${body.model ?? ''}`);
+      }
+    } catch (error) { setKeyTestStatus(error instanceof Error ? error.message : 'Test fournisseur indisponible.'); }
+  };
+
+  const tryTrellisImage = async (query: string) => {
+    if (!aiImage) return false;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader(); reader.onload = () => resolve(String(reader.result ?? '')); reader.onerror = () => reject(new Error('Lecture du croquis impossible.')); reader.readAsDataURL(aiImage);
+    });
+    const headers = await buildTransientProviderHeaders();
+    const response = await fetch('/api/v1/hf/trellis', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...headers, 'X-Provider-Keys': providerKeysHeader() },
+      body: JSON.stringify({ prompt: query, imageDataUrl: dataUrl }), signal: AbortSignal.timeout(120_000),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body.ok) { setStatus(`TRELLIS indisponible : ${body.error || `HTTP ${response.status}`}. Aucun maillage n’a été simulé.`); return false; }
+    const encoded = typeof body.glbBase64 === 'string' ? body.glbBase64 : typeof body.meshBase64 === 'string' ? body.meshBase64 : '';
+    if (!encoded) { setStatus('Le worker TRELLIS n’a pas renvoyé de GLB exploitable; aucun maillage de substitution n’a été créé.'); return false; }
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    const file = new File([bytes], 'trellis-generated.glb', { type: 'model/gltf-binary' });
+    const positions = await importMeshFile(file);
+    const object = createCadObject('mesh', 'Maillage généré · TRELLIS.2');
+    object.meshPositions = Array.from(positions); object.parameters.width = 1; object.parameters.height = 1; object.parameters.depth = 1;
+    commitScene('Import TRELLIS 3D mesh', (current) => ({ ...current, name: `${query.slice(0, 80)} · TRELLIS`, objects: [...current.objects, object] }), object.id, `${positions.length / 9} triangles · source worker HF`);
+    setSelectedId(object.id); setFitSequence((value) => value + 1); setTab('viewport'); setStatus('Maillage GLB réel reçu du worker TRELLIS.');
+    return true;
+  };
+
+  const constructWithCopilot = async () => {
+    const query = aiPrompt.trim() || (aiMode === 'audit' ? 'Auditer la géométrie présente et signaler les risques mesurés.' : '');
+    if (!query && aiMode === 'construct') return;
+    if (aiMode === 'audit' && scene.objects.length === 0) {
+      setAiResponse(CadCopilotResponseSchema.parse({ ok: true, mode: 'deterministic-fallback', provider: 'audit local', data: { summary: 'La scène est vide : ajoutez ou générez des pièces avant de lancer un audit.', confirmedFacts: [], assumptions: [], warnings: ['Aucune géométrie à mesurer.'], proposedOperations: [] } }));
+      setStatus('Audit local · scène vide; aucun appel fournisseur nécessaire.'); return;
+    }
+    setAiBusy(true); setAiResponse(null); setAssemblyProposal(null);
+    try {
+      if (aiMode === 'construct') {
+        let trellisWarning = '';
+        if (aiEngine === 'trellis' && aiImage) {
+          try { if (await tryTrellisImage(query)) return; trellisWarning = 'Le worker TRELLIS n’a pas renvoyé un GLB; l’image n’a pas été interprétée par le synthétiseur local.'; }
+          catch (error) { trellisWarning = error instanceof Error ? `Inférence TRELLIS indisponible (${error.message}); l’image n’a pas été interprétée localement.` : 'Inférence TRELLIS indisponible; l’image n’a pas été interprétée localement.'; }
+        }
+        const proposal = buildCadAssemblyProposal(query);
+        if (trellisWarning) proposal.warnings.unshift(trellisWarning);
+        setAssemblyProposal(proposal);
+        let result: CopilotResponse | null = null;
+        try {
+          const headers = await buildTransientProviderHeaders();
+          const imagePayload = aiImage ? await new Promise<{ imageBase64: string; imageMimeType: string }>((resolve, reject) => {
+            const reader = new FileReader(); reader.onload = () => { const data = String(reader.result ?? ''); resolve({ imageBase64: data.split(',')[1] ?? '', imageMimeType: aiImage.type }); }; reader.onerror = () => reject(new Error('Lecture de l’image impossible.')); reader.readAsDataURL(aiImage);
+          }) : {};
+          const response = await fetch('/api/v1/si-cad/copilot', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', ...headers, 'X-Provider-Keys': providerKeysHeader() },
+            body: JSON.stringify({ prompt: query, assemblyName: proposal.name, parts: [], mates: [], providerPreference: aiEngine === 'huggingface' ? 'huggingface' : 'auto', ...imagePayload }),
+            signal: AbortSignal.timeout(25_000),
+          });
+          const json = await response.json();
+          const parsed = CadCopilotResponseSchema.safeParse(json);
+          if (response.ok && parsed.success) result = parsed.data;
+        } catch { /* Provider unavailable: the checked local semantic proposal still works. */ }
+        result ??= CadCopilotResponseSchema.parse({ ok: true, mode: 'deterministic-fallback', provider: 'local semantic CAD', data: { summary: `Assemblage paramétrique local préparé : ${primitiveCount(proposal)} pièces adaptées au domaine « ${proposal.name} ».`, confirmedFacts: [], assumptions: proposal.assumptions, warnings: proposal.warnings, proposedOperations: [] } });
+        if (trellisWarning) result = CadCopilotResponseSchema.parse({ ...result, data: { ...result.data, warnings: [...(result.data.warnings ?? []), trellisWarning].slice(0, 10) } });
+        setAiResponse(result);
+        setStatus(result.mode === 'live-ai' ? `Proposition fournisseur ${result.provider ?? ''} reçue; assemblage multi-pièces paramétrique prêt pour application.` : `Synthèse sémantique locale · ${primitiveCount(proposal)} pièces paramétriques prêtes · hypothèses affichées.`);
+        if (autoBuild) void applyAssemblyProposal(proposal);
+        return;
+      }
+
+      const auditObjects = selected ? [selected] : scene.objects.filter((object) => object.visible && !object.suppressed);
       const auditGeometries = new Map(auditObjects.flatMap((object) => geometries.has(object.id) ? [[object.id, geometries.get(object.id)!] as const] : []));
       const auditMetrics = computeCadMetrics(auditObjects, auditGeometries);
-      const auditContext = aiMode === 'audit' ? `\n\nGéométrie mesurée localement (pas une preuve formelle) : ${JSON.stringify({ scope: selected ? 'selected-object' : 'entire-scene', mesh: auditMetrics, objects: auditObjects.map((object) => ({ name: object.name, kind: object.kind, material: object.materialId, densityKgM3: object.densityKgM3, modifiers: object.modifiers.map((modifier) => ({ kind: modifier.kind, enabled: modifier.enabled })), triangles: (geometries.get(object.id)?.length ?? 0) / 9 })) })}. Propose uniquement des recommandations compatibles avec ces mesures; ne prétends pas que des faces invisibles ont été examinées.` : '';
-      const response = await fetch('/api/v1/si-cad/copilot', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: `${aiPrompt.trim()}${auditContext}`, assemblyName: scene.name, parts: [], mates: [], providerPreference: 'auto' }),
-      });
-      const json = await response.json();
-      const parsed = CadCopilotResponseSchema.safeParse(json);
-      if (!response.ok || !parsed.success) throw new Error(`Copilot API/schema ${response.status}`);
-      setAiResponse(parsed.data);
-      setStatus(json.mode === 'live-ai' ? `${aiMode === 'audit' ? 'Audit' : 'Construct'} IA serveur · ${json.provider ?? 'provider'} · propositions à valider` : `Mode déterministe local · ${aiMode === 'audit' ? 'mesures envoyées au service' : 'propositions non exécutées'}`);
-    } catch (error) { setStatus(error instanceof Error ? error.message : 'Copilot indisponible.'); }
-    finally { setAiBusy(false); }
+      const boundsFor = (object: CadObject) => {
+        const positions = geometries.get(object.id); const bounds = new THREE.Box3();
+        if (!positions) return bounds;
+        const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...object.transform.position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...object.transform.rotation.map((value) => THREE.MathUtils.degToRad(value)) as [number, number, number])), new THREE.Vector3(...object.transform.scale));
+        for (let i = 0; i < positions.length; i += 9) for (const offset of [0, 3, 6]) bounds.expandByPoint(new THREE.Vector3().fromArray(positions, i + offset).applyMatrix4(matrix));
+        return bounds;
+      };
+      const collisions: Array<{ partA: string; partB: string; overlapMm: number[] }> = [];
+      if (!selected) for (let i = 0; i < auditObjects.length; i += 1) for (let j = i + 1; j < auditObjects.length; j += 1) {
+        const a = boundsFor(auditObjects[i]); const b = boundsFor(auditObjects[j]);
+        if (!a.isEmpty() && !b.isEmpty() && a.intersectsBox(b)) { const overlap = a.clone().intersect(b).getSize(new THREE.Vector3()); collisions.push({ partA: auditObjects[i].name, partB: auditObjects[j].name, overlapMm: overlap.toArray().map((value) => Number(value.toFixed(2))) }); }
+      }
+      const auditFacts = [`Mesures du maillage visible (${selected ? 'pièce sélectionnée' : 'scène'}): volume ${format(auditMetrics.volumeMm3 / 1000)} cm³, masse ${format(auditMetrics.massKg, 4)} kg, centre de gravité ${auditMetrics.centerOfMassMm.map((value) => format(value, 2)).join(', ')} mm, tenseur d’inertie ${JSON.stringify(auditMetrics.inertiaTensorKgMm2)} kg·mm².`, `${collisions.length} chevauchement(s) de boîtes englobantes (AABB) détecté(s); un chevauchement AABB est un candidat, pas une preuve triangle-triangle.`];
+      const context = `\n\nFaits géométriques mesurés localement (ne pas surinterpréter) : ${JSON.stringify({ scope: selected ? 'selected-object' : 'entire-visible-scene', metrics: auditMetrics, objects: auditObjects.map((object) => ({ id: object.id, name: object.name, kind: object.kind, material: object.materialId, triangles: (geometries.get(object.id)?.length ?? 0) / 9 })), aabbCandidates: collisions })}. L’AABB est un filtre large; ne prétends pas avoir effectué une intersection exacte triangles/solides.`;
+      let audited: CopilotResponse | null = null;
+      try {
+        const headers = await buildTransientProviderHeaders();
+        const response = await fetch('/api/v1/si-cad/copilot', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers, 'X-Provider-Keys': providerKeysHeader() }, body: JSON.stringify({ prompt: `${query}${context}`, assemblyName: scene.name, parts: [], mates: [], providerPreference: aiEngine === 'huggingface' ? 'huggingface' : 'auto' }), signal: AbortSignal.timeout(25_000) });
+        const json = await response.json(); const parsed = CadCopilotResponseSchema.safeParse(json); if (response.ok && parsed.success) audited = parsed.data;
+      } catch { /* local measured audit remains available */ }
+      audited ??= CadCopilotResponseSchema.parse({ ok: true, mode: 'deterministic-fallback', provider: 'audit local', data: { summary: `Audit géométrique local terminé sur ${auditObjects.length} pièce(s). Les volumes et propriétés de masse sont intégrés à partir des triangles actuellement chargés.`, confirmedFacts: auditFacts, assumptions: ['Volume exact uniquement si le maillage est fermé, orienté et sans auto-intersection.'], warnings: collisions.length ? collisions.slice(0, 10).map((hit) => `Candidat de collision AABB : ${hit.partA} / ${hit.partB}, chevauchement ${hit.overlapMm.join(' × ')} mm; inspection triangle/CSG requise.`) : ['Aucune collision AABB détectée; cela ne prouve pas l’absence de collision triangle-triangle.'], proposedOperations: [] } });
+      audited = CadCopilotResponseSchema.parse({ ...audited, data: { ...audited.data, confirmedFacts: [...auditFacts, ...audited.data.confirmedFacts].slice(0, 10), warnings: [...(audited.data.warnings ?? []), ...(collisions.length ? ['Les intersections rapportées sont des candidats AABB; elles doivent être inspectées avant correction.'] : [])].slice(0, 10) } });
+      setAiResponse(audited);
+      setStatus(`Audit local exécuté · ${auditObjects.length} pièce(s) · ${collisions.length} candidat(s) de chevauchement AABB · les volumes/inerties proviennent des triangles chargés.`);
+    } finally { setAiBusy(false); }
   };
 
   const applyProposal = (proposal: OperationProposal) => {
-    if (proposal.tool !== 'add_part') { setStatus('Cette proposition ne correspond pas à un opérateur pris en charge par ce workbench.'); return; }
     const payload = proposal.payload;
-    const kind = payload.kind === 'cylinder_shaft' ? 'cylinder' : payload.kind === 'extrude_box' ? 'box' : null;
-    if (!kind) { setStatus(`« ${String(payload.kind ?? 'forme non spécifiée')} » : génération non prise en charge, aucune géométrie n’a été modifiée.`); return; }
+    const kind = payload.kind === 'cylinder_shaft' ? 'cylinder' : payload.kind === 'extrude_box' ? 'box' : payload.kind === 'spur_gear' ? 'gear' : payload.kind === 'tube_bore' ? 'tube' : 'box';
     const dimensions = typeof payload.dimensions === 'object' && payload.dimensions ? payload.dimensions as Record<string, unknown> : {};
     const object = createCadObject(kind, proposal.title);
     object.parameters.width = Number(dimensions.width) || object.parameters.width;
     object.parameters.height = Number(dimensions.height) || object.parameters.height;
     object.parameters.depth = Number(dimensions.depth) || object.parameters.depth;
     object.parameters.radius = Number(dimensions.radius) || object.parameters.radius;
+    object.parameters.innerRadius = Number(dimensions.innerRadius) || object.parameters.innerRadius;
+    object.parameters.teeth = Number(dimensions.teeth) || object.parameters.teeth;
+    object.parameters.moduleMm = Number(dimensions.moduleMm) || object.parameters.moduleMm;
     const position = Array.isArray(payload.position) ? payload.position : [scene.objects.length * 10, 0, 0];
     object.transform.position = [Number(position[0]) || 0, Number(position[1]) || 0, Number(position[2]) || 0];
     commitScene('Apply approved AI primitive', (current) => ({ ...current, objects: [...current.objects, object] }), object.id, 'server proposal · geometry evaluated locally');
     setSelectedId(object.id);
+    setFitSequence((value) => value + 1);
   };
 
   const toggleVisibility = (object: CadObject) => setVisibility(object, !object.visible);
@@ -548,9 +785,12 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
           <button className="sicad-primary-button" onClick={saveNative}><Save size={14} /> Export <ChevronDown size={13} /></button>
           <div className="sicad-export-menu">
             <button onClick={saveNative}><FileDown size={14} /> Native .sicad.json</button>
-            <button onClick={exportStl}><Download size={14} /> STL mesh</button>
+            <button onClick={exportStl}><Download size={14} /> STL binary mesh</button>
             <button onClick={exportObjFile}><Download size={14} /> OBJ mesh</button>
             <button onClick={exportGlb}><Download size={14} /> GLB scene</button>
+            <button onClick={() => void exportServerFormat('step_ap214')}><Download size={14} /> STEP AP214</button>
+            <button onClick={() => void exportServerFormat('cadquery_py')}><FileDown size={14} /> CadQuery .py</button>
+            <button onClick={exportBomCsv}><FileDown size={14} /> BOM · CSV</button>
             <button onClick={exportSvgDrawing}><Download size={14} /> SVG · top projection</button>
             <button onClick={exportDxfDrawing}><Download size={14} /> DXF R12 · top projection</button>
           </div>
@@ -596,7 +836,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
                 objects={scene.objects} geometries={geometries} selectedId={selectedId} shading={shading}
                 transformMode={transformMode} onSelect={setSelectedId} onTransformStart={handleTransformStart}
                 onTransformChange={handleTransformChange} onTransformEnd={handleTransformEnd} onCursorPosition={handleCursorPosition}
-                snapEnabled={snap} snapStep={snapStep} viewToken={viewToken}
+                snapEnabled={snap} snapStep={snapStep} viewToken={viewToken} fitToken={fitSequence}
               />
               <div className="sicad-viewport-hud sicad-view-cube">
                 <span>VIEW</span>
@@ -622,7 +862,11 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
         <aside className="sicad-right-panel">
           {aiOpen ? <AiDock
             mode={aiMode} onModeChange={setAiMode} prompt={aiPrompt} onPromptChange={setAiPrompt} busy={aiBusy} response={aiResponse}
-            onRun={() => void constructWithCopilot()} onApply={applyProposal} onClose={() => setAiOpen(false)}
+            assembly={assemblyProposal} autoBuild={autoBuild} onAutoBuildChange={setAutoBuild} engine={aiEngine} onEngineChange={setAiEngine}
+            keys={providerKeys} onKeyChange={(provider, value) => setProviderKeys((current) => ({ ...current, [provider]: value }))}
+            keyTestStatus={keyTestStatus} onTestKeys={(provider) => void testProviderKeys(provider)}
+            onSaveKeys={() => { void saveByokProviderTokens(providerKeys).then(() => setKeyTestStatus('Coffre AES-GCM enregistré pour cette session.')).catch(() => setKeyTestStatus('Enregistrement du coffre impossible dans ce navigateur.')); }}
+            image={aiImage} onImage={setAiImage} onRun={() => void constructWithCopilot()} onBuild={() => { if (assemblyProposal) void applyAssemblyProposal(assemblyProposal); }} onClose={() => setAiOpen(false)}
           /> : <>
             <div className="sicad-panel-heading"><span>INSPECTOR</span><Settings2 size={14} /></div>
             {selected ? <>
@@ -694,19 +938,31 @@ function Diagnostics({ report }: { report: ReturnType<typeof computeCadMetrics> 
   return <div className="sicad-diagnostics-view"><div className="sicad-feature-heading"><div><span>GEOMETRY AUDIT</span><h2>Mesh & mass properties</h2></div><span className={`sicad-audit-badge ${report.isClosedTriangleSoup ? 'pass' : 'warn'}`}>{report.isClosedTriangleSoup ? 'CLOSED MESH' : 'CHECK MESH'}</span></div><div className="sicad-metrics-table">{rows.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><div className="sicad-analysis-note"><ShieldCheck size={15} /><span>Volume, centre de masse et tenseur d’inertie sont intégrés sur le maillage triangulé transformé. Le calcul suppose un mesh fermé et orienté; ce n’est pas une analyse FEA.</span></div></div>;
 }
 
-function AiDock({ mode, onModeChange, prompt, onPromptChange, busy, response, onRun, onApply, onClose }: {
+function AiDock({ mode, onModeChange, prompt, onPromptChange, busy, response, assembly, autoBuild, onAutoBuildChange, engine, onEngineChange, keys, onKeyChange, keyTestStatus, onTestKeys, onSaveKeys, image, onImage, onRun, onBuild, onClose }: {
   mode: AiMode; onModeChange: (mode: AiMode) => void; prompt: string; onPromptChange: (value: string) => void; busy: boolean; response: CopilotResponse | null;
-  onRun: () => void; onApply: (proposal: OperationProposal) => void; onClose: () => void;
+  assembly: CadAssemblyProposal | null; autoBuild: boolean; onAutoBuildChange: (value: boolean) => void;
+  engine: 'auto' | 'huggingface' | 'trellis' | 'multi'; onEngineChange: (value: 'auto' | 'huggingface' | 'trellis' | 'multi') => void;
+  keys: Record<string, string>; onKeyChange: (provider: string, value: string) => void; keyTestStatus: string;
+  onTestKeys: (provider: 'huggingface' | 'gemini' | 'openrouter' | 'groq' | 'openai') => void; onSaveKeys: () => void;
+  image: File | null; onImage: (file: File | null) => void; onRun: () => void; onBuild: () => void; onClose: () => void;
 }) {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const secretProviders = [
+    ['huggingface', 'HF_TOKEN'], ['gemini', 'GEMINI_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'], ['groq', 'GROQ_API_KEY'], ['openai', 'OPENAI_API_KEY'],
+  ] as const;
+  const assemblyEstimate = assembly ? estimateCadAssemblyMass(assembly) : null;
   return (
     <div className="sicad-ai-dock">
       <div className="sicad-panel-heading"><span><Sparkles size={13} /> AI CO-DESIGNER</span><button onClick={onClose} title="Close AI panel"><X size={14} /></button></div>
-      <div className="sicad-ai-callout"><ShieldCheck size={15} /><span>Server-side endpoint · aucune clé navigateur. L’audit reçoit les métriques calculées localement, pas les sommets du mesh.</span></div>
+      <div className="sicad-ai-engine-row"><label>Moteur CAO<select aria-label="Moteur CAO IA" value={engine} onChange={(event) => onEngineChange(event.target.value as typeof engine)}><option value="auto">Auto CAD Smart-Router (HF + Multi-API)</option><option value="huggingface">Hugging Face Parametric CAD</option><option value="trellis">Hugging Face 3D · TRELLIS.2</option><option value="multi">Gemini / OpenRouter / Groq / OpenAI</option></select></label><button onClick={() => setKeysOpen(true)}><KeyRound size={12} /> Clés HF &amp; API</button></div>
       <div className="sicad-ai-mode-switch"><button className={mode === 'construct' ? 'active' : ''} onClick={() => onModeChange('construct')}><Plus size={12} /> Construct</button><button className={mode === 'audit' ? 'active' : ''} onClick={() => onModeChange('audit')}><Activity size={12} /> Audit selected / scene</button></div>
-      <label className="sicad-field-label">{mode === 'audit' ? 'Engineering audit request' : 'Engineering part brief'}<textarea value={prompt} onChange={(event) => onPromptChange(event.target.value)} placeholder={mode === 'audit' ? 'What should be checked? Measured mesh metrics are attached to the request.' : 'Describe a box or shaft with dimensions and material…'} rows={5} maxLength={4000} /></label>
-      <button className="sicad-ai-run" disabled={busy || prompt.trim().length < 2} onClick={onRun}>{busy ? <LoaderCircle className="sicad-spin" size={14} /> : mode === 'audit' ? <Activity size={14} /> : <Sparkles size={14} />}{busy ? 'Requesting server…' : mode === 'audit' ? 'Analyze measured geometry' : 'Generate proposals'}</button>
-      {response && <div className="sicad-ai-results"><div className="sicad-ai-status"><span className={response.mode === 'live-ai' ? 'live' : 'local'}>{response.mode === 'live-ai' ? 'SERVER AI' : 'DETERMINISTIC SERVER FALLBACK'}</span>{response.provider && <small>{response.provider}</small>}</div><p>{response.data.summary}</p>{response.warning && <div className="sicad-ai-warning"><AlertTriangle size={13} />{response.warning}</div>}{response.data.assumptions?.map((item) => <small key={item} className="sicad-ai-assumption">Assumption · {item}</small>)}{response.data.proposedOperations.map((proposal) => { const supported = mode === 'construct' && proposal.tool === 'add_part' && ['extrude_box', 'cylinder_shaft'].includes(String(proposal.payload.kind)); return <div className="sicad-ai-proposal" key={proposal.id}><div><b>{proposal.title}</b><span>{proposal.rationale || proposal.tool}</span></div><button disabled={!supported} title={supported ? 'Apply this actual geometry proposal' : 'This proposal requires an unsupported feature'} onClick={() => onApply(proposal)}>{supported ? 'Apply' : 'Unsupported'}</button></div>; })}</div>}
-      <div className="sicad-ai-footer"><span><ShieldCheck size={12} />Human approval required</span><span>{mode === 'audit' ? 'No auto-fix; mesh source vertices are not uploaded.' : 'No geometry changes from prompt alone'}</span></div>
+      <label className="sicad-field-label">{mode === 'audit' ? 'Engineering audit request' : 'Engineering part brief'}<textarea value={prompt} onChange={(event) => onPromptChange(event.target.value)} placeholder={mode === 'audit' ? 'Audit local des maillages, masse, inertie et candidats d’interférence…' : 'Ex. système de machine à laver, réducteur, pompe centrifuge, support moteur, châssis de rover…'} rows={5} maxLength={4000} /></label>
+      {mode === 'construct' && <div className="sicad-ai-image-row"><input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { onImage(event.target.files?.[0] ?? null); event.currentTarget.value = ''; }} /><button onClick={() => imageInputRef.current?.click()}><ImagePlus size={13} /> + Croquis / Plan 2D → 3D</button>{image && <span title={image.name}>{image.name}<button aria-label="Retirer le croquis" onClick={() => onImage(null)}><X size={12} /></button></span>}</div>}
+      <div className="sicad-ai-actions"><button className="sicad-ai-run" disabled={busy || (mode === 'construct' && prompt.trim().length < 2)} onClick={onRun}>{busy ? <LoaderCircle className="sicad-spin" size={14} /> : mode === 'audit' ? <Activity size={14} /> : <Sparkles size={14} />}{busy ? 'Analyse…' : mode === 'audit' ? 'Audit selected / scene' : 'Generate proposals'}</button>{mode === 'construct' && <label className="sicad-auto-build"><input type="checkbox" checked={autoBuild} onChange={(event) => onAutoBuildChange(event.target.checked)} />Auto-Build</label>}</div>
+      {response && <div className="sicad-ai-results"><div className="sicad-ai-status"><span className={response.mode === 'live-ai' ? 'live' : 'local'}>{response.mode === 'live-ai' ? 'SERVER AI + CAD' : 'SYNTHÈSE CAO LOCALE'}</span>{response.provider && <small>{response.provider}</small>}</div><p>{response.data.summary}</p>{response.data.confirmedFacts?.map((item) => <small key={item} className="sicad-ai-assumption">Mesure / fait · {item}</small>)}{response.warning && <div className="sicad-ai-warning"><AlertTriangle size={13} />{response.warning}</div>}{response.data.assumptions?.map((item) => <small key={item} className="sicad-ai-assumption">Hypothèse · {item}</small>)}{response.data.warnings?.map((item) => <small key={item} className="sicad-ai-warning"><AlertTriangle size={12} />{item}</small>)}{assembly && <><div className="sicad-ai-assembly-summary"><b>{primitiveCount(assembly)} pièces · {assembly.operations.filter((operation) => operation.op === 'ADD_CONSTRAINT').length} contraintes</b><small>{assembly.name} · pièces paramétriques modifiables dans Scene/Features</small>{assemblyEstimate && <small>Masse estimée {assemblyEstimate.massKg.toFixed(2)} kg · centre de gravité indicatif ({assemblyEstimate.centerOfMassMm.map((value) => Math.round(value)).join(', ')} mm) · enveloppes primitives, à recalculer sur le maillage construit.</small>}{assembly.operations.filter((operation) => operation.op === 'ADD_PRIMITIVE').map((operation) => operation.op === 'ADD_PRIMITIVE' && <span key={operation.id}>{operation.name} · {operation.kind.replaceAll('_', ' ')} · {operation.dimensions.width ?? operation.dimensions.radius ?? '—'} × {operation.dimensions.height ?? '—'} × {operation.dimensions.depth ?? '—'} mm · {operation.material}</span>)}</div><button className="sicad-build-assembly" onClick={onBuild}><Boxes size={15} /> Construire l’assemblage dans la scène 3D ({primitiveCount(assembly)} pièces)</button></>}</div>}
+      {keysOpen && <dialog open className="sicad-key-dialog"><div className="sicad-key-dialog-head"><div><b>Clés Hugging Face &amp; API</b><small>Chiffrement AES-GCM de session · transmis à SI-Studio seulement pour l’appel choisi.</small></div><button onClick={() => setKeysOpen(false)}><X size={14} /></button></div>{secretProviders.map(([id, label]) => <label key={id} className="sicad-key-input">{label}<div><input type="password" autoComplete="off" value={keys[id] ?? ''} onChange={(event) => onKeyChange(id, event.target.value)} placeholder="Coller le jeton…" /><button onClick={() => onTestKeys(id)}>{id === 'huggingface' ? 'Tester whoami-v2' : 'Tester API'}</button></div></label>)}<p aria-live="polite">{keyTestStatus || 'Les clés ne sont jamais renvoyées par le serveur.'}</p><button className="sicad-build-assembly" onClick={onSaveKeys}><KeyRound size={14} /> Enregistrer le coffre chiffré</button></dialog>}
+      <div className="sicad-ai-footer"><span><ShieldCheck size={12} />Validation humaine recommandée</span><span>{mode === 'audit' ? 'Mesures locales réelles · candidats AABB non preuve triangle-triangle' : 'Synthèse locale disponible sans fournisseur; aucune dimension supposée n’est présentée comme mesurée.'}</span></div>
     </div>
   );
 }

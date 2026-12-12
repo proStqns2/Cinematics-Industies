@@ -104,6 +104,7 @@ export { default as Inbox } from 'lucide-react/dist/esm/icons/inbox.js';
 export { default as Info } from 'lucide-react/dist/esm/icons/info.js';
 export { default as KeyRound } from 'lucide-react/dist/esm/icons/key-round.js';
 export { default as Keyboard } from 'lucide-react/dist/esm/icons/keyboard.js';
+export { default as Lightbulb } from 'lucide-react/dist/esm/icons/lightbulb.js';
 export { default as Layers } from 'lucide-react/dist/esm/icons/layers.js';
 export { default as Layers3 } from 'lucide-react/dist/esm/icons/layers.js';
 export { default as Layout } from 'lucide-react/dist/esm/icons/panels-top-left.js';

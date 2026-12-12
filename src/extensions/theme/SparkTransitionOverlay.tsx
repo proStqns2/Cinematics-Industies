@@ -8,8 +8,7 @@ interface SparkTransitionOverlayProps {
 }
 
 /**
- * Short premium entry choreography reserved for SI-CAD and SysML Advanced.
- * Uses one-shot transform/opacity motion, restrained drafting geometry, and an Escape/click skip.
+ * Keeps the editorial transition on every main workspace; SI-CAD and SysML Advanced receive the quicker technical treatment.
  */
 export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
   transition,
@@ -21,8 +20,6 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
   const secondary = meta.secondaryHex;
   const durationSec = Math.max(0.45, durationMs / 1000);
   const isPremiumWorkshop = meta.workshopId === 'si-cad' || meta.workshopId === 'sysml-advanced';
-
-  if (!isPremiumWorkshop) return null;
 
   return (
     <AnimatePresence mode="wait">
@@ -40,7 +37,7 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
           animate={{ opacity: isFadingOut ? 0 : 1 }}
           exit={{ opacity: 0 }}
           transition={{
-            duration: isFadingOut ? 0.24 : 0.18,
+            duration: isFadingOut ? (isPremiumWorkshop ? 0.24 : 0.56) : (isPremiumWorkshop ? 0.18 : 0.3),
             ease: [0.22, 1, 0.36, 1],
           }}
           className="fixed inset-0 z-[120] flex cursor-pointer select-none items-center justify-center overflow-hidden"

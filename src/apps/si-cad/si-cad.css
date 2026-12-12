@@ -213,3 +213,34 @@
 @media (max-width: 1150px) { .sicad-workspace { grid-template-columns: 190px minmax(200px, 1fr) 260px; } .sicad-primitives button { padding: 0 6px; } .sicad-project-name { max-width: 155px; } }
 @media (max-width: 880px) { .sicad-toolbar { flex-wrap: wrap; min-height: 92px; padding: 6px 8px; } .sicad-brand { flex-basis: 120px; } .sicad-project-name { flex: 1; max-width: none; } .sicad-primitives button { font-size: 0; } .sicad-primitives button svg { width: 15px; height: 15px; } .sicad-workspace { grid-template-columns: 165px minmax(180px, 1fr); } .sicad-right-panel { position: absolute; z-index: 5; top: 92px; right: 0; bottom: 23px; width: min(290px, 72vw); border-left: 1px solid #41515c; box-shadow: -10px 0 30px #0006; } .sicad-status-bar { gap: 7px; } .sicad-status-bar > span:nth-child(2), .sicad-status-bar > span:nth-child(3) { display: none; } }
 @media (max-width: 570px) { .sicad-toolbar { gap: 4px; } .sicad-brand { flex-basis: 108px; } .sicad-brand small { display: none; } .sicad-project-name { max-width: calc(100% - 115px); } .sicad-toolbar-group { padding: 2px; } .sicad-transform-tools button { min-width: 24px; padding: 0 5px; } .sicad-workspace { grid-template-columns: 1fr; } .sicad-workspace { grid-template-columns: 125px minmax(0, 1fr); } .sicad-left-panel { min-width: 0; } .sicad-tree-item { gap: 4px; padding: 0 3px; font-size: 9px; } .sicad-outliner-tools { padding: 0 5px; } .sicad-right-panel { width: min(275px, 78vw); } .sicad-bottom-hint { gap: 7px; } .sicad-bottom-hint > span:nth-child(2), .sicad-bottom-hint > span:nth-child(5) { display: none; } .sicad-hint-right { display: none !important; } .sicad-view-tabs { padding: 0 4px; } .sicad-view-tabs > button { padding: 0 6px; font-size: 9px; } .sicad-shading-group button { padding: 4px; } .sicad-metrics-table { grid-template-columns: 1fr; } }
+
+.sicad-ai-engine-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 0 11px 8px; align-items: end; }
+.sicad-ai-engine-row label { display: grid; gap: 4px; color: #9baab4; font: 8px 'DM Mono', monospace; text-transform: uppercase; }
+.sicad-ai-engine-row select { width: 100%; min-width: 0; padding: 7px 6px; border: 1px solid #394650; border-radius: 5px; color: #e0edf4; background: #151e25; font: 9px Inter, sans-serif; }
+.sicad-ai-engine-row > button, .sicad-ai-image-row > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 0 8px; border: 1px solid #4d745f; border-radius: 5px; color: #c9f4dc; background: #1b3429; font: 600 9px Inter, sans-serif; }
+.sicad-ai-image-row { display: flex; align-items: center; gap: 7px; margin: 0 11px 8px; }
+.sicad-ai-image-row > span { display: flex; min-width: 0; align-items: center; gap: 5px; overflow: hidden; color: #bdc9d0; font-size: 9px; text-overflow: ellipsis; }
+.sicad-ai-image-row > span button { display: inline-flex; border: 0; color: #ffb6a8; background: transparent; }
+.sicad-ai-actions { display: flex; gap: 7px; align-items: center; margin: 0 11px; }
+.sicad-ai-actions .sicad-ai-run { flex: 1; margin: 0; }
+.sicad-auto-build { display: flex; align-items: center; gap: 4px; color: #c5d3db; font-size: 9px; white-space: nowrap; }
+.sicad-auto-build input { accent-color: #38bdf8; }
+.sicad-ai-assembly-summary { display: grid; gap: 5px; margin: 9px 0; padding: 9px; border: 1px solid #3d6355; border-radius: 6px; background: #14271f; }
+.sicad-ai-assembly-summary b { color: #c9f4dc; font-size: 10px; }
+.sicad-ai-assembly-summary small { color: #91a89c; font-size: 8px; line-height: 1.5; }
+.sicad-ai-assembly-summary span { padding-top: 4px; border-top: 1px solid #ffffff12; color: #c6d4da; font-size: 8px; line-height: 1.5; }
+.sicad-build-assembly { display: flex; width: calc(100% - 22px); min-height: 37px; align-items: center; justify-content: center; gap: 7px; margin: 6px 11px 9px; border: 1px solid #6ad59e; border-radius: 6px; color: #071b12; background: linear-gradient(135deg, #7be7ad, #45c986); font: 700 10px Inter, sans-serif; cursor: pointer; }
+.sicad-build-assembly:hover { filter: brightness(1.08); }
+.sicad-key-dialog { position: fixed; z-index: 200; inset: 50% auto auto 50%; width: min(520px, calc(100vw - 28px)); max-height: 85vh; overflow: auto; transform: translate(-50%, -50%); padding: 16px; border: 1px solid #425b52; border-radius: 10px; color: #e8f0ed; background: #111a1b; box-shadow: 0 22px 80px #000d; }
+.sicad-key-dialog::backdrop { background: #000b; backdrop-filter: blur(4px); }
+.sicad-key-dialog-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sicad-key-dialog-head > div { display: grid; gap: 5px; }
+.sicad-key-dialog-head b { font-size: 13px; }
+.sicad-key-dialog-head small { color: #9eaaa7; font-size: 9px; }
+.sicad-key-dialog-head button { align-self: start; padding: 4px; border: 0; color: #b8c5c1; background: transparent; }
+.sicad-key-input { display: grid; gap: 4px; margin: 8px 0; color: #b6c8c0; font: 9px 'DM Mono', monospace; }
+.sicad-key-input > div { display: flex; gap: 5px; }
+.sicad-key-input input { min-width: 0; flex: 1; padding: 8px; border: 1px solid #36464a; border-radius: 5px; color: #edf4f1; background: #091011; font: 10px Inter, sans-serif; }
+.sicad-key-input button { flex: 0 0 auto; padding: 0 8px; border: 1px solid #526e5f; border-radius: 5px; color: #b5e9c6; background: #1b3025; font: 9px Inter, sans-serif; }
+.sicad-key-dialog > p { min-height: 14px; color: #bddec8; font-size: 9px; }
+@media (max-width: 560px) { .sicad-ai-engine-row { grid-template-columns: 1fr; } .sicad-ai-engine-row > button { width: 100%; } .sicad-ai-actions { align-items: stretch; } }

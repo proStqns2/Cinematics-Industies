@@ -175,10 +175,42 @@ test('V10-5: POST /api/v1/si-cad/copilot falls back deterministically with Zod-v
       for (const op of body.data.proposedOperations) {
         assert.ok(['add_part', 'update_part', 'add_mate', 'optimize_mass', 'audit_note'].includes(op.tool));
       }
+      const assembly = await fetch(`${base}/api/v1/si-cad/copilot`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'Construire une machine à laver', parts: [], mates: [] }),
+      });
+      const assemblyBody = await assembly.json();
+      assert.equal(assemblyBody.ok, true);
+      assert.ok(assemblyBody.data.proposedOperations.filter((operation) => operation.tool === 'add_part').length >= 12);
+      assert.ok(assemblyBody.data.proposedOperations.some((operation) => operation.tool === 'add_mate'));
+      assert.ok(assemblyBody.data.assumptions.some((assumption) => assumption.includes('hypothèses')));
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-4.json'), { force: true });
   }
+});
+
+test('SI-CAD multi-key bundle forwards an OpenAI BYOK key transiently through the router', async () => {
+  let authorization = '';
+  const app = createExpressApp({
+    env: {},
+    customCopilotFetchImpl: async (_url, init) => {
+      authorization = init.headers.Authorization;
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{\"ok\":true}' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(`${base}/api/v1/llm/route`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Provider-Keys': JSON.stringify([{ provider: 'openai', key: 'byok-openai-test' }]) },
+      body: JSON.stringify({ userPrompt: 'Return JSON.', preferredProvider: 'openai', expectJson: true }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    assert.equal(body.provider, 'openai');
+    assert.equal(authorization, 'Bearer byok-openai-test');
+    assert.doesNotMatch(JSON.stringify(body), /byok-openai-test/);
+  });
 });
 
 test('V10-6: validateExternalRunnerUrl blocks SSRF metadata / private network / non-HTTP URLs', () => {
@@ -456,7 +488,7 @@ test('V10-11: Existing V9/V8/V6 routes remain unaffected alongside V10 mounts', 
       const llm = await fetch(`${base}/api/v1/llm/providers`);
       assert.equal(llm.status, 200);
       const lj = await llm.json();
-      assert.equal(lj.totalProviders, 14);
+      assert.equal(lj.totalProviders, 15);
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-7.json'), { force: true });
