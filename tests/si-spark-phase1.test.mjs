@@ -30,6 +30,40 @@ test('offline bielle-manivelle request deterministically produces a valid local 
   }
 });
 
+test('SI-Spark deterministic review flags preserve uncertainty and remain idempotent', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { runSparkMission1Mechanical } = await vite.ssrLoadModule('/src/engine/sparkMultimodalEngine.ts');
+    const { auditSiSparkProject } = await vite.ssrLoadModule('/src/spark/siSparkDeterministicAudit.ts');
+    const generated = await runSparkMission1Mechanical({
+      prompt: 'bielle-manivelle à vérifier',
+      options: { level: 'cpge', preferIsostatic: true },
+      geminiConfig: { apiKey: '', model: 'gemini-2.5-flash' },
+    });
+    const project = {
+      ...generated.project,
+      solids: generated.project.solids.map((solid, index) => ({ ...solid, isGround: index < 2 })),
+      joints: generated.project.joints.map((joint) => ({ ...joint, isAssumed: true })),
+    };
+    const withIsolatedSolid = {
+      ...project,
+      solids: [...project.solids, { ...project.solids[1], id: 'S99', isGround: false, name: 'Solide isolé' }],
+    };
+    const reviewed = auditSiSparkProject(withIsolatedSolid);
+    const ids = reviewed.ambiguities.map((flag) => flag.id);
+    assert.ok(ids.includes('SISPARK-AUDIT-GROUND'));
+    assert.ok(ids.includes('SISPARK-AUDIT-CONNECTIVITY'));
+    assert.ok(ids.includes('SISPARK-AUDIT-ASSUMPTIONS'));
+    const resolved = { ...reviewed, ambiguities: reviewed.ambiguities.map((flag) => ({ ...flag, resolved: true, resolutionNote: 'revue humaine test' })) };
+    const repeated = auditSiSparkProject(resolved);
+    assert.deepEqual(repeated.ambiguities.map((flag) => flag.id), ids);
+    assert.ok(repeated.ambiguities.every((flag) => flag.resolved === true));
+    assert.ok(repeated.ambiguities.every((flag) => flag.resolutionNote === 'revue humaine test'));
+  } finally {
+    await vite.close();
+  }
+});
+
 test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {
   const result = await routeLlmCompletion({
     userPrompt: 'schéma cinématique d’une bielle-manivelle',
@@ -60,6 +94,13 @@ test('an image without a returned vision analysis cannot masquerade as a locally
   assert.match(prompt, /l’image n’a pas été analysée par un fournisseur vision/);
   assert.match(prompt, /const localImage = null;/);
   assert.match(prompt, /Le croquis joint n’a pas été analysé/);
+});
+
+test('SI-Spark workbench runs deterministic audit on both AI and local mechanism outputs', () => {
+  const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
+  assert.match(prompt, /auditSiSparkProject\(normalizeSparkResponse/);
+  assert.match(prompt, /auditSiSparkProject\(generated\.project\)/);
+  assert.match(prompt, /Revue déterministe · décision humaine requise/);
 });
 
 test('Arena route is explicit, BYOK-compatible, and skips paid automatic JSON repair', () => {
