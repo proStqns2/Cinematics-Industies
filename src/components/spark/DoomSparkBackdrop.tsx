@@ -6,7 +6,9 @@ export type DoomAtmosphereMode = 'epic' | 'balanced' | 'focus';
 export type DoomBackdropPreset = 'cathedral' | 'sanctum' | 'inferno';
 
 export const DOOM_BG_ENABLED_KEY = 'si_spark_doom_bg_enabled_v1';
-export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v1';
+// v2 deliberately chooses the supplied throne/cathedral artwork for first-time visitors.
+// Older v1 defaults persisted `sanctum`, which hid the requested reference background.
+export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v2';
 export const DOOM_BG_INTENSITY_KEY = 'si_spark_doom_bg_intensity_v3';
 export const DOOM_BG_QUALITY_KEY = 'si_spark_doom_bg_quality_v1';
 export type DoomAnimQuality = 'low' | 'medium' | 'high';
@@ -23,13 +25,13 @@ export function readStoredDoomBgEnabled(): boolean {
 }
 
 export function readStoredDoomBgStyle(): DoomBackdropPreset {
-  if (typeof window === 'undefined') return 'sanctum';
+  if (typeof window === 'undefined') return 'cathedral';
   try {
     const v = window.localStorage.getItem(DOOM_BG_STYLE_KEY);
     if (v === 'sanctum' || v === 'inferno' || v === 'cathedral') return v;
-    return 'sanctum';
+    return 'cathedral';
   } catch {
-    return 'sanctum';
+    return 'cathedral';
   }
 }
 

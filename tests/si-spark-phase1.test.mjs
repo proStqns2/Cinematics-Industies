@@ -64,6 +64,15 @@ test('SI-Spark deterministic review flags preserve uncertainty and remain idempo
   }
 });
 
+test('SI-Spark first visit uses the attached throne artwork as full-bleed cathedral background', () => {
+  const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
+  assert.match(backdrop, /si_spark_doom_bg_style_v2/);
+  assert.match(backdrop, /if \(typeof window === 'undefined'\) return 'cathedral'/);
+  assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-cathedral\.jpg/);
+  assert.match(backdrop, /fixed inset-0 z-0 h-screen w-screen/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/doom-spark-cathedral.jpg')));
+});
+
 test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {
   const result = await routeLlmCompletion({
     userPrompt: 'schéma cinématique d’une bielle-manivelle',
@@ -96,11 +105,45 @@ test('an image without a returned vision analysis cannot masquerade as a locally
   assert.match(prompt, /Le croquis joint n’a pas été analysé/);
 });
 
-test('SI-Spark workbench runs deterministic audit on both AI and local mechanism outputs', () => {
+test('SI-Spark workbench runs deterministic audit and a typed specialist chain for mechanical outputs', () => {
   const prompt = fs.readFileSync(path.join(ROOT, 'src/spark/SiSparkPromptWorkbench.tsx'), 'utf8');
   assert.match(prompt, /auditSiSparkProject\(normalizeSparkResponse/);
   assert.match(prompt, /auditSiSparkProject\(generated\.project\)/);
+  assert.match(prompt, /runAgentPipeline\(/);
+  assert.match(prompt, /\['cinematique', 'liaisons', 'auditeur'\]/);
+  assert.match(prompt, /Chaîne de revue · agents spécialisés/);
+  assert.match(prompt, /ne constituent ni une certification ISO ni une validation physique/);
   assert.match(prompt, /Revue déterministe · décision humaine requise/);
+});
+
+test('the SI-Spark specialist chain runs typed local reviews in order without contacting a provider', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('Specialist review must remain deterministic and offline.'); };
+  try {
+    const { runSparkMission1Mechanical } = await vite.ssrLoadModule('/src/engine/sparkMultimodalEngine.ts');
+    const { runAgentPipeline } = await vite.ssrLoadModule('/src/spark/agentExecutionPipeline.ts');
+    const generated = await runSparkMission1Mechanical({
+      prompt: 'bielle-manivelle pour revue spécialisée',
+      options: { level: 'cpge', preferIsostatic: true },
+      geminiConfig: { apiKey: '', model: 'gemini-2.5-flash' },
+    });
+    const reports = [];
+    for (const agentId of ['cinematique', 'liaisons', 'auditeur']) {
+      const result = await runAgentPipeline({
+        input: { userInput: 'Revue déterministe SI-Spark', forcedAgentId: agentId, preferLiveGemini: false, timeoutMs: 10_000, maxRetries: 0, useCache: false },
+        project: generated.project,
+        geminiConfig: { apiKey: '', model: 'gemini-2.5-flash' },
+      });
+      assert.equal(result.ok, true, result.error);
+      assert.equal(result.output.mode, 'local-analytical');
+      reports.push(result.output.agentId);
+    }
+    assert.deepEqual(reports, ['cinematique', 'liaisons', 'auditeur']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await vite.close();
+  }
 });
 
 test('Arena route is explicit, BYOK-compatible, and skips paid automatic JSON repair', () => {
