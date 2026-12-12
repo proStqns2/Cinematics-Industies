@@ -63,7 +63,7 @@
     "html-to-image": "^1.11.13",
     "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1",
-    "katex": "^0.16.21",
+    "katex": "^0.19.1",
     "lib0": "^0.2.120",
     "lucide-react": "^0.511.0",
     "mathjs": "^15.3.0",
@@ -101,5 +101,13 @@
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "wrangler": "4.171.0"
+  },
+  "allowScripts": {
+    "core-js@3.51.0": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "nx@24.1.1": true,
+    "protobufjs@7.6.6": true,
+    "workerd": true
   }
 }
