@@ -173,7 +173,7 @@ export const LiveMultiWorkersDeck: React.FC<LiveMultiWorkersDeckProps> = ({
                             : wState.status === 'fallback'
                               ? 'SAFE'
                               : 'READY'
-                          : liveState.enabled
+                          : liveState.collabConnected || liveState.supabaseConnected
                             ? 'LIVE'
                             : 'STANDBY'}
                     </span>

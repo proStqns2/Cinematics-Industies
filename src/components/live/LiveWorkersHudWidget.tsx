@@ -102,7 +102,7 @@ export const LiveWorkersHudWidget: React.FC<LiveWorkersHudWidgetProps> = ({
         </span>
 
         <span className="font-mono text-[9px] font-bold uppercase tracking-wider">
-          {liveState.enabled ? `LIVE·${liveState.peers.length}` : anyRunning ? 'WORK' : '3W'}
+          {liveState.collabConnected || liveState.supabaseConnected ? `LIVE·${liveState.peers.length}` : anyRunning ? 'WORK' : '3W'}
         </span>
       </button>
 

@@ -1,19 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Public client URL & publishable key for project `cinematics-industries` (eu-west-1).
-// All tables are protected by PostgreSQL Row-Level Security (RLS).
-// Override anytime via VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY environment variables.
-const FALLBACK_SUPABASE_URL = 'https://ockfcebnfclpsfzjyfun.supabase.co';
-const FALLBACK_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UWsgcJeSTLfCyOpUDm5jfg_OtqiT19g';
-
+// Public client URL & publishable key are supplied through Vercel environment variables.
+// The browser key is publishable (not a service-role secret); all tables must remain protected by RLS.
 export const SUPABASE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) ||
-  FALLBACK_SUPABASE_URL;
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) || '';
 
 export const SUPABASE_ANON_KEY =
   (typeof import.meta !== 'undefined' &&
-    (import.meta.env?.VITE_SUPABASE_ANON_KEY || import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY)) ||
-  FALLBACK_SUPABASE_PUBLISHABLE_KEY;
+    (import.meta.env?.VITE_SUPABASE_ANON_KEY || import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY)) || '';
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 

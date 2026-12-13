@@ -80,6 +80,9 @@ import type { CopilotDrawerTab } from './components/CopilotDrawer';
 const TelemetryConsole = lazy(() =>
   import('./components/TelemetryConsole').then((module) => ({ default: module.TelemetryConsole }))
 );
+const OpsDebugPanel = lazy(() =>
+  import('./components/ops/OpsDebugPanel').then((module) => ({ default: module.OpsDebugPanel }))
+);
 const GeminiCommandModal = lazy(() =>
   import('./components/GeminiCommandModal').then((module) => ({ default: module.GeminiCommandModal }))
 );
@@ -1685,6 +1688,10 @@ export const App: React.FC = () => {
       )}
 
       {/* Supabase Account Creation / Profile Modal */}
+      {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ops') === '1' && (
+        <Suspense fallback={null}><OpsDebugPanel /></Suspense>
+      )}
+
       <AuthModal
         open={authModalOpen}
         userId={userId}
