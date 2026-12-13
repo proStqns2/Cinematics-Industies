@@ -7,6 +7,21 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 
+function jpegDimensions(buffer) {
+  let cursor = 2;
+  while (cursor < buffer.length) {
+    while (buffer[cursor] === 0xff) cursor++;
+    const marker = buffer[cursor++];
+    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    const segmentLength = buffer.readUInt16BE(cursor);
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+      return { height: buffer.readUInt16BE(cursor + 3), width: buffer.readUInt16BE(cursor + 5) };
+    }
+    cursor += segmentLength;
+  }
+  throw new Error('JPEG frame dimensions not found');
+}
+
 test('offline bielle-manivelle request deterministically produces a valid local mechanism and SVG', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const originalFetch = globalThis.fetch;
@@ -96,10 +111,14 @@ test('SI-Spark always shows the supplied full-bleed artwork when background is O
   assert.match(backdrop, /if \(typeof window === 'undefined'\) return 'cathedral'/);
   assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-user-artwork\.jpg/);
   assert.match(backdrop, /fixed inset-0 z-0 h-screen w-screen/);
-  assert.match(backdrop, /object-cover object-center/);
+  assert.match(backdrop, /object-contain object-center sm:object-cover/);
+  assert.match(backdrop, /bg-cover bg-center blur-\[18px\] sm:hidden/, 'portrait screens keep the whole landscape image visible over a soft fill');
   assert.match(backdrop, /\{doomBgOn && \(/, 'ambient intensity must not suppress the artwork while ON');
-  assert.ok(fs.existsSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')));
-  assert.equal(fs.statSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')).size < 200_000, true);
+  const artworkPath = path.join(ROOT, 'public/doom-spark-user-artwork.jpg');
+  assert.ok(fs.existsSync(artworkPath));
+  assert.equal(fs.statSync(artworkPath).size < 200_000, true);
+  const dimensions = jpegDimensions(fs.readFileSync(artworkPath));
+  assert.ok(dimensions.width > dimensions.height, 'supplied portrait artwork is rotated to its intended landscape composition');
 
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {

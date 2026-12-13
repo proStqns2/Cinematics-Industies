@@ -232,10 +232,15 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                   transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.035)`,
                 }}
               >
+                {/* Keep the full landscape composition visible on portrait phones; use a soft fill behind it. */}
+                <div
+                  className="absolute inset-0 scale-110 bg-cover bg-center blur-[18px] sm:hidden"
+                  style={{ backgroundImage: `url("${artworkUrl}")` }}
+                />
                 <img
                   src={artworkUrl}
                   alt=""
-                  className="h-full w-full object-cover object-center"
+                  className="relative h-full w-full object-contain object-center sm:object-cover"
                 />
               </div>
 

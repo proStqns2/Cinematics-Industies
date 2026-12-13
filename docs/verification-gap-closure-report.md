@@ -1,5 +1,7 @@
 # Rapport de fermeture des écarts — état vérifiable
 
+> Pour la suite SysML Advanced et la correction d’orientation Dr Doom, voir le rapport daté `docs/sysml-advanced-total-status.md`; le présent rapport conserve l’état de preuve historique de la tranche précédente.
+
 Date de l’audit : 2026-12-05 (UTC). Branche : `arena/49fa6515-cinematics-industies`.
 
 > Règle appliquée : un test de noyau ne prouve pas une expérience navigateur; les éléments sans exécution directe restent NON VÉRIFIÉ. Ce rapport est un état de preuve, pas une déclaration d’achèvement.

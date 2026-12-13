@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   addElementToProject,
+  buildTraceabilityMatrix,
+  traceabilityMatrixToCsv,
   createBlankProject,
   createMagicGridScaffold,
   evaluateSafeExpression,
   makeAnalysisRecord,
   makeElement,
+  makeRelationship,
   makeRevision,
   validateProject,
+  WORKSPACE_AREAS,
 } from '../src/apps/sysml-advanced/model.ts';
 import {
   analyzeExternalFlow,
@@ -16,6 +21,13 @@ import {
   estimateSpatialMobility,
   solveLumpedAdiabatic,
 } from '../src/apps/sysml-advanced/calculations.ts';
+
+test('navigation excludes unimplemented engineering, behavior, and safety placeholder workspaces', () => {
+  const ids = WORKSPACE_AREAS.map((area) => area.id);
+  assert.deepEqual(ids, ['project', 'model', 'uml', 'requirements', 'physics', 'interop']);
+  const appSource = fs.readFileSync(new URL('../src/apps/sysml-advanced/SysMLAdvancedApp.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(appSource, /Independent workspace module|Chat Copilot|Copilot not yet connected/);
+});
 
 test('new projects are genuinely empty and pass the versioned schema', () => {
   const project = createBlankProject();
@@ -46,6 +58,34 @@ test('same model element identity can be reused across diagram views', () => {
   assert.equal(updated.semantic.elements.length, 1);
   assert.equal(updated.views.find((view) => view.kind === 'bdd').elementIds[0], updated.views.find((view) => view.kind === 'ibd').elementIds[0]);
   assert.equal(ibdView.elementIds.length, 0);
+});
+
+test('traceability matrix counts direct satisfy and verify links exactly and exports safe CSV', () => {
+  const req = makeElement('requirement', '=REQ-1, "quoted"', { code: 'REQ-1', text: 'The system shall work.' });
+  const uncovered = makeElement('requirement', 'REQ-2', { code: 'REQ-2', text: 'The system shall be safe.' });
+  const block = makeElement('block', 'Controller');
+  const testCase = makeElement('testCase', 'Acceptance test');
+  let project = createBlankProject();
+  for (const element of [req, uncovered, block, testCase]) project = addElementToProject(project, element, 'req');
+  project = {
+    ...project,
+    semantic: { ...project.semantic, relationships: [
+      makeRelationship('satisfy', req.id, block.id),
+      makeRelationship('verify', testCase.id, req.id),
+      makeRelationship('deriveReqt', uncovered.id, req.id),
+    ] },
+  };
+  const matrix = buildTraceabilityMatrix(project);
+  assert.equal(matrix.coveragePercent, 50);
+  const row = matrix.rows.find((candidate) => candidate.requirementId === req.id);
+  assert.equal(row.covered, true);
+  assert.deepEqual(row.satisfyBlocks, ['Controller']);
+  assert.deepEqual(row.verifyTests, ['Acceptance test']);
+  assert.equal(row.impactElementIds.length, 3);
+  const csv = traceabilityMatrixToCsv(matrix);
+  assert.match(csv, /"'=REQ-1, ""quoted"""/);
+  assert.match(csv, /"Controller"/);
+  assert.match(csv, /"yes"/);
 });
 
 test('restricted arithmetic evaluator respects precedence and rejects executable expressions', () => {
