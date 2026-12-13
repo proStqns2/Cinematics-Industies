@@ -90,15 +90,26 @@ test('SI-Spark deterministic review flags preserve uncertainty and remain idempo
   }
 });
 
-test('SI-Spark first visit uses the supplied Doom artwork as a full-bleed background', () => {
+test('SI-Spark always shows the supplied full-bleed artwork when background is ON', async () => {
   const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   assert.match(backdrop, /si_spark_doom_bg_style_v3/);
   assert.match(backdrop, /if \(typeof window === 'undefined'\) return 'cathedral'/);
   assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-user-artwork\.jpg/);
   assert.match(backdrop, /fixed inset-0 z-0 h-screen w-screen/);
   assert.match(backdrop, /object-cover object-center/);
+  assert.match(backdrop, /\{doomBgOn && \(/, 'ambient intensity must not suppress the artwork while ON');
   assert.ok(fs.existsSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')));
   assert.equal(fs.statSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')).size < 200_000, true);
+
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { getDoomArtworkOpacity } = await vite.ssrLoadModule('/src/components/spark/DoomSparkBackdrop.tsx');
+    assert.equal(getDoomArtworkOpacity(true, 0), 1, 'saved zero intensity must not hide the background while ON');
+    assert.equal(getDoomArtworkOpacity(true, 88), 1);
+    assert.equal(getDoomArtworkOpacity(false, 100), 0, 'OFF must hide the background');
+  } finally {
+    await vite.close();
+  }
 });
 
 test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {

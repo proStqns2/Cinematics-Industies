@@ -40,6 +40,7 @@ Date de l’audit : 2026-12-05 (UTC). Branche : `arena/49fa6515-cinematics-indus
 - Calcul de `Ns` et `Es` explicite dans l’analyse TypeScript, identité vérifiée à l’exécution et valeurs publiées dans le résultat.
 - Étiquette SI-Systems corrigée de `Es = 6γ` vers `Es = 6(N−c)`.
 - Tests de topologie de référence et test de génération/audit du gabarit machine à laver.
+- Après la capture montrant un fond presque noir alors que « FOND ON » était affiché, diagnostic du chemin de rendu : l’illustration ne se montait que si l’intensité persistée dépassait 1 %. Un ancien réglage d’intensité nul pouvait donc laisser le commutateur ON avec l’image absente. Correctif : le commutateur active désormais l’image pleine page indépendamment de l’intensité sauvegardée; l’intensité pilote les effets, et les voiles assombrissants sont allégés. Test de régression de la règle ON/OFF et de l’état intensité 0 ajouté. **Ce correctif n’a pas encore été vérifié dans un navigateur ni publié sur Vercel au moment de cette édition.**
 
 ## Exécution locale
 

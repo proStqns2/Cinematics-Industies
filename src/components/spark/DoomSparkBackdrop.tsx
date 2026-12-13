@@ -46,6 +46,11 @@ export function readStoredDoomBgIntensity(): number {
   return 88;
 }
 
+/** The ON switch controls artwork visibility; intensity only controls ambient effects. */
+export function getDoomArtworkOpacity(enabled: boolean, _ambientIntensity: number): number {
+  return enabled ? 1 : 0;
+}
+
 interface DoomSparkBackdropProps {
   children: React.ReactNode;
   defaultMode?: DoomAtmosphereMode;
@@ -177,8 +182,8 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const norm = doomBgOn ? Math.max(0, Math.min(1, intensity / 100)) : 0;
-  // Full-bleed Doom artwork supplied for the SI-Spark cathedral atmosphere.
-  const imgOpacity = Number(Math.min(0.98, norm * 1.0).toFixed(2));
+  // ON means the full-bleed artwork is visible regardless of a previously saved effect intensity.
+  const imgOpacity = getDoomArtworkOpacity(doomBgOn, intensity);
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
     activePreset === 'cathedral'
@@ -211,7 +216,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
             }}
           />
 
-          {doomBgOn && norm > 0.01 && (
+          {doomBgOn && (
             <>
               {/* 1. Full-bleed crystal-clear stained-glass & throne artwork (deep cinema grading) */}
               <div
@@ -222,7 +227,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                     activePreset === 'inferno'
                       ? 'saturate(1.12) sepia(0.24) hue-rotate(-14deg) brightness(0.92) contrast(1.09)'
                       : activePreset === 'cathedral'
-                        ? 'saturate(1.1) brightness(0.92) contrast(1.09)'
+                        ? 'saturate(1.12) brightness(1.08) contrast(1.06)'
                         : 'saturate(1.14) brightness(0.94) contrast(1.08)',
                   transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.035)`,
                 }}
@@ -280,14 +285,14 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                   background:
                     activePreset === 'inferno'
                       ? 'linear-gradient(180deg, rgba(2,6,4,0.28) 0%, rgba(10,8,5,0.12) 28%, rgba(2,6,4,0.68) 100%)'
-                      : 'linear-gradient(180deg, rgba(2,6,4,0.30) 0%, rgba(3,18,11,0.10) 28%, rgba(2,6,4,0.66) 100%)',
+                      : 'linear-gradient(180deg, rgba(2,6,4,0.12) 0%, rgba(3,18,11,0.04) 28%, rgba(2,6,4,0.32) 100%)',
                 }}
               />
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 58% 48% at 50% 72%, rgba(2,6,4,0.52) 0%, transparent 72%)',
+                    'radial-gradient(ellipse 58% 48% at 50% 72%, rgba(2,6,4,0.16) 0%, transparent 72%)',
                 }}
               />
 
@@ -296,7 +301,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 88% 78% at 50% 36%, transparent 36%, rgba(2,6,4,0.58) 100%)',
+                    'radial-gradient(ellipse 88% 78% at 50% 36%, transparent 36%, rgba(2,6,4,0.28) 100%)',
                 }}
               />
 
