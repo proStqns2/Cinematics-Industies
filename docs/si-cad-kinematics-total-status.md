@@ -38,7 +38,7 @@ Date : 2026-12-05 UTC. Branche de session : `arena/49fa6515-cinematics-industies
 
 ## CI
 
-`.github/workflows/verify.yml` est maintenant le workflow réutilisable appelé par `.github/workflows/quality.yml`. Il exécute `npm ci`, `npm run test:all` et `npm run build` sous Node 22. Le résultat de cette nouvelle configuration sera indiqué après le run GitHub Actions de la branche. Aucun test Playwright n’est ajouté dans ce changement.
+`.github/workflows/verify.yml` est maintenant le workflow réutilisable appelé par `.github/workflows/quality.yml`. Il exécute `npm ci`, `npm run test:all` et `npm run build` sous Node 22. Run GitHub Actions **49176764819** sur le commit `36eea4682acfd0e860dafb512673ebef2eea1f81` : **succès** pour les trois étapes ([run](https://github.com/proStqns2/Cinematics-Industies/actions/runs/49176764819)). Tests ciblés locaux `test:si-cad`, `test:v10`, `test:express`, `test:si-spark-phase1`, TypeScript et `git diff --check` ont aussi réussi. Aucun test Playwright n’est ajouté dans ce changement.
 
 ## Blocages de périmètre et livraison
 
