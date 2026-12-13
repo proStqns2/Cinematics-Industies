@@ -131,6 +131,34 @@ test('SI-Spark always shows the supplied full-bleed artwork when background is O
   }
 });
 
+test('mechanicalCalc uses the documented three-pivots plus perpendicular-slider spatial count', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { computeMechanicalAnalysis } = await vite.ssrLoadModule('/src/utils/mechanicalCalc.ts');
+    const solids = Array.from({ length: 4 }, (_, index) => ({ id: `S${index}` }));
+    const pinDof = { tx: 0, ty: 0, tz: 0, rx: 0, ry: 0, rz: 1 };
+    const slideDof = { tx: 1, ty: 0, tz: 0, rx: 0, ry: 0, rz: 0 };
+    const types = ['pivot', 'pivot', 'pivot', 'glissiere'];
+    const joints = types.map((type, index) => ({
+      id: `J${index}`, name: `Joint ${index}`, type,
+      solid1: `S${index}`, solid2: `S${(index + 1) % 4}`,
+      centerLabel: `P${index}`, position: { x: 0, y: 0, z: 0 }, axis: 'z',
+      dof: type === 'glissiere' ? slideDof : pinDof,
+      ddl: 1, confidence: 100, geometricCondition: '',
+    }));
+    const result = computeMechanicalAnalysis({ solids, joints, mu: 1, mi: 0, loopExplanations: [] });
+    assert.equal(result.gamma, 1);
+    assert.equal(result.Ns, 20);
+    assert.equal(result.Es, 18);
+    assert.equal(result.m, 1);
+    assert.equal(result.h, 3);
+    assert.equal(result.h, result.m + result.Ns - result.Es);
+    assert.equal(result.h, result.m + 6 * result.gamma - result.Ic);
+  } finally {
+    await vite.close();
+  }
+});
+
 test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {
   const result = await routeLlmCompletion({
     userPrompt: 'schéma cinématique d’une bielle-manivelle',

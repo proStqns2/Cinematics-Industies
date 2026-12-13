@@ -1684,12 +1684,12 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
           {/* 10. Normalized Technical Title Block (Cartouche ISO) */}
           {layers.titleBlock && (
-            <g transform={`translate(${VIEW_WIDTH - 306}, ${VIEW_HEIGHT - 86})`} className="pointer-events-none">
+            <g transform={`translate(${VIEW_WIDTH - 306}, ${VIEW_HEIGHT - 104})`} className="pointer-events-none">
               <rect
                 x={0}
                 y={0}
                 width={292}
-                height={72}
+                height={90}
                 rx={4}
                 fill="rgba(7, 11, 20, 0.88)"
                 stroke="rgba(0, 245, 212, 0.35)"
@@ -1697,20 +1697,27 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               />
               <line x1={0} y1={24} x2={292} y2={24} stroke="rgba(148,163,184,0.22)" />
               <line x1={0} y1={48} x2={292} y2={48} stroke="rgba(148,163,184,0.22)" />
-              <line x1={192} y1={24} x2={192} y2={72} stroke="rgba(148,163,184,0.22)" />
+              <line x1={0} y1={70} x2={292} y2={70} stroke="rgba(148,163,184,0.22)" />
+              <line x1={192} y1={24} x2={192} y2={90} stroke="rgba(148,163,184,0.22)" />
               <text x={10} y={16} fontSize={10.5} fontWeight={700} fill="#00F5D4">
                 {project.name.toUpperCase().slice(0, 34)}
               </text>
-              <text x={10} y={39} fontSize={9} fill="#CBD5E1">
-                SCHÉMA CINÉMATIQUE · {view.toUpperCase()}
+              <text x={10} y={39} fontSize={8.5} fill="#CBD5E1">
+                γ = L − P + 1 = {analysis.gamma}
               </text>
-              <text x={200} y={39} fontSize={9} fill="#10B981" fontWeight={700}>
-                h = {analysis.h} · γ = {analysis.gamma}
+              <text x={198} y={39} fontSize={7.8} fill="#10B981" fontWeight={700}>
+                Ns={analysis.Ns} · Es={analysis.Es}
               </text>
-              <text x={10} y={63} fontSize={8.5} fill="#94A3B8">
-                NORME ISO 3952 · N={analysis.N} / L={analysis.L}
+              <text x={10} y={63} fontSize={8.2} fill="#CBD5E1">
+                m={analysis.m} (mu={analysis.mu}, mi={analysis.mi})
               </text>
-              <text x={200} y={63} fontSize={8.5} fill="#94A3B8">
+              <text x={198} y={63} fontSize={7.8} fill="#10B981" fontWeight={700}>
+                h=m+Ns−Es={analysis.h}
+              </text>
+              <text x={10} y={83} fontSize={8.5} fill="#94A3B8">
+                ISO 3952 · P={analysis.N} / L={analysis.L} · {view.toUpperCase()}
+              </text>
+              <text x={200} y={83} fontSize={8.5} fill="#94A3B8">
                 CINEMATICS IND. v2
               </text>
             </g>

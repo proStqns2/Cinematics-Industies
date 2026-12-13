@@ -72,7 +72,12 @@ describe('SI-Studio V6 Pure Server Kernel', () => {
         expected: { gamma: 1, Ns: 20, Es: 18, h: 3 },
       },
       {
-        label: 'bielle-manivelle avec rotule et pivot glissant', N: 4, L: 4, mu: 1, mi: 0,
+        label: 'bielle-manivelle plane idéalisée : 3 pivots parallèles + glissière perpendiculaire', N: 4, L: 4, mu: 1, mi: 0,
+        joints: [{ type: 'pivot' }, { type: 'pivot' }, { type: 'pivot' }, { type: 'glissiere' }],
+        expected: { gamma: 1, Ns: 20, Es: 18, h: 3 },
+      },
+      {
+        label: 'chaîne spatiale distincte avec rotule et pivot glissant', N: 4, L: 4, mu: 1, mi: 0,
         joints: [{ type: 'pivot' }, { type: 'rotule' }, { type: 'pivot' }, { type: 'pivot_glissant' }],
         expected: { gamma: 1, Ns: 17, Es: 18, h: 0 },
       },

@@ -112,40 +112,35 @@ test('V10-3: POST /api/v1/si-cad/analyze rejects invalid payloads via Zod v4 (40
   }
 });
 
-test('V10-4: STEP AP214, CadQuery, build123d & OpenSCAD generators produce valid exports via HTTP', async () => {
-  const step = generateStepAp214Text('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(step.startsWith('ISO-10303-21;'));
-  assert.ok(step.includes('END-ISO-10303-21;'));
-  assert.ok(step.includes('Platine S0'));
-
-  const cq = generateCadQueryPython('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(cq.includes('import cadquery as cq'));
-  assert.ok(cq.includes('cq.Assembly'));
-
-  const b123 = generateBuild123dPython('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(b123.includes('from build123d import *'));
-
-  const scad = generateOpenScadText('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(scad.includes('cylinder('));
+test('SI-CAD refuses unvalidated STEP and exposes source-code generators honestly', async () => {
+  assert.throws(() => generateStepAp214Text('Reducteur Test', SAMPLE_PARTS), /désactivé.*Part 21 structurellement invalide/i);
+  assert.ok(generateCadQueryPython('Reducteur Test', SAMPLE_PARTS).includes('cq.Assembly'));
+  assert.ok(generateBuild123dPython('Reducteur Test', SAMPLE_PARTS).includes('from build123d import *'));
+  assert.ok(generateOpenScadText('Reducteur Test', SAMPLE_PARTS).includes('cylinder('));
 
   const app = createExpressApp({ storeFile: path.join(ROOT, '.tmp-v10-store-3.json') });
   try {
     await withServer(app, async (base) => {
-      const resp = await fetch(`${base}/api/v1/si-cad/export-step`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          assemblyName: 'Reducteur Test',
-          parts: SAMPLE_PARTS,
-          mates: SAMPLE_MATES,
-          format: 'step_ap214',
-        }),
+      for (const format of ['cadquery_py', 'build123d_py', 'openscad']) {
+        const resp = await fetch(`${base}/api/v1/si-cad/export-step`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assemblyName: 'Reducteur Test', parts: SAMPLE_PARTS, mates: SAMPLE_MATES, format }),
+        });
+        assert.equal(resp.status, 200);
+        const body = await resp.json();
+        assert.equal(body.ok, true);
+        assert.ok(body.content.length > 100);
+        assert.doesNotMatch(body.content, /ISO-10303-21/);
+      }
+      const step = await fetch(`${base}/api/v1/si-cad/export-step`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assemblyName: 'Reducteur Test', parts: SAMPLE_PARTS, mates: SAMPLE_MATES, format: 'step_ap214' }),
       });
-      assert.equal(resp.status, 200);
-      const body = await resp.json();
-      assert.equal(body.ok, true);
-      assert.ok(body.filename.endsWith('.step'));
-      assert.ok(body.content.includes('AUTOMOTIVE_DESIGN'));
+      assert.equal(step.status, 501);
+      const body = await step.json();
+      assert.equal(body.ok, false);
+      assert.equal(body.code, 'STEP_EXPORT_UNAVAILABLE');
+      assert.match(body.error, /B-Rep valide/);
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-3.json'), { force: true });

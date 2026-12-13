@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { CadSceneSchema, createBlankCadScene, createCadObject } from '../src/apps/si-cad/model.ts';
 import { computeCadMetrics } from '../src/apps/si-cad/analysis.ts';
 import { createDxfTopProjection, createSvgTopProjection } from '../src/apps/si-cad/drawingExport.ts';
@@ -71,11 +72,41 @@ test('faceted cylinder mesh integrates analytic volume, centroid and axial inert
   assert.equal(report.isClosedTriangleSoup, true);
 });
 
+test('signed-tetrahedron sphere volume and inertia agree with analytic values within 0.5 percent', () => {
+  const object = createCadObject('mesh', 'R10 sphere');
+  const geometry = new THREE.SphereGeometry(10, 64, 32).toNonIndexed();
+  const attribute = geometry.getAttribute('position');
+  const positions = new Float32Array(attribute.count * 3);
+  for (let index = 0; index < attribute.count; index += 1) {
+    positions[index * 3] = attribute.getX(index);
+    positions[index * 3 + 1] = attribute.getY(index);
+    positions[index * 3 + 2] = attribute.getZ(index);
+  }
+  geometry.dispose();
+  const report = computeCadMetrics([object], new Map([[object.id, positions]]));
+  const exactVolumeMm3 = (4 / 3) * Math.PI * 10 ** 3;
+  assert.equal(report.isClosedTriangleSoup, true);
+  assert.ok(Math.abs(report.volumeMm3 / exactVolumeMm3 - 1) < 0.005);
+  assert.ok(Math.abs(report.centerOfMassMm[0]) < 1e-5);
+  assert.ok(Math.abs(report.centerOfMassMm[1]) < 1e-5);
+  assert.ok(Math.abs(report.centerOfMassMm[2]) < 1e-5);
+  for (const moment of report.inertiaDiagonalKgMm2) {
+    assert.ok(Math.abs(moment / report.massKg / (0.4 * 10 ** 2) - 1) < 0.005);
+  }
+});
+
 test('a missing geometry buffer is never reported as a closed solid', () => {
   const object = createCadObject('box');
   const report = computeCadMetrics([object], new Map());
   assert.equal(report.isClosedTriangleSoup, false);
   assert.equal(report.triangles, 0);
+});
+
+test('SI-CAD UI does not present the unvalidated STEP generator as a working export button', () => {
+  const studio = fs.readFileSync(new URL('../src/premium/si-cad/SiCadStudio.tsx', import.meta.url), 'utf8');
+  assert.match(studio, /STEP désactivé : export B-Rep AP214 non validé/);
+  assert.doesNotMatch(studio, /fetchServerExport\('step_ap214', true\)/);
+  assert.doesNotMatch(studio, /\['step_ap214',\s*'STEP AP214'\]/);
 });
 
 test('drawing exports are generated from the actual projected mesh triangles', () => {
