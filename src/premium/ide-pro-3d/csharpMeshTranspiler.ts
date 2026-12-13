@@ -434,6 +434,11 @@ function lineNumberAt(src: string, idx: number): number {
   return ln;
 }
 
+function columnNumberAt(src: string, idx: number): number {
+  const previousNewline = src.lastIndexOf('\n', Math.max(0, idx - 1));
+  return Math.max(1, idx - previousNewline);
+}
+
 function buildPrimitiveFromCall(
   method: string,
   rawArgs: string[],
@@ -726,6 +731,7 @@ export function transpileAndExecuteCsharp(
     if (closeBrace < 0) {
       diagnostics.push({
         line: lineNumberAt(clean, openBrace),
+        column: columnNumberAt(clean, openBrace),
         severity: 'error',
         message: "Accolade fermante '}' manquante pour la méthode Build(...).",
       });
@@ -744,6 +750,7 @@ export function transpileAndExecuteCsharp(
   } else {
     diagnostics.push({
       line: 1,
+      column: 1,
       severity: 'info',
       message: 'Méthode void Build(MeshBuilder mb) absente — exécution directe des instructions.',
     });
@@ -802,6 +809,7 @@ export function transpileAndExecuteCsharp(
         if (closeP < 0 || closeP >= end) {
           diagnostics.push({
             line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
             severity: 'error',
             message: "Parenthèse fermante manquante dans la boucle 'for'.",
           });
@@ -812,6 +820,7 @@ export function transpileAndExecuteCsharp(
         if (parts.length !== 3) {
           diagnostics.push({
             line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
             severity: 'error',
             message: "Syntaxe 'for (init; cond; step)' attendue.",
           });
@@ -822,6 +831,7 @@ export function transpileAndExecuteCsharp(
         if (clean[bodyOpen] !== '{') {
           diagnostics.push({
             line: lineNumberAt(clean, bodyOpen),
+        column: columnNumberAt(clean, bodyOpen),
             severity: 'error',
             message: "Accolade '{' requise pour le bloc 'for'.",
           });
@@ -831,6 +841,7 @@ export function transpileAndExecuteCsharp(
         if (bodyClose < 0 || bodyClose > end) {
           diagnostics.push({
             line: lineNumberAt(clean, bodyOpen),
+        column: columnNumberAt(clean, bodyOpen),
             severity: 'error',
             message: "Accolade '}' manquante pour le bloc 'for'.",
           });
@@ -845,6 +856,7 @@ export function transpileAndExecuteCsharp(
             if (iterations > MAX_LOOP_ITERATIONS) {
               diagnostics.push({
                 line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
                 severity: 'warning',
                 message: `Limite de sécurité atteinte (${MAX_LOOP_ITERATIONS} itérations de boucle).`,
               });
@@ -858,6 +870,7 @@ export function transpileAndExecuteCsharp(
         } catch (err) {
           diagnostics.push({
             line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
             severity: 'error',
             message: err instanceof Error ? err.message : String(err),
           });
@@ -874,6 +887,7 @@ export function transpileAndExecuteCsharp(
         if (closeP < 0 || closeP >= end) {
           diagnostics.push({
             line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
             severity: 'error',
             message: "Parenthèse manquante dans 'if'.",
           });
@@ -884,6 +898,7 @@ export function transpileAndExecuteCsharp(
         if (clean[bOpen] !== '{') {
           diagnostics.push({
             line: lineNumberAt(clean, bOpen),
+        column: columnNumberAt(clean, bOpen),
             severity: 'error',
             message: "Accolade '{' requise pour le bloc 'if'.",
           });
@@ -898,6 +913,7 @@ export function transpileAndExecuteCsharp(
         } catch (err) {
           diagnostics.push({
             line: lineNumberAt(clean, i),
+        column: columnNumberAt(clean, i),
             severity: 'error',
             message: err instanceof Error ? err.message : String(err),
           });
@@ -935,6 +951,7 @@ export function transpileAndExecuteCsharp(
       }
       const stmt = clean.slice(i, semi).trim();
       const ln = lineNumberAt(clean, i);
+      const col = columnNumberAt(clean, i);
       i = semi + 1;
       if (!stmt) continue;
 
@@ -949,6 +966,7 @@ export function transpileAndExecuteCsharp(
         } catch (err) {
           diagnostics.push({
             line: ln,
+            column: col,
             severity: 'warning',
             message: `Console.WriteLine: ${err instanceof Error ? err.message : String(err)}`,
           });
@@ -965,6 +983,7 @@ export function transpileAndExecuteCsharp(
         if (commands.length >= MAX_PRIMITIVES) {
           diagnostics.push({
             line: ln,
+            column: col,
             severity: 'warning',
             message: `Budget géométrique atteint (${MAX_PRIMITIVES} primitives max).`,
           });
@@ -978,6 +997,7 @@ export function transpileAndExecuteCsharp(
           } else {
             diagnostics.push({
               line: ln,
+            column: col,
               severity: 'error',
               message: `Méthode MeshBuilder inconnue : '${mCall[1]}'. Consultez MeshBuilder.cs.`,
             });
@@ -985,6 +1005,7 @@ export function transpileAndExecuteCsharp(
         } catch (err) {
           diagnostics.push({
             line: ln,
+            column: col,
             severity: 'error',
             message: err instanceof Error ? err.message : String(err),
           });
@@ -998,6 +1019,7 @@ export function transpileAndExecuteCsharp(
       } catch (err) {
         diagnostics.push({
           line: ln,
+            column: col,
           severity: 'error',
           message: err instanceof Error ? err.message : String(err),
         });

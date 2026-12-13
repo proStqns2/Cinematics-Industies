@@ -489,3 +489,25 @@ test('V10-11: Existing V9/V8/V6 routes remain unaffected alongside V10 mounts', 
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-7.json'), { force: true });
   }
 });
+
+test('IDE Pro 3D documents its bounded C# subset and compiles every shipped sample', async () => {
+  const { ALL_IDE_CSHARP_TEMPLATES } = await import('../src/premium/ide-pro-3d/ideProSchema.ts');
+  const { transpileAndExecuteCsharp } = await import('../src/premium/ide-pro-3d/csharpMeshTranspiler.ts');
+  assert.ok(ALL_IDE_CSHARP_TEMPLATES.length >= 12, 'at least twelve executable samples are required');
+  for (const template of ALL_IDE_CSHARP_TEMPLATES) {
+    const output = transpileAndExecuteCsharp(template.code, {});
+    assert.equal(output.ok, true, `${template.id}: ${output.diagnostics.map((d) => d.message).join('; ')}`);
+    assert.ok(output.commands.length > 0, `${template.id} must emit mesh commands`);
+  }
+
+  const broken = transpileAndExecuteCsharp(
+    'public class X {\n    public void Build(MeshBuilder mb) {\n        mb.AddNotReal(1);\n    }\n}',
+    {},
+  );
+  assert.equal(broken.diagnostics[0].line, 3);
+  assert.equal(broken.diagnostics[0].column, 9);
+  assert.match(broken.diagnostics[0].message, /MeshBuilder inconnue/);
+  const docs = fs.readFileSync(path.join(ROOT, 'docs/ide-pro-3d-language-subset.md'), 'utf8');
+  assert.match(docs, /2 000 itérations/);
+  assert.match(docs, /450 primitives/);
+});

@@ -58,6 +58,8 @@ export interface IdePrimitiveCommand {
 
 export interface IdeDiagnostic {
   line: number;
+  /** 1-based code-unit column; defaults to the start of the diagnostic token. */
+  column?: number;
   severity: 'error' | 'warning' | 'info';
   message: string;
 }
@@ -107,8 +109,9 @@ export const IdeCopilotResponseZod = z.object({
 
 export type IdeCopilotResponse = z.infer<typeof IdeCopilotResponseZod>;
 
-export const DEFAULT_MESH_BUILDER_CS = `// Référence API C# — SI-STUDIO IDE Pro 3D
-// Compilé par le transpileur AST C# local (0 eval) ou par un runner .NET distant (DOTNET_RUNNER_URL)
+export const DEFAULT_MESH_BUILDER_CS = `// Référence intégrée : sous-ensemble C# interprété sans eval/Function (voir docs/ide-pro-3d-language-subset.md).
+// Limites : 450 primitives, 2 000 itérations; ce n'est pas un compilateur C# général.
+// Runner .NET externe facultatif via DOTNET_RUNNER_URL; le repli AST local reste borné.
 namespace SiStudio.Cad3D
 {
     public interface IMeshBuilder
@@ -390,9 +393,40 @@ public class PlanetaryGearGenerator
 }
 `,
   },
+  {
+    id: 'bearing_housing',
+    label: 'Palier de roulement avec arbre',
+    category: 'Assemblage',
+    description: 'Palier, roulement, arbre et boulonnerie paramétrés.',
+    code: `using System;
+
+public class BearingHousingGenerator
+{
+    [Param("Entraxe (mm)", 48, 120, 4)]
+    public double Span = 72;
+
+    [Param("Diamètre arbre (mm)", 8, 24, 1)]
+    public double ShaftDiameter = 14;
+
+    public void Build(MeshBuilder mb)
+    {
+        mb.AddPlate(Span + 52, 8, 50, 0, 4, 0, "#334155", "Embase");
+        mb.AddBox(Span + 28, 24, 34, 0, 20, 0, "#64748b", "Corps_Palier");
+        mb.AddCylinder(18, 34, 0, 20, 0, "#d4af37", "Roulement", 90, 0, 0);
+        mb.AddShaft(ShaftDiameter / 2.0, Span + 60, 0, 20, 0, "#e2e8f0", "Arbre", 90, 0, 0);
+        for (int i = 0; i < 2; i++)
+        {
+            double x = i == 0 ? -Span / 2.0 : Span / 2.0;
+            mb.AddHexBolt(5, 18, x, 13, -16, "#cbd5e1", "Fixation");
+            mb.AddHexBolt(5, 18, x, 13, 16, "#cbd5e1", "Fixation");
+        }
+    }
+}
+`,
+  },
 ];
 
-import { CSHARP_CAD_PRESETS } from '../../resources/csharp-cad-presets';
+import { CSHARP_CAD_PRESETS } from '../../resources/csharp-cad-presets.ts';
 
 export const ALL_IDE_CSHARP_TEMPLATES: IdeCsharpTemplate[] = [
   ...IDE_CSHARP_TEMPLATES,

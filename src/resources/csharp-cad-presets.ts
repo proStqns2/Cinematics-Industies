@@ -4,7 +4,7 @@
  * avec attributs `[Param(...)]` pour sliders temps réel et booléens BVH-CSG.
  */
 
-import type { IdeCsharpTemplate } from '../premium/ide-pro-3d/ideProSchema';
+import type { IdeCsharpTemplate } from '../premium/ide-pro-3d/ideProSchema.ts';
 
 export const CSHARP_CAD_PRESETS: IdeCsharpTemplate[] = [
   {

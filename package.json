@@ -13,7 +13,7 @@
     "qwen:code": "npx --yes @qwen-code/qwen-code",
     "test:express": "node --test tests/v6-express-and-solvers.test.mjs",
     "test:v8": "node --test tests/v8-sysml-copilot-and-llm.test.mjs",
-    "test:v10": "node --test tests/v10-sicad-and-ide3d.test.mjs",
+    "test:v10": "node --experimental-strip-types --test tests/v10-sicad-and-ide3d.test.mjs",
     "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
     "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
     "test:home-navigation": "node --test tests/home-arduino-navigation.test.mjs",
