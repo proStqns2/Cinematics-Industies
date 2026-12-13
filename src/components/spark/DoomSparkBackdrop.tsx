@@ -6,9 +6,9 @@ export type DoomAtmosphereMode = 'epic' | 'balanced' | 'focus';
 export type DoomBackdropPreset = 'cathedral' | 'sanctum' | 'inferno';
 
 export const DOOM_BG_ENABLED_KEY = 'si_spark_doom_bg_enabled_v1';
-// v2 deliberately chooses the supplied throne/cathedral artwork for first-time visitors.
-// Older v1 defaults persisted `sanctum`, which hid the requested reference background.
-export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v2';
+// v3 deliberately applies the newly supplied Doom artwork on first visit after rollout.
+// Prior user selections remain under v2; the new key makes the requested art the default.
+export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v3';
 export const DOOM_BG_INTENSITY_KEY = 'si_spark_doom_bg_intensity_v3';
 export const DOOM_BG_QUALITY_KEY = 'si_spark_doom_bg_quality_v1';
 export type DoomAnimQuality = 'low' | 'medium' | 'high';
