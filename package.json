@@ -36,7 +36,12 @@
     "collab:dry-run": "wrangler deploy --dry-run --config workers/si-spark-collab/wrangler.jsonc",
     "deploy:collab-worker": "wrangler deploy --config workers/si-spark-collab/wrangler.jsonc",
     "test:ops": "node --experimental-strip-types --test tests/ops-kernel.test.mjs",
-    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops"
+    "test:gltf-validator": "node --test tests/gltf-validator.test.mjs",
+    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops && npm run test:gltf-validator",
+    "test:e2e": "playwright test",
+    "test:e2e:chromium": "playwright test --project=chromium",
+    "test:e2e:webkit": "playwright test --project=webkit",
+    "test:lighthouse": "lhci autorun"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -94,11 +99,15 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.1.4",
     "@types/katex": "^0.16.7",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "gltf-validator": "^2.0.0-dev.3.10",
     "nx": "^24.1.1",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.7.3",

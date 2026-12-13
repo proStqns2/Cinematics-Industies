@@ -1,0 +1,49 @@
+name: Protected Vercel preview browser checks
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  preview-browser:
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      startsWith(github.event.deployment_status.target_url, 'https://') &&
+      contains(github.event.deployment_status.target_url, 'cinematics-industies-') &&
+      endsWith(github.event.deployment_status.target_url, '.vercel.app')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate deployment host and require the Vercel automation bypass
+        shell: bash
+        run: |
+          node --input-type=module -e 'const u=new URL(process.env.E2E_BASE_URL); if(u.protocol!=="https:" || !/^cinematics-industies-.+-ryadyazidi040-8146\.vercel\.app$/.test(u.hostname)){ console.error("Rejected unexpected preview hostname."); process.exit(1); }'
+          if [[ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]]; then
+            echo "Preview browser tests are blocked by Vercel Protection. Add the repository Actions secret VERCEL_AUTOMATION_BYPASS_SECRET (Vercel Protection Bypass for Automation value); do not put it in code or logs."
+            exit 1
+          fi
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vercel-preview-browser-evidence
+          path: |
+            .artifacts/test-results/
+            .artifacts/playwright-report/
+            lhci-reports/
+          if-no-files-found: warn
