@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addEdge, Background, Controls, ReactFlow, useEdgesState, type Connection, type Edge } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import { Activity, Boxes, Check, ChevronDown, CircleDot, Download, FlaskConical, Play, RotateCcw, Sigma, Terminal } from 'lucide-react';
 import { SIMLAB_MODELS } from '../../core/simlab/SimLabModels';
 import type { SimLabBlock, SimLabModelId, SimLabRunResult, SimLabScriptResult } from '../../core/simlab/simLabSchema';
@@ -14,6 +16,10 @@ const initialBlocks: SimLabBlock[] = [
   { id: 'integrator', type: 'integrator', label: 'Integrator · 1/s', value: 1, lower: -1, upper: 1, numerator: [1], denominator: [1, 1] },
 ];
 const colors = ['#22d3ee', '#a78bfa', '#fb923c', '#4ade80', '#f472b6'];
+const initialEdges: Edge[] = [
+  { id: 'wire-step-gain', source: 'step', target: 'gain', animated: true },
+  { id: 'wire-gain-integrator', source: 'gain', target: 'integrator', animated: true },
+];
 
 function getSeries(result: Result): Series[] {
   if ('series' in result && result.series.length) return result.series;
@@ -48,6 +54,16 @@ export function SiSimLabStudio({ onNotify }: { onNotify?: (message: string) => v
   const [language, setLanguage] = useState<'matlab' | 'python'>('matlab');
   const [source, setSource] = useState(model.sourceMatlab);
   const [blocks, setBlocks] = useState<SimLabBlock[]>(initialBlocks);
+  const [blockEdges, setBlockEdges, onBlockEdgesChange] = useEdgesState(initialEdges);
+  const graphNodes = useMemo(() => blocks.map((block, index) => ({ id: block.id, type: 'default', position: { x: (index % 4) * 190, y: Math.floor(index / 4) * 130 }, data: { label: `${block.type} · ${block.label}` } })), [blocks]);
+  const onGraphConnect = useCallback((connection: Connection) => setBlockEdges((edges) => addEdge({ ...connection, animated: true }, edges)), [setBlockEdges]);
+  const addGraphBlock = useCallback((type: SimLabBlock['type']) => {
+    const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const block: SimLabBlock = { id, type, label: `${type} · 1`, value: 1, lower: -1, upper: 1, numerator: [1], denominator: [1, 1] };
+    const last = blocks.at(-1);
+    setBlocks((items) => [...items, block]);
+    if (last && !['step', 'ramp', 'sine'].includes(type)) setBlockEdges((edges) => addEdge({ id: `wire-${last.id}-${id}`, source: last.id, target: id, animated: true }, edges));
+  }, [blocks, setBlockEdges]);
   const [duration, setDuration] = useState(2), [sampleStep, setSampleStep] = useState(.01);
   const [result, setResult] = useState<Result | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [worker, setWorker] = useState<SimLabWorkerStatus>({ state: 'idle', message: 'Initialisation du calcul isolé…' });
@@ -63,7 +79,7 @@ export function SiSimLabStudio({ onNotify }: { onNotify?: (message: string) => v
         ? await runSimLabWorkerModel({ runId: id, modelId, solver: model.field ? 'crank-nicolson' : solver as 'rk45' | 'bdf2', parameters: params, duration, sampleStep })
         : mode === 'script'
           ? await runSimLabWorkerScript({ runId: id, language, solver: solver === 'bdf2' ? 'bdf2' : 'rk45', parameters: params, sampleStep, source })
-          : await runSimLabWorkerBlocks({ runId: id, blocks, duration, sampleStep });
+          : await runSimLabWorkerBlocks({ runId: id, blocks, wires: blockEdges.map(({ id: wireId, source, target }) => ({ id: wireId, source: source ?? '', target: target ?? '' })), duration, sampleStep });
       setResult(out); onNotify?.('Calcul SI-SimLab terminé dans le Web Worker.');
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }, [worker, mode, modelId, model.field, solver, params, duration, sampleStep, language, source, blocks, onNotify]);
@@ -83,7 +99,17 @@ export function SiSimLabStudio({ onNotify }: { onNotify?: (message: string) => v
       </aside>
       <main className="min-w-0 space-y-4">
         <section className={shell}><nav className="flex flex-wrap gap-1 border-b border-white/10 p-2" aria-label="Workspace SI-SimLab">{([{ id: 'model', title: 'Model Lab', Icon: Activity }, { id: 'script', title: 'Live Script', Icon: Terminal }, { id: 'blocks', title: 'Block Studio', Icon: Boxes }] as const).map(({ id, title, Icon }) => <button key={id} type="button" disabled={model.field && id === 'script'} aria-pressed={mode === id} title={model.field && id === 'script' ? 'Le solveur EDP de la plaque est disponible dans Model Lab.' : undefined} onClick={() => setMode(id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 font-mono text-[10px] font-bold disabled:opacity-30 ${mode === id ? 'bg-cyan-300/10 text-cyan-200' : 'text-slate-500 hover:text-slate-200'}`}><Icon className="h-3.5 w-3.5" />{title}</button>)}</nav>
-          {mode === 'script' ? <div className="p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-400">Sous-ensemble numérique sûr exécuté dans le Worker; sans eval ni accès au DOM.</p><div className="flex gap-1 rounded border border-white/10 p-1">{(['matlab', 'python'] as const).map((lang) => <button key={lang} type="button" onClick={() => setLanguage(lang)} className={`rounded px-3 py-1 font-mono text-[10px] uppercase ${language === lang ? 'bg-violet-300/15 text-violet-200' : 'text-slate-500'}`}>{lang}</button>)}</div></div><textarea aria-label={`${language} Live Script`} spellCheck={false} value={source} onChange={(e) => setSource(e.target.value)} className="h-[300px] w-full resize-y rounded-lg border border-white/10 bg-[#03070d] p-4 font-mono text-xs leading-6 text-emerald-200 outline-none focus:border-cyan-300/35" /><p className="mt-2 font-mono text-[9px] text-slate-600">Les fonctions et symboles non autorisés sont refusés par l’interpréteur.</p></div> : mode === 'blocks' ? <div className="p-4"><p className="mb-4 text-xs text-slate-400">Chaîne de blocs numérique évaluée dans le Worker.</p><div className="flex flex-wrap items-center gap-2">{blocks.map((block, i) => <div key={block.id} className="flex items-center gap-2">{i > 0 && <span className="text-cyan-300">→</span>}<label className="rounded-xl border border-cyan-300/20 bg-[#050b13] p-3"><span className="mb-2 block font-mono text-[9px] uppercase text-cyan-200">{block.type}</span><input aria-label="Nom du bloc" value={block.label} onChange={(e) => setBlocks((items) => items.map((entry) => entry.id === block.id ? { ...entry, label: e.target.value } : entry))} className="mb-2 w-32 bg-transparent font-mono text-xs outline-none" /><input aria-label={`Valeur ${block.type}`} type="number" step=".1" value={block.value} onChange={(e) => setBlocks((items) => items.map((entry) => entry.id === block.id ? { ...entry, value: Number(e.target.value) } : entry))} className="w-32 rounded border border-white/10 bg-black/30 px-2 py-1 font-mono text-xs" /></label></div>)}</div><div className="mt-4 flex flex-wrap gap-2">{(['gain', 'integrator', 'saturation', 'sine'] as const).map((type) => <button key={type} type="button" onClick={() => setBlocks((items) => [...items, { id: `${type}-${Date.now()}`, type, label: `${type} · 1`, value: 1, lower: -1, upper: 1, numerator: [1], denominator: [1, 1] }])} className="rounded border border-white/10 px-2 py-1.5 font-mono text-[9px] text-slate-400 hover:text-cyan-200">+ {type}</button>)}</div></div> : <div className="p-4"><div className="mb-3 flex items-start gap-3"><Activity className="h-4 w-4 text-violet-300" /><div><h2 className="text-sm font-semibold">{model.title}</h2><p className="mt-1 font-mono text-[10px] text-slate-500">{model.equations.join(' · ')}</p></div></div><div className="flex flex-wrap gap-2">{model.stateNames.map((name) => <span key={name} className="rounded border border-white/10 px-2 py-1 font-mono text-[9px] text-slate-400">{name}</span>)}</div></div>}
+          {mode === 'script' ? <div className="p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-400">Sous-ensemble numérique sûr exécuté dans le Worker; sans eval ni accès au DOM.</p><div className="flex gap-1 rounded border border-white/10 p-1">{(['matlab', 'python'] as const).map((lang) => <button key={lang} type="button" onClick={() => setLanguage(lang)} className={`rounded px-3 py-1 font-mono text-[10px] uppercase ${language === lang ? 'bg-violet-300/15 text-violet-200' : 'text-slate-500'}`}>{lang}</button>)}</div></div><textarea aria-label={`${language} Live Script`} spellCheck={false} value={source} onChange={(e) => setSource(e.target.value)} className="h-[300px] w-full resize-y rounded-lg border border-white/10 bg-[#03070d] p-4 font-mono text-xs leading-6 text-emerald-200 outline-none focus:border-cyan-300/35" /><p className="mt-2 font-mono text-[9px] text-slate-600">Les fonctions et symboles non autorisés sont refusés par l’interpréteur.</p></div> : mode === 'blocks' ? <div className="p-4">
+            <p className="mb-3 text-xs text-slate-400">Diagramme de blocs à ports et fils explicites. Reliez les sorties aux entrées; les boucles sont détectées et refusées par le solveur MVP.</p>
+            <div className="h-[330px] overflow-hidden rounded-xl border border-white/10 bg-[#050b13]" aria-label="Éditeur du diagramme de blocs SI-SimLab">
+              <ReactFlow nodes={graphNodes} edges={blockEdges} onEdgesChange={onBlockEdgesChange} onConnect={onGraphConnect} nodesDraggable={false} fitView fitViewOptions={{ padding: 0.2 }}>
+                <Background color="#263746" gap={22} />
+                <Controls />
+              </ReactFlow>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{blocks.map((block) => <div key={block.id} className="rounded-lg border border-cyan-300/15 bg-[#050b13] p-2"><div className="flex items-center justify-between gap-2"><span className="font-mono text-[9px] uppercase text-cyan-200">{block.type} · {block.id}</span><button type="button" aria-label={`Retirer le bloc ${block.id}`} disabled={blocks.length <= 1} onClick={() => { setBlocks((items) => items.filter((entry) => entry.id !== block.id)); setBlockEdges((edges) => edges.filter((edge) => edge.source !== block.id && edge.target !== block.id)); }} className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-slate-400 disabled:opacity-30">Retirer</button></div><input aria-label={`Nom du bloc ${block.id}`} value={block.label} onChange={(e) => setBlocks((items) => items.map((entry) => entry.id === block.id ? { ...entry, label: e.target.value } : entry))} className="mb-1 mt-1 w-full bg-transparent font-mono text-xs outline-none" /><input aria-label={`Valeur ${block.type}`} type="number" step=".1" value={block.value} onChange={(e) => setBlocks((items) => items.map((entry) => entry.id === block.id ? { ...entry, value: Number(e.target.value) } : entry))} className="w-full rounded border border-white/10 bg-black/30 px-2 py-1 font-mono text-xs" /></div>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{(['step', 'sine', 'gain', 'sum', 'product', 'integrator', 'derivative', 'saturation', 'scope'] as const).map((type) => <button key={type} type="button" onClick={() => addGraphBlock(type)} className="rounded border border-white/10 px-2 py-1.5 font-mono text-[9px] text-slate-400 hover:text-cyan-200">+ {type}</button>)}</div>
+          </div> : <div className="p-4"><div className="mb-3 flex items-start gap-3"><Activity className="h-4 w-4 text-violet-300" /><div><h2 className="text-sm font-semibold">{model.title}</h2><p className="mt-1 font-mono text-[10px] text-slate-500">{model.equations.join(' · ')}</p></div></div><div className="flex flex-wrap gap-2">{model.stateNames.map((name) => <span key={name} className="rounded border border-white/10 px-2 py-1 font-mono text-[9px] text-slate-400">{name}</span>)}</div></div>}
         </section>
         {error && <div role="alert" className="rounded-lg border border-rose-300/25 bg-rose-300/5 px-4 py-3 font-mono text-xs text-rose-200">{error}</div>}
         {result ? <>
