@@ -71,6 +71,7 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { DeveloperPage } from './components/DeveloperPage';
+import { prewarmIntroVideo } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -251,6 +252,10 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
+  useEffect(() => {
+    if (activeWorkshop !== 'home' || developerPageOpen) return;
+    return prewarmIntroVideo();
+  }, [activeWorkshop, developerPageOpen]);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 

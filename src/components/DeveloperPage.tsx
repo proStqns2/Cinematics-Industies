@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Sparkles, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DeveloperAtmosphere } from './DeveloperAtmosphere';
+import { getIntroVideoSources } from '../config/intro';
 
 interface DeveloperPageProps {
   onClose: () => void;
@@ -10,54 +11,74 @@ interface DeveloperPageProps {
 type IntroPhase = 'playing' | 'fading' | 'revealed';
 const INTRO_FADE_MS = 720;
 const INTRO_FALLBACK_MS = 7000;
-const INTRO_STARTUP_TIMEOUT_MS = 12000;
+const INTRO_STARTUP_TIMEOUT_MS = 4000;
 const INTRO_PLAYBACK_RATE = 1.08;
-const INTRO_VIDEO = '/videos/MMM.mp4';
+const SESSION_INTRO_KEY = 'si-studio-intro-seen';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function getIntroVideoSource() {
-  if (typeof window === 'undefined') return INTRO_VIDEO;
-
-  const connection = (navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  }).connection;
-  const slowConnection = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
-  const useCompactVideo = window.matchMedia('(max-width: 640px)').matches || connection?.saveData || slowConnection;
-
-  return useCompactVideo ? '/videos/MMM-mobile.mp4' : INTRO_VIDEO;
+function shouldPlayIntro() {
+  if (typeof window === 'undefined') return false;
+  const force = new URLSearchParams(window.location.search).get('intro') === '1';
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (prefersReducedMotion() || connection?.saveData) return false;
+  try { return force || window.sessionStorage.getItem(SESSION_INTRO_KEY) !== '1'; } catch { return force; }
 }
 
 export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const shouldReduceMotion = useReducedMotion();
-  const [introPhase, setIntroPhase] = useState<IntroPhase>(() =>
-    prefersReducedMotion() ? 'revealed' : 'playing',
-  );
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(() => shouldPlayIntro() ? 'playing' : 'revealed');
   const videoRef = useRef<HTMLVideoElement>(null);
   const bufferingTimerRef = useRef<number | null>(null);
-  const [videoBuffering, setVideoBuffering] = useState(() => !prefersReducedMotion());
+  const [videoBuffering, setVideoBuffering] = useState(() => shouldPlayIntro());
+  const [firstFrameVisible, setFirstFrameVisible] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => { try { return window.localStorage.getItem('si-intro-muted') !== 'false'; } catch { return true; } });
+  const [lastVideoFrame, setLastVideoFrame] = useState<string | null>(null);
   const [videoProgress, setVideoProgress] = useState(0);
-  const [introVideoSource] = useState(getIntroVideoSource);
+  const sources = getIntroVideoSources();
+  const [introPoster, setIntroPoster] = useState(sources.fallbackPoster);
+  const [introVideoSource, setIntroVideoSource] = useState(sources.primary);
+  const usedLegacyFallback = useRef(false);
+  const touchStartY = useRef<number | null>(null);
   const introIsVisible = introPhase !== 'revealed';
 
   useEffect(() => {
     if (introPhase !== 'playing') return;
+    const posterProbe = new Image();
+    posterProbe.onload = () => setIntroPoster(sources.poster);
+    posterProbe.onerror = () => setIntroPoster(sources.fallbackPoster);
+    posterProbe.src = sources.poster;
     const video = videoRef.current;
     if (!video) return;
 
-    // Never leave the visitor staring at a poster if autoplay or the network stalls.
-    bufferingTimerRef.current = window.setTimeout(() => setIntroPhase('fading'), INTRO_STARTUP_TIMEOUT_MS);
-    void video.play().catch(() => setIntroPhase('fading'));
+    // Do not start decoding until the media can actually play; fail open after four seconds.
+    bufferingTimerRef.current = window.setTimeout(() => beginReveal(), INTRO_STARTUP_TIMEOUT_MS);
+    const onFrame = () => {
+      setFirstFrameVisible(true);
+      if (bufferingTimerRef.current !== null) { window.clearTimeout(bufferingTimerRef.current); bufferingTimerRef.current = null; }
+    };
+    const onCanPlay = () => { void video.play().catch(() => beginReveal()); };
+    video.addEventListener('canplay', onCanPlay, { once: true });
+    let frameCallback = 0;
+    if ('requestVideoFrameCallback' in video) {
+      frameCallback = (video as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number }).requestVideoFrameCallback(onFrame);
+    }
+    const onPlayingFrameFallback = () => onFrame();
+    video.addEventListener('playing', onPlayingFrameFallback, { once: true });
+    if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) onCanPlay();
 
     return () => {
       if (bufferingTimerRef.current !== null) {
         window.clearTimeout(bufferingTimerRef.current);
         bufferingTimerRef.current = null;
       }
+      video.removeEventListener('canplay', onCanPlay);
+      video.removeEventListener('playing', onPlayingFrameFallback);
+      if (frameCallback && 'cancelVideoFrameCallback' in video) (video as HTMLVideoElement & { cancelVideoFrameCallback: (id: number) => void }).cancelVideoFrameCallback(frameCallback);
     };
-  }, [introPhase]);
+  }, [introPhase, introVideoSource]);
 
   useEffect(() => {
     if (introPhase !== 'fading') return;
@@ -71,11 +92,12 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') { if (introPhase === 'playing') beginReveal(); else onClose(); }
+      else if (introPhase === 'playing' && [' ', 'Enter'].includes(event.key)) { event.preventDefault(); beginReveal(); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, introPhase]);
 
   const beginReveal = () => {
     if (bufferingTimerRef.current !== null) {
@@ -83,6 +105,13 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       bufferingTimerRef.current = null;
     }
     setVideoBuffering(false);
+    if (typeof window !== 'undefined') {
+      try { window.sessionStorage.setItem(SESSION_INTRO_KEY, '1'); } catch { /* storage may be unavailable */ }
+      const video = videoRef.current;
+      if (video?.videoWidth && video.videoHeight) {
+        try { const canvas = document.createElement('canvas'); canvas.width = video.videoWidth; canvas.height = video.videoHeight; canvas.getContext('2d')?.drawImage(video, 0, 0); setLastVideoFrame(canvas.toDataURL('image/jpeg', 0.82)); } catch { /* keep the existing atmospheric backdrop */ }
+      }
+    }
     setIntroPhase((phase) => (phase === 'playing' ? 'fading' : phase));
   };
   const handleVideoWaiting = () => {
@@ -95,6 +124,12 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
     }, INTRO_FALLBACK_MS);
   };
   const handleVideoError = () => {
+    if (!usedLegacyFallback.current && introVideoSource === sources.primary) {
+      usedLegacyFallback.current = true;
+      setIntroPoster(sources.fallbackPoster);
+      setIntroVideoSource(sources.fallback);
+      return;
+    }
     if (bufferingTimerRef.current !== null) {
       window.clearTimeout(bufferingTimerRef.current);
       bufferingTimerRef.current = null;
@@ -113,6 +148,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   };
   const handleVideoPlaying = () => {
     setVideoBuffering(false);
+    setFirstFrameVisible(true);
     if (bufferingTimerRef.current !== null) {
       window.clearTimeout(bufferingTimerRef.current);
       bufferingTimerRef.current = null;
@@ -121,15 +157,15 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
   return (
     <section
-      className="fixed inset-0 z-[100] overflow-y-auto bg-[#050608] text-white"
+      className="fixed inset-0 z-[100] min-h-[100dvh] overflow-y-auto bg-[#050608] text-white [--intro-video-offset-y:-4vh]"
       aria-label="Qui a développé ce site ?"
     >
       <img
-        src="/images/developer-doom-background-4k.webp"
+        src={lastVideoFrame ?? '/images/developer-doom-background-4k.webp'}
         alt=""
         className="absolute inset-0 z-0 h-full w-full object-cover"
         style={{ objectPosition: 'center 58%', filter: 'brightness(1.48) contrast(1.09) saturate(1.12)' }}
-        fetchPriority="high"
+        fetchPriority={lastVideoFrame ? 'low' : 'high'}
         aria-hidden="true"
       />
       <div className="absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(3,7,8,0.16)_0%,rgba(3,7,8,0.04)_44%,rgba(2,5,7,0.45)_100%)]" aria-hidden="true" />
@@ -151,8 +187,9 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             <X className="h-4 w-4" strokeWidth={1.6} /> Fermer
           </button>
 
+          <button type="button" onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="absolute left-5 top-5 z-20 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-xs text-white/75 backdrop-blur-md hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300" aria-label="Rejouer l’introduction">Rejouer l’intro</button>
           <motion.main
-            className="relative z-10 flex min-h-screen items-center justify-center px-5 py-24 text-center sm:px-8"
+            className="relative z-10 flex min-h-[100dvh] items-center justify-center px-5 py-24 text-center sm:px-8"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: [0.19, 1, 0.22, 1] }}
@@ -201,16 +238,19 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
           role="status"
           aria-label="Introduction vidéo MMM"
           aria-live="polite"
+          onTouchStart={(event) => { touchStartY.current = event.touches[0]?.clientY ?? null; }}
+          onTouchEnd={(event) => { const start = touchStartY.current; const end = event.changedTouches[0]?.clientY; touchStartY.current = null; if (start !== null && end !== undefined && Math.abs(end - start) > 64) beginReveal(); }}
         >
           <video
             ref={videoRef}
-            className="h-full w-full bg-transparent object-contain object-center"
+            className="h-[100dvh] w-full bg-transparent object-contain object-center [object-position:center_var(--intro-video-offset-y)]"
             src={introVideoSource}
-            poster="/videos/MMM-poster.jpg"
+                poster={introPoster}
             autoPlay
-            muted
+            muted={isMuted}
             playsInline
-            preload="metadata"
+            preload="auto"
+            onCanPlay={() => { const video = videoRef.current; if (video && introPhase === 'playing') void video.play().catch(() => beginReveal()); }}
             onLoadedMetadata={handleVideoLoadedMetadata}
             onLoadedData={handleVideoProgress}
             onProgress={handleVideoProgress}
@@ -233,8 +273,8 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
                 <Sparkles className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
               </span>
               <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-100/70">SI-STUDIO présente</p>
-              <p className="mt-2 text-lg font-medium tracking-wide text-white">Les étoiles s’alignent…</p>
-              <p className="mt-1 text-xs text-white/65">Le voyage commence dans un instant</p>
+              <p className="mt-2 text-lg font-medium tracking-wide text-white">{videoProgress > 0 ? 'La scène prend forme…' : 'Les étoiles s’alignent…'}</p>
+              <p className="mt-1 text-xs text-white/65">{videoProgress > 0 ? 'Préparation du premier plan' : 'Le voyage commence dans un instant'}</p>
               <div className="mt-5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-white/55" aria-hidden="true">
                 <span>Préparation de la scène</span>
                 <span>{videoProgress}%</span>
@@ -256,11 +296,12 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
               </div>
             </motion.div>
           )}
+          {firstFrameVisible && <button type="button" onClick={() => { const next = !isMuted; setIsMuted(next); try { window.localStorage.setItem('si-intro-muted', String(next)); } catch { /* storage may be unavailable */ } }} className="absolute bottom-6 left-6 rounded-full border border-white/20 bg-black/35 px-3 py-2 text-xs text-white/75 backdrop-blur-md sm:bottom-8 sm:left-8" aria-label={isMuted ? 'Activer le son' : 'Couper le son'}>{isMuted ? 'Activer le son' : 'Son activé'}</button>}
           <button
             type="button"
             onClick={beginReveal}
             disabled={introPhase === 'fading'}
-            className="absolute bottom-6 right-6 rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-0 sm:bottom-8 sm:right-8 sm:px-5 sm:py-2.5 sm:text-sm"
+            className="absolute bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] right-[calc(env(safe-area-inset-right)+1.5rem)] rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-0 sm:bottom-8 sm:right-8 sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Passer l’intro
           </button>
