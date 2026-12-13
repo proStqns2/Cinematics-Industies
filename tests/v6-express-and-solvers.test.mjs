@@ -20,7 +20,7 @@ describe('SI-Studio V6 Pure Server Kernel', () => {
     }
   });
 
-  test('computeHyperstatism matches CPGE formula h = m - Ic + 6γ', () => {
+  test('computeHyperstatism balances h = m + Ns - Es = m + 6γ - Nc for reference topologies', () => {
     // 4-bar with 4 spatial pivots: N=4, L=4, γ=1, Ic=4, m=1 => h = 1 - 4 + 6 = 3
     const r = computeHyperstatism({
       N: 4,
@@ -36,7 +36,11 @@ describe('SI-Studio V6 Pure Server Kernel', () => {
     });
     assert.equal(r.gamma, 1);
     assert.equal(r.Ic, 4);
+    assert.equal(r.Ns, 20);
+    assert.equal(r.Es, 18);
     assert.equal(r.h, 3);
+    assert.equal(r.h, r.m + r.Ns - r.Es);
+    assert.equal(r.h, r.m + 6 * r.gamma - r.Ic);
     assert.equal(r.status, 'hyperstatique_modere');
     assert.equal(r.chainType, 'chaine_fermee_simple');
 
@@ -51,6 +55,38 @@ describe('SI-Studio V6 Pure Server Kernel', () => {
     });
     assert.equal(planar.h, 0);
     assert.equal(planar.status, 'isostatique');
+
+    const cases = [
+      {
+        label: 'pivot seul', N: 2, L: 1, mu: 1, mi: 0,
+        joints: [{ type: 'pivot' }], expected: { gamma: 0, Ns: 5, Es: 6, h: 0 },
+      },
+      {
+        label: 'arbre rotule + linéaire annulaire', N: 3, L: 2, mu: 7, mi: 0,
+        joints: [{ type: 'rotule' }, { type: 'lineaire_annulaire' }],
+        expected: { gamma: 0, Ns: 5, Es: 12, h: 0 },
+      },
+      {
+        label: 'quadrilatère articulé spatial 4R', N: 4, L: 4, mu: 1, mi: 0,
+        joints: Array.from({ length: 4 }, () => ({ type: 'pivot' })),
+        expected: { gamma: 1, Ns: 20, Es: 18, h: 3 },
+      },
+      {
+        label: 'bielle-manivelle avec rotule et pivot glissant', N: 4, L: 4, mu: 1, mi: 0,
+        joints: [{ type: 'pivot' }, { type: 'rotule' }, { type: 'pivot' }, { type: 'pivot_glissant' }],
+        expected: { gamma: 1, Ns: 17, Es: 18, h: 0 },
+      },
+    ];
+    for (const fixture of cases) {
+      const result = computeHyperstatism(fixture);
+      assert.deepEqual(
+        { gamma: result.gamma, Ns: result.Ns, Es: result.Es, h: result.h },
+        fixture.expected,
+        fixture.label,
+      );
+      assert.equal(result.h, result.m + result.Ns - result.Es, `${fixture.label}: constraint-count form`);
+      assert.equal(result.h, result.m + 6 * result.gamma - result.Ic, `${fixture.label}: mobility form`);
+    }
   });
 
   test('solveKinematicLoop closes planar 4-bar and slider-crank to machine precision', () => {

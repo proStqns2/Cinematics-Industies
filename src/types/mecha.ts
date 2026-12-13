@@ -140,6 +140,8 @@ export interface MechanicalAnalysis {
   connectedComponents: number;
   gamma: number; // Cyclomatic number L - N + c
   Ic: number; // Sum of independent DOFs
+  Ns: number; // Sum of spatial joint constraints: Σ(6 - ddl)
+  Es: number; // Independent body-equation count: 6(N - connectedComponents)
   IcPlanar: number; // Sum of planar DOFs in (x,y)
   mu: number; // Useful mobility
   mi: number; // Internal mobility

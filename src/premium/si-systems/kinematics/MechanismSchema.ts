@@ -101,7 +101,9 @@ export function analyzeMechanism(bodyIds: string[], mechanism: Mechanism): Struc
   const gamma = Math.max(0, validJointCount - ids.length + components);
   const movingBodies = Math.max(0, ids.length - (mechanism.groundBodyId && ids.includes(mechanism.groundBodyId) ? 1 : 0));
   const usefulMobilityEstimate = Math.max(0, 6 * movingBodies - constraintUnknowns);
-  const equationsEs = 6 * gamma;
+  // Es is the independent rigid-body equation count, not the loop-closure count:
+  // Es = 6(N-c); since γ = L-N+c, this yields h = m + Ns - Es.
+  const equationsEs = 6 * Math.max(0, ids.length - components);
   const hyperstaticDegreeEstimate = usefulMobilityEstimate + constraintUnknowns - equationsEs;
   return {
     bodyCount: ids.length, jointCount: validJointCount, components, gamma,

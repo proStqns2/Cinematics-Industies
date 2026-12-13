@@ -30,6 +30,32 @@ test('offline bielle-manivelle request deterministically produces a valid local 
   }
 });
 
+test('washing-machine belt template is audited as a conceptual 4-link closed chain', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { generateSparkMechanism } = await vite.ssrLoadModule('/src/engine/sparkGenerator.ts');
+    const { computeMechanicalAnalysis } = await vite.ssrLoadModule('/src/utils/mechanicalCalc.ts');
+    const result = await generateSparkMechanism(
+      'Machine à laver avec transmission courroie-poulie',
+      { apiKey: '', model: 'offline' },
+      { level: 'bureau_etudes', preferIsostatic: false },
+    );
+    const { project } = result;
+    const analysis = computeMechanicalAnalysis(project);
+    assert.equal(result.mode, 'local');
+    assert.equal(project.solids.length, 4);
+    assert.equal(project.joints.length, 4);
+    assert.equal(project.joints.find((joint) => joint.type === 'courroie_poulie')?.gearRatio, 0.25);
+    assert.equal(analysis.gamma, 1);
+    assert.equal(analysis.Ic, 4);
+    assert.equal(analysis.h, 3);
+    assert.match(project.joints[0].geometricCondition, /suspension souple/i);
+    assert.match(project.pedagogicalNotes, /suspension souple n’est pas modélisée/i);
+  } finally {
+    await vite.close();
+  }
+});
+
 test('SI-Spark deterministic review flags preserve uncertainty and remain idempotent', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {

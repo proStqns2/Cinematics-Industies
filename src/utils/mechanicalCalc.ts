@@ -522,15 +522,16 @@ function countConnectedComponents(solidIds: string[], joints: KinematicJoint[]):
 export function computeMechanicalAnalysis(project: MechaProject): MechanicalAnalysis {
   const N = project.solids.length;
   const L = project.joints.length;
-  const connectedComponents = Math.max(
-    1,
-    countConnectedComponents(
-      project.solids.map((s) => s.id),
-      project.joints
-    )
+  const connectedComponents = countConnectedComponents(
+    project.solids.map((s) => s.id),
+    project.joints
   );
   const gamma = Math.max(0, L - N + connectedComponents);
   const Ic = project.joints.reduce((sum, j) => sum + j.ddl, 0);
+  // CPGE spatial count: h = m + Ns - Es, with Ns = Σ(6 - ddl)
+  // and Es = 6(N-c). This is algebraically identical to m - Ic + 6γ.
+  const Ns = project.joints.reduce((sum, j) => sum + (6 - j.ddl), 0);
+  const Es = 6 * Math.max(0, N - connectedComponents);
 
   // Planar projection DOF in (x, y) plane: tx, ty, rz
   const IcPlanar = project.joints.reduce((sum, j) => {
@@ -543,8 +544,12 @@ export function computeMechanicalAnalysis(project: MechaProject): MechanicalAnal
   const mi = project.mi;
   const m = mu + mi;
 
-  // Spatial hyperstatism: h = m - Ic + 6γ
-  const h = m - Ic + 6 * gamma;
+  // Spatial hyperstatism: h = m + Ns - Es = m - Ic + 6γ.
+  // Keep both forms visible in the result for an auditable equation balance.
+  const h = m + Ns - Es;
+  if (h !== m - Ic + 6 * gamma) {
+    throw new Error('Incohérence interne du bilan spatial de contraintes (Ns/Es vs Ic/γ).');
+  }
   // Planar estimate: h_plan = mu - Ic_planar + 3γ
   const hPlanar = mu - IcPlanar + 3 * gamma;
 
@@ -588,6 +593,8 @@ export function computeMechanicalAnalysis(project: MechaProject): MechanicalAnal
     connectedComponents,
     gamma,
     Ic,
+    Ns,
+    Es,
     IcPlanar,
     mu,
     mi,

@@ -72,7 +72,10 @@ test('scene v2 stores normalized kinematic joints atomically and computes a tran
   manager.applyBatch([{ ...context, operationId: 'set-mechanism', type: 'SET_MECHANISM', mechanism }]);
   assert.equal(manager.getSnapshot().mechanism.joints[0].type, 'pivot');
   assert.equal(manager.getSnapshot().schemaVersion, 2);
-  assert.equal(analyzeMechanism(['ground', 'crank'], mechanism).gamma, 0);
+  const structural = analyzeMechanism(['ground', 'crank'], mechanism);
+  assert.equal(structural.gamma, 0);
+  assert.equal(structural.equationsEs, 6, 'Es must count six equations per independent moving body, not 6γ');
+  assert.equal(structural.hyperstaticDegreeEstimate, 0);
   assert.equal(manager.undo().mechanism.joints.length, 0);
   assert.equal(SceneDocumentSchema.safeParse({ ...createEmptyScene('p'), objects: [create('ground').object], mechanism: { groundBodyId: 'absent', joints: [] } }).success, false);
 });
