@@ -12,15 +12,17 @@ Date de l’audit : 2026-12-05 (UTC). Branche : `arena/49fa6515-cinematics-indus
 - `npm run test:si-systems`: 17/17 passées.
 - `npx tsc -b --pretty false --incremental false`: réussi.
 - `git diff --check`: réussi.
-- `npm run build`: **interrompu par le système (processus tué pendant le bundle Vite)** après le passage du typecheck; build de production non prouvé.
-- Aucun test navigateur, mesure Lighthouse, test de charge, diagnostic de Realtime à deux navigateurs ni exécution des 20 prompts dorés n’a été lancé dans cette tranche.
+- CI GitHub Actions pour `4b4f0768951f8757fe57f46a6c72867a1c066588`: **succès**, workflow Quality gates #9, run [49104893209](https://github.com/proStqns2/Cinematics-Industies/actions/runs/49104893209); npm ci, `npm run test:all` et `npm run build` réussis.
+- Le `npm run build` local a été **interrompu par le système (processus tué pendant le bundle Vite)** après passage du typecheck; le build a toutefois été prouvé en CI.
+- Preview Vercel du même commit : deployment `dpl_7QdSRbmsddnsXBQYcKLqfkqPtDkZ`, alias `cinematics-industies-jeyoihss1-ryadyazidi040-8146.vercel.app`, toujours **BUILDING** lors du dernier contrôle; la propriété Vercel indique `public: false`. Aucun test navigateur/Lighthouse/axe n’a été lancé.
+- Aucun test de charge, diagnostic Realtime à deux navigateurs ni exécution des 20 prompts dorés n’a été lancé dans cette tranche.
 
 ## Statut par chantier
 
 | # | Statut | Preuve / écart restant |
 |---|---|---|
 | 0 — Hyperstatisme spatial | **PARTIEL** | Le noyau HTTP applique déjà `Ns = Σ(6−ddl)`, `Es = 6(N−1)` pour un graphe connexe et `h = m + Ns − Es = m − Ic + 6γ`. Tests ajoutés pour pivot seul (`h=0`), arbre rotule + linéaire annulaire (`m=7`, `h=0`), quadrilatère spatial 4R à pivots (`h=3`) et bielle-manivelle rotule/pivot-glissant (`h=0`). La sortie TypeScript `computeMechanicalAnalysis` expose désormais `Ns` et `Es` et vérifie l’identité algébrique. Le comptage SI-Systems affiche `Es=6(N−c)`, non `6γ`. Le test du gabarit local machine à laver confirme 4 solides, 4 liaisons, une courroie-poulie de rapport indicatif 0,25 et le résultat structurel `h=3`; le gabarit avertit explicitement que la suspension souple n’est pas modélisée. **Non prouvé/non livré** : méthode indépendante de rang statique, références externes vérifiées, gabarit courroie autonome distinct et validation métier de ses hypothèses. Le rang Plücker déjà présent n’est pas assimilé à un rang statique indépendant. |
-| 1 — CI navigateur, Playwright, Lighthouse, axe, GLB | **NON FAIT** | Aucun workflow ou artefact navigateur ajouté; les tests/build courants ne constituent pas cette preuve. |
+| 1 — CI navigateur, Playwright, Lighthouse, axe, GLB | **PARTIEL** | CI existante prouvée verte pour le commit (tests complets + build) : [run 49104893209](https://github.com/proStqns2/Cinematics-Industies/actions/runs/49104893209). Preview correspondante Vercel `dpl_7QdSRbmsddnsXBQYcKLqfkqPtDkZ` encore BUILDING et non publique au dernier contrôle. Playwright, WebKit, Lighthouse CPU×4, axe, test de GLB et artefacts restent NON FAIT. |
 | 2 — Copilot unifié et registre exécutable | **NON VÉRIFIÉ** | Pas de parcours E2E unifié, de validation/annulation/réparation exécuté dans un navigateur. |
 | 3 — Fil numérique canonique | **NON VÉRIFIÉ** | Les tests unitaires existants de scènes/traçabilité ne prouvent pas la propagation/suppression/annulation inter-outils en UI. |
 | 4 — Livrables SI-Spark et 20 prompts dorés | **NON FAIT** | Aucun paquet de livrables réellement exporté et rechargé; aucune campagne 20 prompts ni taux calculé. |
@@ -41,7 +43,7 @@ Date de l’audit : 2026-12-05 (UTC). Branche : `arena/49fa6515-cinematics-indus
 
 ## Exécution locale
 
-Les suites ciblées et le typecheck ont réussi (commandes dans le résumé). Le build complet a été tué pendant l’étape Vite; il doit être relancé dans un environnement disposant de mémoire suffisante. Aucun résultat CI ou déploiement associé à ces nouveaux changements n’est disponible à la rédaction de ce rapport. Aucun secret n’a été consulté, requis, exposé ou ajouté.
+`npm run test:all`, le typecheck et le workflow GitHub Actions #9 ont réussi pour `4b4f0768951f8757fe57f46a6c72867a1c066588`; le workflow a aussi réalisé `npm run build`. Le build local a été tué pendant Vite, vraisemblablement par la limite système, sans échec signalé en CI. Le déploiement Vercel de ce SHA est encore BUILDING au dernier sondage; la propriété Vercel le marque non public. Aucun test de navigateur n’a donc été effectué. Aucun secret n’a été consulté, exposé ou ajouté. Pour automatiser l’accès à une preview protégée après mise en place du job E2E, stocker le secret Vercel **`VERCEL_AUTOMATION_BYPASS_SECRET`** dans GitHub Actions Secrets et le transmettre en en-tête `x-vercel-protection-bypass`; ne jamais le mettre dans le chat ou le dépôt.
 
 ## Prochaine preuve nécessaire
 
