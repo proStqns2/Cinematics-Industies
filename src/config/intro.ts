@@ -13,9 +13,12 @@ export function getIntroVideoSources(): IntroVideoSources {
   const compact = typeof window !== 'undefined' && (window.matchMedia('(max-width: 899px)').matches
     || connection?.saveData === true
     || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? ''));
+  // Use assets that are actually present in this checkout. Version the URL with a
+  // query token until the separately-mastered intro.v1.* uploads exist; this avoids
+  // a guaranteed 404 on the startup path while retaining immutable CDN caching.
   return compact
-    ? { primary: '/videos/intro.v1.720.mp4', fallback: '/videos/MMM-mobile.mp4', poster: '/videos/poster.v1.jpg', fallbackPoster: '/videos/MMM-poster.jpg' }
-    : { primary: '/videos/intro.v1.1080.mp4', fallback: '/videos/MMM.mp4', poster: '/videos/poster.v1.jpg', fallbackPoster: '/videos/MMM-poster.jpg' };
+    ? { primary: '/videos/MMM-mobile.mp4?v=1', fallback: '/videos/MMM.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' }
+    : { primary: '/videos/MMM.mp4?v=1', fallback: '/videos/MMM-mobile.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' };
 }
 
 /** Warm the browser HTTP cache only when the page is idle; skip data-saving connections. */

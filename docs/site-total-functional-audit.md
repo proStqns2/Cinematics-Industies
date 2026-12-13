@@ -15,6 +15,6 @@ Cet inventaire distingue les vérifications automatisées des parcours qui deman
 | SimLab | simulation et export | Tests SI-Systems associés disponibles, non exécutés tous ici | Non audité visuellement |
 | Multi-Work | LIVE uniquement si transport distant connecté | Badges LIVE n'utilisent plus `enabled` / BroadcastChannel local; état local explique l'absence de transport | API Supabase db/rest/realtime rapportent ACTIVE_HEALTHY; le détail Realtime indique `db_connected=false`; connexion depuis l’app non testée |
 | Paramètres | sauvegarde des réglages et fournisseurs | Aucun clic navigateur | Non audité |
-| Page développeur | préchauffage, lecture, repli, skip, replay | Tests statiques intro passent; démarrage 4 s, prewarm idle, fallback et cache sont configurés | Mesures Réseau/TTFB/Range/Cache-Control production impossibles ici; clips `intro.v1.*` à fournir par le propriétaire |
+| Page développeur | préchauffage, lecture, repli, skip, replay | Tests statiques intro passent; démarrage 4 s, préchauffage idle, fallback et cache configurés; les URLs versionnées ciblent les vidéos MMM réellement présentes (les clips `intro.v1.*` ne sont pas dans le dépôt) | Mesures Réseau/TTFB/Range/Cache-Control production impossibles ici |
 
 **Conclusion des boutons :** l'exigence « aucun bouton mort » n'est pas certifiée. Un contrôle exhaustif demande de parcourir chaque atelier dans un navigateur instrumenté; ce test n'a pas été disponible dans cette session. Les contrôles automatiques actuels ne constituent pas une preuve de fonctionnement de chaque action.
