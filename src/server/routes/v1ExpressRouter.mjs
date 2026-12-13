@@ -202,9 +202,23 @@ export function createV1ExpressRouter(options = {}) {
 
   /* ── Health & Capabilities ─────────────────────────────────────────────── */
   router.get('/health', (_req, res) => {
+    const gatewayUsage = getGatewayUsageSnapshot();
+    const llmProviders = listPublicProviders(env).map((provider) => {
+      const latest = gatewayUsage.byProvider[provider.id];
+      return {
+        id: provider.id,
+        keyPresent: provider.serverConfigured === true,
+        lastStatus: latest?.lastStatus ?? (provider.serverConfigured ? 'never' : 'not_configured'),
+        lastStatusCode: latest?.lastStatusCode ?? null,
+      };
+    });
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       service: 'si-studio-api-v6',
+      llmProviders,
+      llmLastRequestAt: gatewayUsage.lastRequestAt,
+      rateLimiterScope: 'mémoire de chaque instance; non partagé entre fonctions serverless',
       framework: 'express@5',
       node: process.version,
       author: 'RYAD YAZIDI',
@@ -513,12 +527,18 @@ export function createV1ExpressRouter(options = {}) {
       });
     }
     const transientKeys = readTransientByokHeaders(req);
+    const requestAbort = new AbortController();
+    const abortWhenClientLeaves = () => requestAbort.abort(new Error('Requête client annulée.'));
+    const abortWhenResponseCloses = () => { if (!res.writableEnded) abortWhenClientLeaves(); };
+    req.once('aborted', abortWhenClientLeaves);
+    res.once('close', abortWhenResponseCloses);
     const result = await routeLlmCompletion({
       ...parsed.data,
+      signal: requestAbort.signal,
       transientKeys,
       env: process.env,
       customFetchImpl: options.customCopilotFetchImpl || null,
-    });
+    }).finally(() => { req.removeListener('aborted', abortWhenClientLeaves); res.removeListener('close', abortWhenResponseCloses); });
     if (!result.ok) {
       const code = result.reason === 'no_provider_configured' ? 503 : 502;
       return res.status(code).json({

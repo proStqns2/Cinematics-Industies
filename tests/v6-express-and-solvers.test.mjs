@@ -135,6 +135,10 @@ describe('SI-Studio V6 Express 5 HTTP Server', () => {
     assert.equal(body.framework, 'express@5');
     assert.equal(body.isoJointCount, 20);
     assert.equal(body.sysmlDiagrams.length, 7);
+    assert.ok(Array.isArray(body.llmProviders));
+    assert.ok(body.llmProviders.every((provider) => typeof provider.keyPresent === 'boolean' && typeof provider.lastStatus === 'string'));
+    assert.ok(!JSON.stringify(body.llmProviders).includes('API_KEY='));
+    assert.match(body.rateLimiterScope, /non partagé/);
   });
 
   test('GET /api/v1/pyspark/health never reports the browser simulator as an active Spark session', async () => {

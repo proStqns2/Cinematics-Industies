@@ -207,7 +207,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     setPreviewTab('overview');
     const requestController = new AbortController();
     requestControllerRef.current = requestController;
-    const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
+    const generationTimeout = window.setTimeout(() => requestController.abort(), 27_000);
     setError('');
     setArtifact(null);
     setEnvelope(null);
@@ -247,13 +247,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
           setStage('Interrompu');
           setRequestState('aborted');
           setConversation((items) => [...items, { role: 'assistant', text: message }]);
-          onLog('SYSTEM', 'warn', '[SI-Spark] Requête annulée par l’utilisateur ou par la limite de 60 s.');
+          onLog('SYSTEM', 'warn', '[SI-Spark] Requête annulée par l’utilisateur ou par la limite alignée à 27 s.');
           window.clearTimeout(generationTimeout);
           requestControllerRef.current = null;
           setBusy(false);
           return;
         }
         aiError = e instanceof Error ? e.message : 'Moteur IA indisponible.';
+        setError(`Échec du fournisseur « ${provider} » : ${aiError}. Le résultat local reste déterministe, pas une réponse IA. Réessayez ou choisissez un autre fournisseur.`);
         onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
       }
     }
@@ -528,8 +529,8 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               </button>
             </div>
 
-            {busy && <div role="status" data-request-state={requestState} className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">{stage === 'Génération locale déterministe' ? 'Calcul local déterministe, sans appel LLM.' : 'La requête distante est limitée à 60 s.'}</span>{stage !== 'Génération locale déterministe' && <button type="button" onClick={stopGeneration} className="ml-auto rounded-lg border border-rose-300/25 px-2.5 py-1 text-[10px] text-rose-100 hover:border-rose-200/60" aria-label="Arrêter la génération distante">Arrêter</button>}</div>}
-            {error && <p role="alert" className="mt-3 px-2 text-sm text-rose-300">{error}</p>}
+            {busy && <div role="status" data-request-state={requestState} className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">{stage === 'Génération locale déterministe' ? 'Calcul local déterministe, sans appel LLM.' : 'La requête distante est limitée à 27 s (fonction Vercel : 30 s).'}</span>{stage !== 'Génération locale déterministe' && <button type="button" onClick={stopGeneration} className="ml-auto rounded-lg border border-rose-300/25 px-2.5 py-1 text-[10px] text-rose-100 hover:border-rose-200/60" aria-label="Arrêter la génération distante">Arrêter</button>}</div>}
+            {error && <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 px-2 text-sm text-rose-200"><p className="min-w-0 flex-1">{error}</p><button type="button" onClick={() => void generate()} disabled={busy} className="rounded-md border border-white/20 px-2.5 py-1 text-[10px] text-white/85 disabled:opacity-50">Réessayer</button><button type="button" onClick={() => { setProvider(provider === 'arena' ? 'auto' : 'openrouter'); setModel('qwen-coder'); }} className="rounded-md border border-emerald-200/25 px-2.5 py-1 text-[10px] text-emerald-100">Changer de fournisseur</button></div>}
           </form>
 
           <nav aria-label="Outils de création rapide" className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -555,8 +556,8 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               backgroundSize: 'cover',
             }}
           >
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/35 bg-black/50 p-1 shadow-[0_0_18px_rgba(16,185,129,.18)]">
                   <img src="/si-studio-premium-mark.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_5px_rgba(226,232,240,.3)]" />
                 </span>
@@ -565,14 +566,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                   <span className="font-mono text-[8px] font-semibold uppercase tracking-[.16em] text-emerald-100/70">SI-Spark · Premium workspace</span>
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                 <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[10px] text-white/75" title="Choisir le moteur de génération">
                   <span className="sr-only">Moteur IA actif</span>
                   <select aria-label="Moteur IA actif" value={model === 'gemini' ? 'gemini' : provider} onChange={(event) => {
                     const value = event.target.value as SparkQwenProvider | 'gemini';
                     if (value === 'gemini') setModel('gemini');
                     else { setModel('qwen-coder'); setProvider(value); }
-                  }} className="max-w-[150px] bg-transparent text-white/85 outline-none">
+                  }} className="max-w-[min(150px,38vw)] bg-transparent text-white/85 outline-none">
                     <option value="auto" className="bg-[#07100f]">Auto · Smart Router</option>
                     <option value="arena" className="bg-[#07100f]">Arena · coding-router-preview (peut être payant)</option>
                     <option value="huggingface" className="bg-[#07100f]">Hugging Face Router</option>

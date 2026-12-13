@@ -125,6 +125,25 @@ test('Arena is not treated as a verified vision model for image requests', async
   assert.equal(result.reason, 'no_vision_provider_configured');
 });
 
+test('LLM upstream request receives browser cancellation and stops provider failover', async () => {
+  const controller = new AbortController();
+  let upstreamAborted = false;
+  const request = routeLlmCompletion({
+    userPrompt: 'cancel me',
+    preferredProvider: 'arena',
+    env: { ARENA_API_KEY: 'arena-test-secret-not-real' },
+    signal: controller.signal,
+    customFetchImpl: async (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => { upstreamAborted = true; reject(new Error('aborted')); }, { once: true });
+    }),
+  });
+  setTimeout(() => controller.abort(new Error('caller cancelled')), 5);
+  const result = await request;
+  assert.equal(upstreamAborted, true);
+  assert.equal(result.ok, false);
+  assert.equal(result.attempts.length, 1);
+});
+
 test('Explicit Arena routing uses one server-side completion, no strict-JSON claim, and no secret leakage', async () => {
   const seen = [];
   const secret = 'arena-test-secret-not-real';
