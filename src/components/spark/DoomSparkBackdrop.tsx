@@ -187,7 +187,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
     activePreset === 'cathedral'
-      ? '/doom-spark-user-artwork.jpg'
+      ? '/media/spark-bg/si-spark-throne.v1-1920.webp'
       : activePreset === 'inferno'
         ? '/doom-spark-bg.jpg'
         : '/si-spark-doom-background.jpg';
@@ -212,7 +212,9 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                 ? 'linear-gradient(145deg, #171d20 0%, #101514 52%, #0d1111 100%)'
                 : activePreset === 'inferno'
                   ? 'radial-gradient(ellipse 90% 70% at 50% 42%, #24160a 0%, #0d0907 56%, #020403 100%)'
-                  : 'radial-gradient(ellipse 90% 70% at 50% 30%, #07291b 0%, #03120b 52%, #020604 100%)',
+                  : activePreset === 'cathedral'
+                    ? 'radial-gradient(ellipse 90% 70% at 50% 30%, #3a3c23 0%, #141510 52%, #020604 100%)'
+                    : 'radial-gradient(ellipse 90% 70% at 50% 30%, #07291b 0%, #03120b 52%, #020604 100%)',
             }}
           />
 
@@ -235,13 +237,41 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                 {/* Keep the full landscape composition visible on portrait phones; use a soft fill behind it. */}
                 <div
                   className="absolute inset-0 scale-110 bg-cover bg-center blur-[18px] sm:hidden"
-                  style={{ backgroundImage: `url("${artworkUrl}")` }}
+                  style={{ backgroundImage: `url("${activePreset === 'cathedral' ? '/media/spark-bg/si-spark-throne.v1-blur.webp' : artworkUrl}")` }}
                 />
-                <img
-                  src={artworkUrl}
-                  alt=""
-                  className="relative h-full w-full object-contain object-center sm:object-cover"
-                />
+                {activePreset === 'cathedral' ? (
+                  <picture className="relative block h-full w-full">
+                    <source
+                      type="image/avif"
+                      srcSet="/media/spark-bg/si-spark-throne.v1-1280.avif 1280w, /media/spark-bg/si-spark-throne.v1-1920.avif 1920w, /media/spark-bg/si-spark-throne.v1-2560.avif 2560w"
+                      sizes="100vw"
+                    />
+                    <source
+                      type="image/webp"
+                      srcSet="/media/spark-bg/si-spark-throne.v1-1280.webp 1280w, /media/spark-bg/si-spark-throne.v1-1920.webp 1920w, /media/spark-bg/si-spark-throne.v1-2560.webp 2560w"
+                      sizes="100vw"
+                    />
+                    <img
+                      src={artworkUrl}
+                      alt=""
+                      width={1920}
+                      height={1080}
+                      fetchPriority="high"
+                      loading="eager"
+                      decoding="async"
+                      className="relative h-full w-full object-contain object-center sm:object-cover"
+                    />
+                  </picture>
+                ) : (
+                  <img
+                    src={artworkUrl}
+                    alt=""
+                    width={activePreset === 'inferno' ? 1920 : 1376}
+                    height={activePreset === 'inferno' ? 1080 : 768}
+                    decoding="async"
+                    className="relative h-full w-full object-contain object-center sm:object-cover"
+                  />
+                )}
               </div>
 
               {/* 1B. Diagonal volumetric God-Rays filtering from stained glass (emerald & antique gold #D4AF37) */}
@@ -283,7 +313,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
                 workerLoad={workerLoad}
               />
 
-              {/* 3. Smart calibrated WCAG AAA scrim — keeps upper/side throne majestic while grounding central inputs */}
+              {/* 3. Readability scrim; contrast ratios are checked separately in axe/browser CI. */}
               <div
                 className="absolute inset-0"
                 style={{

@@ -347,6 +347,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYNTHÈSE',
       items: [
         { id: 'forge', label: 'Forge (2 Missions)', shortCode: 'FRG', Icon: Wand2 },
+        { id: 'sicad', label: 'SI-CAD (Premium)', shortCode: 'CAD', badge: 'PRO', Icon: Box },
+        { id: 'ide3d', label: 'IDE Pro 3D (C# / Three.js)', shortCode: '3D', badge: 'PRO', Icon: Code2 },
         { id: 'ai', label: 'Méca-IA Pro', shortCode: 'MCA', Icon: Sparkles },
       ],
     },

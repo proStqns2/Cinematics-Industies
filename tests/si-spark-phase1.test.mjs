@@ -109,7 +109,7 @@ test('SI-Spark always shows the supplied full-bleed artwork when background is O
   const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   assert.match(backdrop, /si_spark_doom_bg_style_v3/);
   assert.match(backdrop, /if \(typeof window === 'undefined'\) return 'cathedral'/);
-  assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-user-artwork\.jpg/);
+  assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/media\/spark-bg\/si-spark-throne\.v1-1920\.webp/);
   assert.match(backdrop, /fixed inset-0 z-0 h-screen w-screen/);
   assert.match(backdrop, /object-contain object-center sm:object-cover/);
   assert.match(backdrop, /bg-cover bg-center blur-\[18px\] sm:hidden/, 'portrait screens keep the whole landscape image visible over a soft fill');
@@ -245,4 +245,22 @@ test('Forge model picker no longer claims a specific model while Auto routes by 
   assert.match(prompt, /disabled=\{provider === 'auto' \|\| provider === 'local' \|\| provider === 'arena'\}/);
   assert.match(prompt, /Arena · coding-router-preview \(peut être payant\)/);
   assert.match(prompt, /Modèle envoyé uniquement au fournisseur choisi/);
+});
+
+test('SI-Spark Trône uses responsive AVIF/WebP assets with explicit intrinsic dimensions and high fetch priority', () => {
+  const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
+  assert.match(backdrop, /<picture className="relative block h-full w-full">/);
+  assert.match(backdrop, /type="image\/avif"/);
+  assert.match(backdrop, /type="image\/webp"/);
+  assert.match(backdrop, /fetchPriority="high"/);
+  assert.match(backdrop, /width=\{1920\}\s+height=\{1080\}/);
+  for (const width of [1280, 1920, 2560]) {
+    for (const extension of ['avif', 'webp']) {
+      const file = path.join(ROOT, `public/media/spark-bg/si-spark-throne.v1-${width}.${extension}`);
+      assert.ok(fs.existsSync(file), `${width}px ${extension} variant exists`);
+      assert.ok(fs.statSync(file).size > 0);
+    }
+  }
+  assert.match(backdrop, /si-spark-throne\.v1-blur\.webp/);
+  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.v1-blur.webp')).size < 1024);
 });
