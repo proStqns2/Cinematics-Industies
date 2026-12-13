@@ -177,12 +177,12 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const norm = doomBgOn ? Math.max(0, Math.min(1, intensity / 100)) : 0;
-  // Full-bleed clear & vivid cathedral radiance matching the SI-Spark reference design
+  // Full-bleed Doom artwork supplied for the SI-Spark cathedral atmosphere.
   const imgOpacity = Number(Math.min(0.98, norm * 1.0).toFixed(2));
   const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
   const artworkUrl =
     activePreset === 'cathedral'
-      ? '/doom-spark-cathedral.jpg'
+      ? '/doom-spark-user-artwork.jpg'
       : activePreset === 'inferno'
         ? '/doom-spark-bg.jpg'
         : '/si-spark-doom-background.jpg';

@@ -1532,7 +1532,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 <div className="overflow-hidden rounded-lg border border-[#A88A50]/40 bg-[#080A0D]">
                   <div className="relative h-28 w-full overflow-hidden">
                     <img
-                      src={doomBgPreset === 'cathedral' ? '/doom-spark-cathedral.jpg' : doomBgPreset === 'inferno' ? '/doom-spark-bg.jpg' : '/si-spark-doom-background.jpg'}
+                      src={doomBgPreset === 'cathedral' ? '/doom-spark-user-artwork.jpg' : doomBgPreset === 'inferno' ? '/doom-spark-bg.jpg' : '/si-spark-doom-background.jpg'}
                       alt="Doom Sanctum"
                       className="h-full w-full object-cover object-[50%_26%]"
                       style={{ filter: 'saturate(0.72) contrast(1.12) brightness(0.78)' }}

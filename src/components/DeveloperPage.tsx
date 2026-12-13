@@ -215,7 +215,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
                 Ryad Yazidi
               </p>
               <p className="relative mx-auto mt-4 max-w-xl text-sm leading-7 text-white/90 [text-shadow:0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-base sm:leading-8">
-                SI-STUDIO, un espace dédié à la conception cinématique et à l’ingénierie système.
+                Créateur et développeur de SI-STUDIO, je conçois des outils numériques pour la cinématique et l’ingénierie des systèmes.
               </p>
               <button
                 type="button"

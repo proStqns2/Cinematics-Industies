@@ -45,6 +45,8 @@ test('developer intro preserves the complete frame and fades smoothly into the d
   assert.match(component, /requestVideoFrameCallback/);
   assert.match(component, /SESSION_INTRO_KEY/);
   assert.match(component, /Rejouer l’intro/);
+  assert.match(component, /Créateur et développeur de SI-STUDIO/);
+  assert.match(component, /outils numériques pour la cinématique et l’ingénierie des systèmes/);
 });
 
 test('developer intro has a clear manual escape and fails open when media cannot load', () => {

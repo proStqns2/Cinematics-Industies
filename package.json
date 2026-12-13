@@ -17,6 +17,7 @@
     "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
     "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
     "test:home-navigation": "node --test tests/home-arduino-navigation.test.mjs",
+    "test:si-spark-phase1": "node --test tests/si-spark-phase1.test.mjs",
     "test:developer-intro": "node --test tests/developer-intro.test.mjs",
     "test:sysml-advanced": "node --experimental-strip-types --test tests/sysml-advanced-core.test.mjs",
     "test:si-cad": "node --experimental-strip-types --test tests/si-cad-workbench.test.mjs",
@@ -35,7 +36,7 @@
     "collab:dry-run": "wrangler deploy --dry-run --config workers/si-spark-collab/wrangler.jsonc",
     "deploy:collab-worker": "wrangler deploy --config workers/si-spark-collab/wrangler.jsonc",
     "test:ops": "node --experimental-strip-types --test tests/ops-kernel.test.mjs",
-    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops"
+    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",

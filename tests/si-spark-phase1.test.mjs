@@ -64,13 +64,15 @@ test('SI-Spark deterministic review flags preserve uncertainty and remain idempo
   }
 });
 
-test('SI-Spark first visit uses the attached throne artwork as full-bleed cathedral background', () => {
+test('SI-Spark first visit uses the supplied Doom artwork as a full-bleed background', () => {
   const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   assert.match(backdrop, /si_spark_doom_bg_style_v2/);
   assert.match(backdrop, /if \(typeof window === 'undefined'\) return 'cathedral'/);
-  assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-cathedral\.jpg/);
+  assert.match(backdrop, /activePreset === 'cathedral'[\s\S]*?\/doom-spark-user-artwork\.jpg/);
   assert.match(backdrop, /fixed inset-0 z-0 h-screen w-screen/);
-  assert.ok(fs.existsSync(path.join(ROOT, 'public/doom-spark-cathedral.jpg')));
+  assert.match(backdrop, /object-cover object-center/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')));
+  assert.equal(fs.statSync(path.join(ROOT, 'public/doom-spark-user-artwork.jpg')).size < 200_000, true);
 });
 
 test('unconfigured remote routing returns a deliberate 503 reason and leaves the local fallback available', async () => {
