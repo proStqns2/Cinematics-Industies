@@ -24,6 +24,8 @@ test('versioned mechanical model accepts each normalized spatial joint family an
     const parsed = KinematicModelV1Schema.parse(model);
     assert.deepEqual(KinematicModelV1Schema.parse(JSON.parse(JSON.stringify(parsed))), parsed, `${type} round-trip`);
   }
+  const optionalMassModel = { ...baseModel(), bodies: [body('ground', 'ground'), { ...body('moving'), massProperties: { massKg: 1.2, inertiaKgM2: [0.1, 0.1, 0.1, 0, 0, 0] } }] };
+  assert.equal(KinematicModelV1Schema.safeParse(optionalMassModel).success, true, 'optional mass and inertia accepted');
 });
 
 test('normalized joint table exposes independent DOF and allowed motion components', () => {
@@ -46,6 +48,9 @@ test('validator rejects broken topology, wrong grounds, invalid endpoints and no
   assert.equal(validateKinematicModel({ ...valid, joints: [] }).ok, false, 'isolated moving body rejected');
   assert.equal(validateKinematicModel({ ...valid, bodies: [body('ground', 'ground'), body('other', 'ground')], joints: [{ ...valid.joints[0], bodyBId: 'other' }] }).ok, false, 'two grounds rejected');
   assert.equal(validateKinematicModel({ ...valid, joints: [{ ...valid.joints[0], bodyBId: 'missing' }] }).ok, false, 'unknown endpoint rejected');
+  assert.equal(validateKinematicModel({ ...valid, joints: [{ ...valid.joints[0], bodyBId: 'ground' }] }).ok, false, 'identical endpoints rejected');
+  assert.equal(validateKinematicModel({ ...valid, joints: [{ ...valid.joints[0], type: 'not-a-joint' }] }).ok, false, 'unsupported joint type rejected');
+  assert.equal(validateKinematicModel({ ...valid, joints: [valid.joints[0], { ...valid.joints[0], bodyBId: 'moving' }] }).ok, false, 'duplicate joint ID rejected');
   assert.equal(validateKinematicModel({ ...valid, joints: [{ ...valid.joints[0], axis: [0, 0, 0] }] }).ok, false, 'zero axis rejected');
   assert.equal(validateKinematicModel({ ...valid, joints: [{ ...valid.joints[0], axis: [0, 0, 2] }] }).ok, false, 'non-unit axis rejected');
   assert.equal(validateKinematicModel({ ...valid, bodies: [body('ground', 'ground'), { ...body('moving'), localFrame: { ...frame, yAxis: [1, 0, 0] } }] }).ok, false, 'bad frame rejected');
