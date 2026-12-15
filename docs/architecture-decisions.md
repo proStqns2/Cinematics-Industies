@@ -21,3 +21,17 @@ Les vidéos présentes sont `MMM.mp4`, `MMM-mobile.mp4` et `MMM-poster.jpg`. Com
 ## Opérations IA et données sensibles
 
 Les clés restent en variables d'environnement côté serveur ou en BYOK transitoire; les routes de santé publient uniquement les booléens de présence. Aucun fournisseur Arena n'est ajouté au routage automatique. Les opérations distantes annulées ne doivent pas déclencher de failover silencieux.
+
+## ADR-ENG-001 — Garder le runtime racine et composer une workbench React (PROPOSÉ, en attente de validation)
+
+**Contexte :** le site actif est une SPA React/TypeScript/Vite avec API Express sur Vercel. Plusieurs ateliers utiles y sont déjà intégrés; le dépôt comprend un portail Next indépendant qui n'est pas établi comme runtime racine. Monaco, Three.js, React Flow, Zod, Zustand et des Web Workers existent déjà. Une migration complète de framework ou une importation de VS Code ajouterait un second système d'exécution et des risques sans preuve de bénéfice pour la cible.
+
+**Proposition :** garder React + Vite + Express/Vercel dans la phase de réforme; construire le shell workbench comme composition de domaines React; utiliser Monaco comme éditeur embarqué. Ne pas reprendre la marque, l'interface propriétaire, le Marketplace Microsoft ou du code de `microsoft/vscode`. Utiliser des APIs internes à contributions déclaratives et des formats compatibles uniquement après vérification licence/compatibilité.
+
+**Conséquences positives :** réutilise navigation et kernels de calcul présents; permet des changements incrémentaux/rollback; garde les workers et deep links dans leur contexte actuel; évite de créer un service persistant avant besoin établi.
+
+**Conséquences négatives/risques :** exige de construire explorer, tabs/groupes, command registry, panneaux, settings et extensions; Monaco ne fournit pas à lui seul ces services. Vite SPA n'offre pas le routage SSR/SEO d'un App Router. Un kernel B-Rep/STEP, GitHub OAuth et un terminal véritable restent des décisions séparées avec coût/sécurité.
+
+**Alternatives non retenues pour le moment :** (1) bascule monolithique vers Next.js; (2) iframe code-server/OpenVSCode Server sur un service persistant; (3) installation immédiate d'Open VSX; (4) shell local ou terminal arbitraire. Les réexaminer sur spike chiffré, threat model, licence, preview, tests de rollback et validation propriétaire.
+
+**Gate d'acceptation :** le propriétaire valide explicitement l'architecture proposée et décide des questions de coût/credentials dans Linear `COR-18` avant de mettre M1 en cours. Cette ADR n'autorise aucun changement Vercel/production, nouvel abonnement ou secret.
