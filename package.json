@@ -16,7 +16,7 @@
     "test:v10": "node --experimental-strip-types --test tests/v10-sicad-and-ide3d.test.mjs",
     "test:v12-step1": "node --test tests/v12-step1-core-store-and-cli.test.mjs",
     "test:v12-sysml": "node --test tests/v12-sysml-studio-reform.test.mjs",
-    "test:home-navigation": "node --test tests/home-arduino-navigation.test.mjs",
+    "test:home-navigation": "node --test tests/home-arduino-navigation.test.mjs tests/home-hero-v2.test.mjs tests/home-landing-completion.test.mjs",
     "test:si-spark-phase1": "node --test tests/si-spark-phase1.test.mjs",
     "test:developer-intro": "node --test tests/developer-intro.test.mjs",
     "test:sysml-advanced": "node --experimental-strip-types --test tests/sysml-advanced-core.test.mjs",
