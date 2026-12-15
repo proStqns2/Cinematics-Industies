@@ -26,6 +26,20 @@ test('versioned mechanical model accepts each normalized spatial joint family an
   }
 });
 
+test('normalized joint table exposes independent DOF and allowed motion components', () => {
+  const expected = {
+    fixed: 0, revolute: 1, prismatic: 1, helical: 1, cylindrical: 2, spherical: 3, universal: 2,
+    planarPair: 3, lineContactRectilinear: 4, lineContactSphereCylinder: 4, pointContactSpherePlane: 5,
+    planarRevolute: 1, planarPrismatic: 1, planarPointContact: 2,
+  };
+  for (const [type, dof] of Object.entries(expected)) {
+    const freedom = jointFreedomForMode(type, 'spatial');
+    assert.equal(freedom.independentDof, dof, type);
+    assert.ok(Array.isArray(freedom.allowedComponents), type);
+  }
+  assert.equal(jointFreedomForMode('fixed', 'spatial').allowedComponents.length, 0);
+});
+
 test('validator rejects broken topology, wrong grounds, invalid endpoints and non-normalized axes', () => {
   const valid = baseModel();
   assert.equal(validateKinematicModel(valid).ok, true);
@@ -55,6 +69,14 @@ test('planar equivalents are limited to planar models; a screw counts as one cou
 });
 
 test('Gruebler result is labelled as an estimate and does not invent useful/internal mobility or hyperstaticity', () => {
+  const openChain = {
+    schemaVersion: 1, id: 'open-chain', name: 'Open chain', mode: 'planar', groundBodyId: 'B0',
+    bodies: [body('B0', 'ground'), body('B1'), body('B2')],
+    joints: [0, 1].map((index) => ({ id: `J${index}`, name: `J${index}`, type: 'planarRevolute', bodyAId: `B${index}`, bodyBId: `B${index + 1}`, applicationPoint: [0, 0, 0], axis: [0, 0, 1] })),
+    actuators: [], referenceFrames: [], dimensions: [], motions: [], metadata: {},
+  };
+  assert.equal(estimateMobility(openChain).cyclomaticNumber, 0);
+  assert.equal(estimateMobility(openChain).grueblerMobilityEstimate, 2);
   const planarFourBar = {
     schemaVersion: 1, id: 'fourbar', name: 'Four bar', mode: 'planar', groundBodyId: 'B0',
     bodies: [body('B0', 'ground'), body('B1'), body('B2'), body('B3')],
