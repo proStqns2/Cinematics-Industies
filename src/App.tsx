@@ -29,19 +29,7 @@ import {
   saveGeminiConfigMeta,
   saveProjectSnapshot,
 } from './utils/cryptoStorage';
-import {
-  applyCopilotCorrection,
-  runFourAgentPipeline,
-} from './engine/geminiOrchestrator';
-import {
-  autoRepairSysMLModel,
-  runSysMLQualityAudit,
-} from './engine/sysmlAuditor';
-import {
-  applyAdversarialChallenge,
-  runAdversarialReview,
-} from './engine/adversarialReviewer';
-import { parseMechaJson } from './engine/exportEngine';
+import { runSysMLQualityAudit } from './engine/sysmlAuditor';
 import { getSupabaseClient } from './lib/supabaseClient';
 import { useLiveAndWorkers } from './hooks/useLiveAndWorkers';
 import { useSiStudioTheme } from './extensions/theme/useSiStudioTheme';
@@ -780,6 +768,7 @@ export const App: React.FC = () => {
 
   const handleImportMechaJson = async (file: File) => {
     const text = await file.text();
+    const { parseMechaJson } = await import('./engine/exportEngine');
     const loaded = parseMechaJson(text);
     openProjectInTab(loaded, { targetWorkshop: 'kinematics' });
     pushLog('SYSTEM', 'success', `Projet importé : ${loaded.name} (${file.name}).`);
@@ -800,6 +789,7 @@ export const App: React.FC = () => {
     });
 
     try {
+      const { runFourAgentPipeline } = await import('./engine/geminiOrchestrator');
       const { project: built, resolvedSurface } = await runFourAgentPipeline(
         payload,
         geminiConfig,
@@ -866,6 +856,7 @@ export const App: React.FC = () => {
     setCopilotMessages((prev) => [...prev, userEntry]);
     setCopilotBusy(true);
     try {
+      const { applyCopilotCorrection } = await import('./engine/geminiOrchestrator');
       const res = await applyCopilotCorrection(project, msg, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setCopilotMessages((prev) => [
@@ -892,6 +883,7 @@ export const App: React.FC = () => {
     if (repairBusy) return;
     setRepairBusy(true);
     try {
+      const { autoRepairSysMLModel } = await import('./engine/sysmlAuditor');
       const res = await autoRepairSysMLModel(project, auditReport, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setLastRepairSummary({
@@ -910,6 +902,7 @@ export const App: React.FC = () => {
     if (adversarialBusy) return;
     setAdversarialBusy(true);
     try {
+      const { runAdversarialReview } = await import('./engine/adversarialReviewer');
       const rep = await runAdversarialReview(project, geminiConfig, pushLog);
       setAdversarialReport(rep);
       notify(`Contre-expertise : ${rep.challenges.length} variante(s) proposée(s).`);
@@ -918,7 +911,8 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleAdoptChallenge = (challenge: AdversarialChallenge) => {
+  const handleAdoptChallenge = async (challenge: AdversarialChallenge) => {
+    const { applyAdversarialChallenge } = await import('./engine/adversarialReviewer');
     const res = applyAdversarialChallenge(project, challenge);
     setProject(res.updatedProject, true);
     setAdversarialReport((prev) =>
