@@ -1,0 +1,55 @@
+{
+  "viewport": "1440x900 DPR1",
+  "default": {
+    "url": "default",
+    "httpStatus": 200,
+    "flag": null,
+    "theme": null,
+    "vars": {
+      "--bg-void": "#050a12",
+      "--surface-card": "#09111e",
+      "--surface-elevated": "#0c1526",
+      "--accent-cyan": "#38bdf8",
+      "--accent-cyan-bright": "#22d3ee",
+      "--accent-gold": "#f59e0b",
+      "--accent-emerald": "#10b981",
+      "--accent-magenta": "#f43f5e",
+      "--si-v5-bg-main": "#101318",
+      "--si-v5-surface": "#202733",
+      "--si-v5-surface-elevated": "#293341",
+      "--si-v5-accent": "#36c5df"
+    },
+    "bodyText": "SI-STUDIO\nDéveloppement de RYAD YAZIDI\n2\nCompte\nSI-STUDIO\n·\nSUITE D’INGÉNIERIE & SYNTHÈSE IA\nIngénierie de précision.\nPropulsée par l’intelligence artificielle.\n\nDe l’esquisse cinématique ISO 3952 à l’architecture système SysML et à la modélisation 3D, concevez, simulez et validez vos systèmes complexes dans un atelier unifié haute performance. Chaque outil reste spécialisé tandis que vos méthodes et vos livrables s’inscrivent dans un même flux de conception.\n\nLancer un atelier\nOuvrir SI-Spark IA\nModélisation 3D · SI-CAD\nCinématique ISO 3952\nSysML Studio (7 vues)\nSystem Design 2D/3D\nقيد الصيانة\nMODÈLE ACTIF\nNouveau Projet SI-STUDIO\n[tabs]\nISO 3952\n3 S · 2 L\nm 1 · h -1 · γ 0\nCOUVERTURE SYSML\n100%\n0 exigences · 0 blocs\nIA & WORKERS\n0/14 providers\n0/3 natifs · 0 jobs · Yjs OFF\nAPI [latence]\nDiagnostic\n\nLES ATELIERS DE CRÉATION\n\nUn espace précis pour chaque discipline\n\nCinq ateliers spécialisés, connectés par le même environnement de travail.\n\nMÉCANIQUE · ISO\nCinématique ISO 3952\n\nTraceur normalisé, 20 liaisons, torseurs et solveurs de mobilité m et hyperstaticité h.\n\nOuvrir l’atelier ISO\nSYNTHÈSE MULTIMODALE\nSI-Spark Studio IA\n\nDu texte et du croquis vers des schémas ISO 3952, des modèles SysML et des architectures système.\n\nLancer SI-Spark\nINGÉNIERIE SYSTÈME\nSysML Studio + Copilot\n\nSept vues REQ, BDD, IBD, STM, SEQ, UC et ACT avec matrice de traçabilité.\n\nOuvrir SysML\nARCHITECTURE\nSystem Design 2D & 3D\n\nTopologies distribuées sur canevas React Flow et inspection spatiale WebGL avec Three.js.\n\nConcevoir\nADVANCED MODELING · PRO\nModélisation paramétrique 3D\n\nConception de solides CSG, inspection spatiale Three.js et flux direct vers l’IDE Pro 3D.\n\nOuvrir SI-CAD\n\nDÉMARRAGE INSTANTANÉ\n\nDu premier paramètre au schéma ISO\n\nComposez un mécanisme paramétrique ou commencez avec une liaison normalisée.\n\nGÉNÉRATEUR PARAMÉTRIQUE\nConfigurez un système\nNom du système\nTopologie\nBras articulé 2R\nRobot 3R\nMoteur-Coulisseau\n4 Barres plan\nVérin Vis-Écrou\nTrain d’engrenages\nL1\n65 mm\nL2\n95 mm\nL3\n85 mm\nGénérer le schéma\nNORME NF EN ISO 3952\n20 liaisons normalisées\nVoir le catalogue\n\nSurvolez une liaison pour consulter son degré de liberté; sélectionnez-la pour démarrer une feuille avec l’outil choisi.\n\nPivot\nGlissière\nHélicoïdale\nPivot Glissant\nRotule (Sphérique)\nRotule à Doigt\nAppui Plan\nLinéaire Annulaire (Sphère-Cylindre)\nLinéaire Rectiligne (Cylindre-Plan)\nPonctuelle (Sphère-Plan)\nEngrenage (Contact denture droite)\nEncastrement (Complète)\nPoulie-Courroie (Transmission flexible)\nPignons & Chaîne (Synchrone)\nCame & Galet Suiveur\nPignon-Crémaillère\nJoint de Cardan (Hooke)\nRessort Hélicoïdal (Raideur k)\nAmortisseur Visqueux (c)\nVérin Linéaire (Hydr./Pneum./Élec.)\nSélectionPivot1 DDL\nCréer avec cette liaison\nSI-STUDIO\nDéveloppement de RYAD YAZIDI\nCinématique\nSysML\nSystem Design\nSI-CAD 3D\nSI-Spark IA\nAPI [latence]",
+    "buttons": 60,
+    "workshopLinks": 19,
+    "resources": 250,
+    "consoleAndPageErrors": []
+  },
+  "paletteV1": {
+    "url": "?palette=PALETTE-V1",
+    "httpStatus": 200,
+    "flag": "PALETTE-V1",
+    "theme": null,
+    "vars": {
+      "--bg-void": "#070b14",
+      "--surface-card": "#10182b",
+      "--surface-elevated": "#17243a",
+      "--accent-cyan": "#38bdf8",
+      "--accent-cyan-bright": "#00f5d4",
+      "--accent-gold": "#f59e0b",
+      "--accent-emerald": "#10b981",
+      "--accent-magenta": "#f43f5e",
+      "--si-v5-bg-main": "#070b14",
+      "--si-v5-surface": "#10182b",
+      "--si-v5-surface-elevated": "#17243a",
+      "--si-v5-accent": "#38bdf8"
+    },
+    "bodyText": "SI-STUDIO\nDéveloppement de RYAD YAZIDI\n2\nCompte\nSI-STUDIO\n·\nSUITE D’INGÉNIERIE & SYNTHÈSE IA\nIngénierie de précision.\nPropulsée par l’intelligence artificielle.\n\nDe l’esquisse cinématique ISO 3952 à l’architecture système SysML et à la modélisation 3D, concevez, simulez et validez vos systèmes complexes dans un atelier unifié haute performance. Chaque outil reste spécialisé tandis que vos méthodes et vos livrables s’inscrivent dans un même flux de conception.\n\nLancer un atelier\nOuvrir SI-Spark IA\nModélisation 3D · SI-CAD\nCinématique ISO 3952\nSysML Studio (7 vues)\nSystem Design 2D/3D\nقيد الصيانة\nMODÈLE ACTIF\nNouveau Projet SI-STUDIO\n[tabs]\nISO 3952\n3 S · 2 L\nm 1 · h -1 · γ 0\nCOUVERTURE SYSML\n100%\n0 exigences · 0 blocs\nIA & WORKERS\n0/14 providers\n0/3 natifs · 0 jobs · Yjs OFF\nAPI [latence]\nDiagnostic\n\nLES ATELIERS DE CRÉATION\n\nUn espace précis pour chaque discipline\n\nCinq ateliers spécialisés, connectés par le même environnement de travail.\n\nMÉCANIQUE · ISO\nCinématique ISO 3952\n\nTraceur normalisé, 20 liaisons, torseurs et solveurs de mobilité m et hyperstaticité h.\n\nOuvrir l’atelier ISO\nSYNTHÈSE MULTIMODALE\nSI-Spark Studio IA\n\nDu texte et du croquis vers des schémas ISO 3952, des modèles SysML et des architectures système.\n\nLancer SI-Spark\nINGÉNIERIE SYSTÈME\nSysML Studio + Copilot\n\nSept vues REQ, BDD, IBD, STM, SEQ, UC et ACT avec matrice de traçabilité.\n\nOuvrir SysML\nARCHITECTURE\nSystem Design 2D & 3D\n\nTopologies distribuées sur canevas React Flow et inspection spatiale WebGL avec Three.js.\n\nConcevoir\nADVANCED MODELING · PRO\nModélisation paramétrique 3D\n\nConception de solides CSG, inspection spatiale Three.js et flux direct vers l’IDE Pro 3D.\n\nOuvrir SI-CAD\n\nDÉMARRAGE INSTANTANÉ\n\nDu premier paramètre au schéma ISO\n\nComposez un mécanisme paramétrique ou commencez avec une liaison normalisée.\n\nGÉNÉRATEUR PARAMÉTRIQUE\nConfigurez un système\nNom du système\nTopologie\nBras articulé 2R\nRobot 3R\nMoteur-Coulisseau\n4 Barres plan\nVérin Vis-Écrou\nTrain d’engrenages\nL1\n65 mm\nL2\n95 mm\nL3\n85 mm\nGénérer le schéma\nNORME NF EN ISO 3952\n20 liaisons normalisées\nVoir le catalogue\n\nSurvolez une liaison pour consulter son degré de liberté; sélectionnez-la pour démarrer une feuille avec l’outil choisi.\n\nPivot\nGlissière\nHélicoïdale\nPivot Glissant\nRotule (Sphérique)\nRotule à Doigt\nAppui Plan\nLinéaire Annulaire (Sphère-Cylindre)\nLinéaire Rectiligne (Cylindre-Plan)\nPonctuelle (Sphère-Plan)\nEngrenage (Contact denture droite)\nEncastrement (Complète)\nPoulie-Courroie (Transmission flexible)\nPignons & Chaîne (Synchrone)\nCame & Galet Suiveur\nPignon-Crémaillère\nJoint de Cardan (Hooke)\nRessort Hélicoïdal (Raideur k)\nAmortisseur Visqueux (c)\nVérin Linéaire (Hydr./Pneum./Élec.)\nSélectionPivot1 DDL\nCréer avec cette liaison\nSI-STUDIO\nDéveloppement de RYAD YAZIDI\nCinématique\nSysML\nSystem Design\nSI-CAD 3D\nSI-Spark IA\nAPI [latence]",
+    "buttons": 60,
+    "workshopLinks": 19,
+    "resources": 250,
+    "consoleAndPageErrors": []
+  },
+  "visualBehavior": "palette token set is opt-in by query string; default is unchanged; no app route/content/schema changed",
+  "pass": true
+}
