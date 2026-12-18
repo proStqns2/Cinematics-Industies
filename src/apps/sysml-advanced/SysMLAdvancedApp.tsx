@@ -19,6 +19,7 @@ import {
   type SaAnalysisDefinition, type SaDiagramKind, type SaElement, type SaElementKind, type SaRelationKind,
   type SysMLAdvancedProject, type WorkspaceArea,
 } from './model';
+import { AREA_SUMMARIES, DIAGRAM_RELATION, DIAGRAM_RELATION_OPTIONS } from './workspace-config';
 import './sysml-advanced.css';
 import { PhysicsLab } from './physics-lab';
 import { ProWorkstationShell } from '../../shared/ui/ProWorkstationShell';
@@ -27,15 +28,6 @@ const STORAGE_KEY = 'cinematics.sysml-advanced.projects.v1';
 const INDEXED_DB_KEY = 'cinematics.sysml-advanced.projects.indexeddb.v1';
 const ACTIVE_KEY = 'cinematics.sysml-advanced.active.v1';
 const CONSOLE_KEY = 'cinematics.sysml-advanced.console.v1';
-const areaSummaries: Record<WorkspaceArea, string> = {
-  project: 'Gestion du projet vierge et structure MagicGrid.',
-  model: 'Diagrammes reliés au dépôt sémantique du projet actif.',
-  uml: 'Modèles UML séparés du métamodèle SysML.',
-  requirements: 'Édition et contrôle local des exigences et liens.',
-  physics: 'Calculs analytiques explicités ; pas de faux solveur numérique.',
-  interop: 'Export JSON canonique versionné, PlantUML et instantanés.',
-};
-
 function readActiveId(): string { try { return localStorage.getItem(ACTIVE_KEY) || ''; } catch { return ''; } }
 
 function loadProjects(): SysMLAdvancedProject[] {
@@ -79,18 +71,6 @@ const EngineeringNode: React.FC<NodeProps<SaFlowNode>> = ({ id, data }) => {
 };
 
 const nodeTypes = { saElement: EngineeringNode };
-const DIAGRAM_RELATION: Record<SaDiagramKind, SaRelationKind> = {
-  bdd: 'composition', ibd: 'connector', req: 'deriveReqt', par: 'binding', act: 'controlFlow',
-  seq: 'association', stm: 'transition', uc: 'include', 'uml-class': 'association',
-};
-const DIAGRAM_RELATION_OPTIONS: Record<SaDiagramKind, SaRelationKind[]> = {
-  bdd: ['composition', 'aggregation', 'generalization', 'dependency'],
-  ibd: ['connector', 'itemFlow'],
-  req: ['deriveReqt', 'satisfy', 'verify', 'refine', 'trace', 'allocate'],
-  par: ['binding'], act: ['controlFlow', 'objectFlow'], seq: ['association'], stm: ['transition'],
-  uc: ['association', 'include', 'extend', 'generalization'], 'uml-class': ['association', 'generalization', 'dependency'],
-};
-
 function buildPlantUml(project: SysMLAdvancedProject): string {
   const blocks = project.semantic.elements.filter((element) => element.kind === 'block' || element.kind === 'umlClass');
   const reqs = project.semantic.elements.filter((element) => element.kind === 'requirement');
@@ -442,7 +422,7 @@ export const SysMLAdvancedApp: React.FC = () => {
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex min-h-10 shrink-0 items-center gap-2 border-b border-[#1e2633] bg-[#0d1218] px-3">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[.14em] text-slate-500">{areaSummaries[area]}</span>
+            <span className="mr-1 font-mono text-[9px] uppercase tracking-[.14em] text-slate-500">{AREA_SUMMARIES[area]}</span>
             {isCanvasArea && <>
               <span className="h-4 w-px bg-[#293441]" />
               <div className="flex gap-0.5 overflow-x-auto">{DIAGRAMS.filter((entry) => area === 'uml' ? entry.standard === 'UML 2.x' : entry.standard === 'SysML v1.6').map((entry) => <button key={entry.id} onClick={() => { setDiagram(entry.id); setRelationOverride(''); setSelectedId(null); }} className={`sa-diagram-tab ${diagram === entry.id ? 'is-active' : ''}`}>{entry.label}</button>)}</div>
