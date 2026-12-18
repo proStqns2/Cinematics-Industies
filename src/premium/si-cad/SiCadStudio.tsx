@@ -102,7 +102,7 @@ interface SiCadStudioProps {
 
 type CenterView = 'viewport' | 'sketch' | 'graph' | 'script';
 type RightTab = 'props' | 'mass' | 'copilot';
-type ScriptFormat = 'step_ap214' | 'cadquery_py' | 'build123d_py' | 'openscad';
+type ScriptFormat = 'cadquery_py' | 'build123d_py' | 'openscad';
 
 export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   activeProject,
@@ -819,23 +819,9 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
           onNotify(`Export ${res.value.filename} téléchargé.`);
         }
       } else {
-        // Local offline fallback STEP / CadQuery generator
-        const localFallback =
-          format === 'cadquery_py'
-            ? `# Repli local CadQuery — ${assemblyName}\nimport cadquery as cq\n# ${parts.length} pièce(s) active(s)\n` +
-              parts
-                .map(
-                  (p) =>
-                    `# ${p.name} (${p.kind}) pos=${JSON.stringify(p.position)} dims=${JSON.stringify(p.dimensions)}`
-                )
-                .join('\n')
-            : `ISO-10303-21;\n/* Fallback local STEP AP214 — ${assemblyName} (${parts.length} pièces) */\nEND-ISO-10303-21;`;
-        setScriptText(localFallback);
-        if (download) {
-          const ext = format === 'step_ap214' ? 'step' : format === 'openscad' ? 'scad' : 'py';
-          triggerFileDownload(localFallback, `si_cad_assembly.${ext}`, 'text/plain;charset=utf-8');
-          onNotify(`Export local .${ext} généré (serveur hors ligne).`);
-        }
+        const message = `Export ${format} indisponible : le service de génération n’a pas répondu. Aucun fichier n’a été créé.`;
+        setScriptText(message);
+        if (download) onNotify(message);
       }
     },
     [assemblyName, parts, mates, onNotify]
@@ -1144,7 +1130,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
               className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-display text-sm font-bold text-white outline-none focus:border-emerald-400"
             />
             <span className="hidden font-mono text-[10px] text-emerald-200/75 lg:inline">
-              Three.js PBR · GLSL · STEP AP214 · CadQuery · Comlink Worker
+              Three.js PBR · GLSL · CadQuery/build123d source · Comlink Worker
             </span>
           </div>
 
@@ -1253,17 +1239,9 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     <span className="text-slate-400">Mesh</span>
                   </button>
                   <div className="my-1 h-px bg-white/10" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExportMenuOpen(false);
-                      void fetchServerExport('step_ap214', true);
-                    }}
-                    className="flex w-full justify-between rounded-lg px-2.5 py-1.5 text-left text-amber-200 hover:bg-amber-500/20 cursor-pointer"
-                  >
-                    <span>STEP AP214 (.step)</span>
-                    <span>ISO</span>
-                  </button>
+                  <p className="rounded-lg border border-amber-300/20 bg-amber-500/5 px-2.5 py-2 text-[10px] leading-4 text-amber-100/75">
+                    STEP désactivé : export B-Rep AP214 non validé. Les maillages GLB/STL/OBJ ci-dessus ne sont pas des solides STEP.
+                  </p>
                   <button
                     type="button"
                     onClick={() => {
@@ -1947,7 +1925,6 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     [
                       ['cadquery_py', 'CadQuery (.py)'],
                       ['build123d_py', 'build123d (.py)'],
-                      ['step_ap214', 'STEP AP214'],
                       ['openscad', 'OpenSCAD'],
                     ] as const
                   ).map(([fmt, lbl]) => (

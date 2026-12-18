@@ -1,35 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Flame, Pause, Play, Power, Sparkles, Castle } from 'lucide-react';
-import { DoomInfernoCanvas, type DoomVisualStyle } from '../../spark/DoomInfernoCanvas';
+import { AnimatedBackground, isCathedralBackgroundFeatureEnabled, type SparkBackgroundTheme } from './AnimatedBackground';
 
 export type DoomAtmosphereMode = 'epic' | 'balanced' | 'focus';
-export type DoomBackdropPreset = 'cathedral' | 'sanctum' | 'inferno';
+export type DoomBackdropPreset = SparkBackgroundTheme;
 
 export const DOOM_BG_ENABLED_KEY = 'si_spark_doom_bg_enabled_v1';
-export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v1';
+export const DOOM_BG_STYLE_KEY = 'si_spark_doom_bg_style_v4';
 export const DOOM_BG_INTENSITY_KEY = 'si_spark_doom_bg_intensity_v3';
 export const DOOM_BG_QUALITY_KEY = 'si_spark_doom_bg_quality_v1';
 export type DoomAnimQuality = 'low' | 'medium' | 'high';
 
 export function readStoredDoomBgEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return true;
   try {
     const v = window.localStorage.getItem(DOOM_BG_ENABLED_KEY);
-    // Show the full-bleed cinematic artwork on first use; an explicit user choice is remembered.
     return v === null ? true : v === '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function readStoredDoomBgStyle(): DoomBackdropPreset {
-  if (typeof window === 'undefined') return 'sanctum';
+  if (typeof window === 'undefined') return 'grid';
   try {
     const v = window.localStorage.getItem(DOOM_BG_STYLE_KEY);
-    if (v === 'sanctum' || v === 'inferno' || v === 'cathedral') return v;
-    return 'sanctum';
+    if (v === 'cathedral' && !isCathedralBackgroundFeatureEnabled()) return 'grid';
+    if (v === 'sanctum' || v === 'inferno' || v === 'cathedral' || v === 'grid') return v;
+    return 'grid';
   } catch {
-    return 'sanctum';
+    return 'grid';
   }
 }
 
@@ -44,6 +44,11 @@ export function readStoredDoomBgIntensity(): number {
   return 88;
 }
 
+/** OFF freezes the selected theme as a still image instead of blanking the background. */
+export function isBackgroundMotionAllowed(enabled: boolean, reducedMotion: boolean): boolean {
+  return enabled && !reducedMotion;
+}
+
 interface DoomSparkBackdropProps {
   children: React.ReactNode;
   defaultMode?: DoomAtmosphereMode;
@@ -56,17 +61,17 @@ interface DoomSparkBackdropProps {
   intensityOverride?: number;
   onIntensityChange?: (next: number) => void;
   showFloatingDock?: boolean;
+  workbenchOpen?: boolean;
 }
 
 /**
  * Arrière-plan DOOM homogène et maîtrisé, STRICTEMENT confiné à `Doom Spark`.
- * Color-grading obsidienne (#080A0D) · charbon (#101419) · émeraude (#063C2C/#087A50) · bronze (#715A36)
- * afin d'offrir une lisibilité technique irréprochable sur chaque panneau métallique.
+ * Fond SI-Spark limité à cette expérience; la couche atmosphérique est décorative et optionnelle.
  */
 export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   children,
   defaultMode = 'balanced',
-  defaultStyle = 'sanctum',
+  defaultStyle = 'grid',
   workerLoad = 0,
   enabled,
   onEnabledChange,
@@ -75,6 +80,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   intensityOverride,
   onIntensityChange,
   showFloatingDock = false,
+  workbenchOpen = false,
 }) => {
   const [internalOn, setInternalOn] = useState<boolean>(() => readStoredDoomBgEnabled());
   const [internalPreset, setInternalPreset] = useState<DoomBackdropPreset>(() => {
@@ -128,6 +134,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
 
   const setDoomBgOn = (next: boolean) => {
     setInternalOn(next);
+    if (next) setAnimPlaying(true);
     onEnabledChange?.(next);
     if (typeof window !== 'undefined') {
       try {
@@ -139,6 +146,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const setActivePreset = (next: DoomBackdropPreset) => {
+    if (next === 'cathedral' && !isCathedralBackgroundFeatureEnabled()) return;
     setInternalPreset(next);
     onPresetChange?.(next);
     if (typeof window !== 'undefined') {
@@ -164,153 +172,36 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!doomBgOn || !animPlaying || reducedMotion || animQuality === 'low' || intensity < 12) {
+    if (!doomBgOn || !animPlaying || reducedMotion || animQuality === 'low' || intensity < 12 || window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700) {
       return;
     }
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setParallax({ x: nx * -5, y: ny * -3 });
+    setParallax({ x: nx * -9, y: ny * -9 });
   };
 
-  const norm = doomBgOn ? Math.max(0, Math.min(1, intensity / 100)) : 0;
-  // Full-bleed clear & vivid cathedral radiance matching the SI-Spark reference design
-  const imgOpacity = Number(Math.min(0.98, norm * 1.0).toFixed(2));
-  const canvasStyle: DoomVisualStyle = activePreset === 'inferno' ? 'inferno' : 'sanctum';
-  const artworkUrl =
-    activePreset === 'cathedral'
-      ? '/doom-spark-cathedral.jpg'
-      : activePreset === 'inferno'
-        ? '/doom-spark-bg.jpg'
-        : '/si-spark-doom-background.jpg';
+  const backgroundTheme: SparkBackgroundTheme =
+    activePreset === 'cathedral' && !isCathedralBackgroundFeatureEnabled() ? 'grid' : activePreset;
 
   return (
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="doom-shell relative min-h-[100vh] w-full overflow-x-clip bg-[#020604] text-[#E6EDF3]"
+      className="doom-shell si-spark-bg-shell relative min-h-[100vh] w-full overflow-x-clip"
     >
-      {/* True 100vw x 100vh full-bleed seamless fixed backdrop (Trône DOOM / Latveria Sanctum) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-screen w-screen overflow-hidden select-none"
-      >
-        <div className="relative h-full w-full overflow-hidden">
-          {/* Base architectural emerald-obsidian-gold radial gradient */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: !doomBgOn
-                ? 'linear-gradient(145deg, #171d20 0%, #101514 52%, #0d1111 100%)'
-                : activePreset === 'inferno'
-                  ? 'radial-gradient(ellipse 90% 70% at 50% 42%, #24160a 0%, #0d0907 56%, #020403 100%)'
-                  : 'radial-gradient(ellipse 90% 70% at 50% 30%, #07291b 0%, #03120b 52%, #020604 100%)',
-            }}
-          />
-
-          {doomBgOn && norm > 0.01 && (
-            <>
-              {/* 1. Full-bleed crystal-clear stained-glass & throne artwork (deep cinema grading) */}
-              <div
-                className="absolute -inset-4 transition-[opacity,transform] duration-300 ease-out"
-                style={{
-                  opacity: imgOpacity,
-                  filter:
-                    activePreset === 'inferno'
-                      ? 'saturate(1.12) sepia(0.24) hue-rotate(-14deg) brightness(0.92) contrast(1.09)'
-                      : activePreset === 'cathedral'
-                        ? 'saturate(1.1) brightness(0.92) contrast(1.09)'
-                        : 'saturate(1.14) brightness(0.94) contrast(1.08)',
-                  transform: `translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0) scale(1.035)`,
-                }}
-              >
-                <img
-                  src={artworkUrl}
-                  alt=""
-                  className="h-full w-full object-cover object-center"
-                />
-              </div>
-
-              {/* 1B. Diagonal volumetric God-Rays filtering from stained glass (emerald & antique gold #D4AF37) */}
-              {!reducedMotion && animPlaying && animQuality !== 'low' && (
-                <div className="pointer-events-none absolute inset-0 overflow-hidden mix-blend-screen">
-                  <div
-                    className="doom-godray-a absolute -top-[28%] left-[12%] h-[155%] w-[26%] blur-[46px]"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(16,185,129,0.34) 0%, rgba(212,175,55,0.12) 48%, transparent 86%)',
-                    }}
-                  />
-                  <div
-                    className="doom-godray-b absolute -top-[24%] right-[16%] h-[150%] w-[22%] blur-[52px]"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(212,175,55,0.28) 0%, rgba(16,185,129,0.18) 46%, transparent 84%)',
-                    }}
-                  />
-                  <div
-                    className="doom-godray-a absolute -top-[30%] left-[44%] h-[145%] w-[15%] blur-[38px]"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(46,229,157,0.28) 0%, rgba(16,185,129,0.08) 54%, transparent 84%)',
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* 2. Arcane-tech floating golden & emerald embers with mouse parallax */}
-              <DoomInfernoCanvas
-                enabled={doomBgOn && !reducedMotion && animQuality !== 'low'}
-                playing={animPlaying && !reducedMotion}
-                intensity={Math.round(
-                  Math.max(18, intensity) *
-                    (animQuality === 'high' ? 0.52 : animQuality === 'medium' ? 0.34 : 0.16)
-                )}
-                style={canvasStyle}
-                workerLoad={workerLoad}
-              />
-
-              {/* 3. Smart calibrated WCAG AAA scrim — keeps upper/side throne majestic while grounding central inputs */}
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    activePreset === 'inferno'
-                      ? 'linear-gradient(180deg, rgba(2,6,4,0.28) 0%, rgba(10,8,5,0.12) 28%, rgba(2,6,4,0.68) 100%)'
-                      : 'linear-gradient(180deg, rgba(2,6,4,0.30) 0%, rgba(3,18,11,0.10) 28%, rgba(2,6,4,0.66) 100%)',
-                }}
-              />
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 58% 48% at 50% 72%, rgba(2,6,4,0.52) 0%, transparent 72%)',
-                }}
-              />
-
-              {/* 4. Ultra-wide soft edge vignette */}
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 88% 78% at 50% 36%, transparent 36%, rgba(2,6,4,0.58) 100%)',
-                }}
-              />
-
-              {/* 5. Controlled antique-gold (#D4AF37) / emerald (#10B981) horizon accent */}
-              <div
-                className="absolute inset-x-0 bottom-0 h-40 transition-opacity duration-500"
-                style={{
-                  opacity: Math.min(0.55, (0.16 + workerLoad * 0.38) * norm),
-                  background:
-                    'radial-gradient(ellipse 68% 100% at 50% 100%, rgba(16,185,129,0.34), rgba(212,175,55,0.12) 56%, transparent 82%)',
-                }}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      <AnimatedBackground
+        theme={backgroundTheme}
+        motionEnabled={doomBgOn && animPlaying}
+        reducedMotion={reducedMotion}
+        quality={animQuality}
+        intensity={intensity}
+        workerLoad={workerLoad}
+        workbenchOpen={workbenchOpen}
+        parallax={parallax}
+        onAutoPause={() => setAnimPlaying(false)}
+      />
 
       {/* Interactive content layer */}
       <div className="relative z-10">{children}</div>

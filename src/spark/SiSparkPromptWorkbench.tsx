@@ -7,6 +7,8 @@ import { buildTailoredLocalSystemDesign, readImageFile, runSparkMission1Mechanic
 import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
 import { normalizeSparkResponse, type RawSparkResponse } from '../engine/sparkGenerator';
 import { auditSiSparkProject } from './siSparkDeterministicAudit';
+import { runAgentPipeline } from './agentExecutionPipeline';
+import type { AgentStructuredOutput, SiSparkAgentId } from '../extensions/schemas/siStudioSchemas';
 
 const SystemDesignVisualStudio = React.lazy(() =>
   import('../components/system-design/SystemDesignVisualStudio').then((module) => ({ default: module.SystemDesignVisualStudio }))
@@ -15,7 +17,7 @@ const FreeLlmRouterPanel = React.lazy(() =>
   import('../components/spark/FreeLlmRouterPanel').then((module) => ({ default: module.FreeLlmRouterPanel }))
 );
 
-type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Terminé' | 'Interrompu';
+type Stage = 'Analyse de la demande' | 'Génération JSON' | 'Validation Zod' | 'Auto-réparation' | 'Génération locale déterministe' | 'Revue par agents spécialisés' | 'Terminé' | 'Interrompu';
 type RequestState = 'idle' | 'routing' | 'validating' | 'repairing' | 'local' | 'rendering' | 'done' | 'error' | 'aborted';
 type WorkbenchArtifact = { kind: 'mechanism'; project: MechaProject } | { kind: 'architecture'; blueprint: SystemDesignBlueprint } | { kind: 'json'; data: unknown };
 
@@ -98,6 +100,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   const [image, setImage] = useState<UploadedImageInput | null>(null);
   const [artifact, setArtifact] = useState<WorkbenchArtifact | null>(null);
   const [envelope, setEnvelope] = useState<SparkEnvelope | null>(null);
+  const [specialistReports, setSpecialistReports] = useState<AgentStructuredOutput[]>([]);
   const [stage, setStage] = useState<Stage>('Analyse de la demande');
   const [requestState, setRequestState] = useState<RequestState>('idle');
   const [busy, setBusy] = useState(false);
@@ -155,6 +158,42 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     requestControllerRef.current?.abort();
   };
 
+  const reviewMechanicalProject = async (project: MechaProject, query: string, signal: AbortSignal) => {
+    const agentIds: SiSparkAgentId[] = ['cinematique', 'liaisons', 'auditeur'];
+    const reports: AgentStructuredOutput[] = [];
+    setSpecialistReports([]);
+    setStage('Revue par agents spécialisés');
+    setRequestState('validating');
+    onLog('COPILOTE', 'info', '[SI-Spark] Revue locale déterministe : cinématique ISO, liaisons/hyperstatisme, puis audit SysML.');
+
+    for (const agentId of agentIds) {
+      if (signal.aborted) throw new DOMException('Revue interrompue.', 'AbortError');
+      const result = await runAgentPipeline({
+        input: {
+          userInput: `Revue du schéma généré. Demande initiale : ${query.slice(0, 3000)}`,
+          forcedAgentId: agentId,
+          preferLiveGemini: false,
+          timeoutMs: 10_000,
+          maxRetries: 0,
+          useCache: false,
+        },
+        project,
+        geminiConfig,
+        signal,
+      });
+      if (result.ok && result.output) {
+        reports.push(result.output);
+        setSpecialistReports([...reports]);
+        onLog('COPILOTE', 'success', `[SI-Spark/${agentId}] ${result.output.summary}`);
+      } else if (result.cancelled || signal.aborted) {
+        throw new DOMException('Revue interrompue.', 'AbortError');
+      } else {
+        onLog('COPILOTE', 'warn', `[SI-Spark/${agentId}] Revue indisponible : ${result.error ?? 'erreur inconnue'}`);
+      }
+    }
+    return reports;
+  };
+
   const generate = async (text = prompt) => {
     const query = text.trim();
     if ((!query && !image) || busy) return;
@@ -168,10 +207,11 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
     setPreviewTab('overview');
     const requestController = new AbortController();
     requestControllerRef.current = requestController;
-    const generationTimeout = window.setTimeout(() => requestController.abort(), 60_000);
+    const generationTimeout = window.setTimeout(() => requestController.abort(), 27_000);
     setError('');
     setArtifact(null);
     setEnvelope(null);
+    setSpecialistReports([]);
     setConversation((items) => [...items, { role: 'user', text: query || 'Analyser le croquis joint.' }]);
     let aiEnvelope: SparkEnvelope | null = null;
     let aiProvider = '';
@@ -207,13 +247,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
           setStage('Interrompu');
           setRequestState('aborted');
           setConversation((items) => [...items, { role: 'assistant', text: message }]);
-          onLog('SYSTEM', 'warn', '[SI-Spark] Requête annulée par l’utilisateur ou par la limite de 60 s.');
+          onLog('SYSTEM', 'warn', '[SI-Spark] Requête annulée par l’utilisateur ou par la limite alignée à 27 s.');
           window.clearTimeout(generationTimeout);
           requestControllerRef.current = null;
           setBusy(false);
           return;
         }
         aiError = e instanceof Error ? e.message : 'Moteur IA indisponible.';
+        setError(`Échec du fournisseur « ${provider} » : ${aiError}. Le résultat local reste déterministe, pas une réponse IA. Réessayez ou choisissez un autre fournisseur.`);
         onLog('SYSTEM', 'warn', `[SI-Spark/Qwen] ${aiError}; génération locale déterministe utilisée.`);
       }
     }
@@ -249,6 +290,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       } else if (aiEnvelope && ['kinematics', 'sysml', 'cad3d'].includes(aiEnvelope.type)) {
         const project = auditSiSparkProject(normalizeSparkResponse(aiEnvelope.data as RawSparkResponse, query));
         project.sourceSummary = `Généré par ${aiProvider} · Prompt : ${query}`;
+        await reviewMechanicalProject(project, query, requestController.signal);
         project.subtitle = `SI-Spark · ${aiEnvelope.type} · données IA validées`;
         setArtifact({ kind: 'mechanism', project });
         setEnvelope({ ...aiEnvelope, data: project });
@@ -282,6 +324,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             options: { level: 'cpge', preferIsostatic: true }, generateRasterImage: false, geminiConfig: localOnlyConfig, onLog,
           });
           const auditedProject = auditSiSparkProject(generated.project);
+          await reviewMechanicalProject(auditedProject, query, requestController.signal);
           mechanicalReviewNote = ` ${auditedProject.ambiguities.filter((flag) => !flag.resolved).length} point(s) de revue déterministe sont affichés dans Structure; validation humaine requise.`;
           setArtifact({ kind: 'mechanism', project: auditedProject });
           setEnvelope({
@@ -309,8 +352,12 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
       setStage('Terminé');
       setRequestState('done');
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'La génération a échoué.';
-      setRequestState('error');
+      const cancelled = requestController.signal.aborted;
+      const message = cancelled
+        ? 'Génération ou revue interrompue. Vous pouvez relancer la demande.'
+        : e instanceof Error ? e.message : 'La génération a échoué.';
+      setRequestState(cancelled ? 'aborted' : 'error');
+      if (cancelled) setStage('Interrompu');
       setError(message);
       setConversation((items) => [...items, { role: 'assistant', text: message }]);
     } finally {
@@ -482,8 +529,8 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               </button>
             </div>
 
-            {busy && <div role="status" data-request-state={requestState} className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">{stage === 'Génération locale déterministe' ? 'Calcul local déterministe, sans appel LLM.' : 'La requête distante est limitée à 60 s.'}</span>{stage !== 'Génération locale déterministe' && <button type="button" onClick={stopGeneration} className="ml-auto rounded-lg border border-rose-300/25 px-2.5 py-1 text-[10px] text-rose-100 hover:border-rose-200/60" aria-label="Arrêter la génération distante">Arrêter</button>}</div>}
-            {error && <p role="alert" className="mt-3 px-2 text-sm text-rose-300">{error}</p>}
+            {busy && <div role="status" data-request-state={requestState} className="mt-3 flex flex-wrap items-center gap-2 px-2 text-xs text-emerald-100/80"><Activity size={14} className="animate-pulse" />{stage} · {elapsedSeconds}s<span className="text-white/35">{stage === 'Génération locale déterministe' ? 'Calcul local déterministe, sans appel LLM.' : 'La requête distante est limitée à 27 s (fonction Vercel : 30 s).'}</span>{stage !== 'Génération locale déterministe' && <button type="button" onClick={stopGeneration} className="ml-auto rounded-lg border border-rose-300/25 px-2.5 py-1 text-[10px] text-rose-100 hover:border-rose-200/60" aria-label="Arrêter la génération distante">Arrêter</button>}</div>}
+            {error && <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 px-2 text-sm text-rose-200"><p className="min-w-0 flex-1">{error}</p><button type="button" onClick={() => void generate()} disabled={busy} className="rounded-md border border-white/20 px-2.5 py-1 text-[10px] text-white/85 disabled:opacity-50">Réessayer</button><button type="button" onClick={() => { setProvider(provider === 'arena' ? 'auto' : 'openrouter'); setModel('qwen-coder'); }} className="rounded-md border border-emerald-200/25 px-2.5 py-1 text-[10px] text-emerald-100">Changer de fournisseur</button></div>}
           </form>
 
           <nav aria-label="Outils de création rapide" className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -509,8 +556,8 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               backgroundSize: 'cover',
             }}
           >
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/35 bg-black/50 p-1 shadow-[0_0_18px_rgba(16,185,129,.18)]">
                   <img src="/si-studio-premium-mark.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_5px_rgba(226,232,240,.3)]" />
                 </span>
@@ -519,14 +566,14 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                   <span className="font-mono text-[8px] font-semibold uppercase tracking-[.16em] text-emerald-100/70">SI-Spark · Premium workspace</span>
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                 <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[10px] text-white/75" title="Choisir le moteur de génération">
                   <span className="sr-only">Moteur IA actif</span>
                   <select aria-label="Moteur IA actif" value={model === 'gemini' ? 'gemini' : provider} onChange={(event) => {
                     const value = event.target.value as SparkQwenProvider | 'gemini';
                     if (value === 'gemini') setModel('gemini');
                     else { setModel('qwen-coder'); setProvider(value); }
-                  }} className="max-w-[150px] bg-transparent text-white/85 outline-none">
+                  }} className="max-w-[min(150px,38vw)] bg-transparent text-white/85 outline-none">
                     <option value="auto" className="bg-[#07100f]">Auto · Smart Router</option>
                     <option value="arena" className="bg-[#07100f]">Arena · coding-router-preview (peut être payant)</option>
                     <option value="huggingface" className="bg-[#07100f]">Hugging Face Router</option>
@@ -557,6 +604,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
             {previewTab === 'data' ? <pre className="m-4 max-h-[65vh] flex-1 overflow-auto rounded-2xl bg-black/45 p-4 text-xs text-emerald-100">{prettyJson(envelope ?? artifactJson)}</pre> : previewTab === 'structure' ? (
               <div className="flex-1 overflow-auto p-4">
                 {artifact.kind === 'mechanism' ? <div className="space-y-4">
+                  {specialistReports.length > 0 && <section className="rounded-xl border border-emerald-300/20 bg-emerald-950/15 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold text-emerald-100">Chaîne de revue · agents spécialisés</h3><span className="font-mono text-[9px] uppercase tracking-wider text-emerald-100/50">Analytique locale · sans appel IA additionnel</span></div><ol className="mt-3 space-y-2">{specialistReports.map((report, index) => <li key={report.agentId} className="rounded-lg border border-white/[.06] bg-black/15 p-2.5"><div className="flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-400/10 font-mono text-[10px] text-emerald-200">{index + 1}</span><strong className="text-xs text-white/85">{report.agentName}</strong><span className="ml-auto font-mono text-[9px] text-white/35">{Math.round(report.confidence * 100)} %</span></div><p className="mt-1 text-[11px] leading-5 text-white/65">{report.summary}</p>{report.findings.slice(0, 2).map((finding, findingIndex) => <p key={`${report.agentId}-${findingIndex}`} className="mt-1 text-[10px] leading-4 text-white/45">{finding.severity.toUpperCase()} · {finding.title}: {finding.detail}</p>)}</li>)}</ol><p className="mt-2 text-[10px] text-amber-100/60">Ces contrôles déterministes facilitent la revue; ils ne constituent ni une certification ISO ni une validation physique.</p></section>}
                   {artifact.project.ambiguities.length > 0 && <section className="rounded-xl border border-amber-300/25 bg-amber-950/15 p-3"><h3 className="mb-2 text-xs font-bold text-amber-100">Revue déterministe · décision humaine requise</h3><ul className="space-y-2">{artifact.project.ambiguities.map((flag) => <li key={flag.id} className="rounded-lg border border-white/[.06] bg-black/15 p-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${flag.severity === 'critical' ? 'bg-rose-400/15 text-rose-200' : flag.severity === 'warning' ? 'bg-amber-300/15 text-amber-100' : 'bg-sky-300/15 text-sky-100'}`}>{flag.resolved ? 'Résolu' : flag.severity}</span><strong className="text-xs text-white/85">{flag.title}</strong></div><p className="mt-1 text-[11px] leading-5 text-white/60">{flag.description}</p>{flag.targetIds.length > 0 && <p className="mt-1 font-mono text-[9px] text-white/40">Cibles : {flag.targetIds.join(', ')}</p>}</li>)}</ul><p className="mt-2 text-[10px] text-amber-100/65">Ce contrôle vérifie la cohérence des données, pas la validité physique du mécanisme.</p></section>}
                   <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Classes solides</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.solids.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Liaisons</div><div className="mt-1 text-xl font-bold text-emerald-200">{artifact.project.joints.length}</div></div><div className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-[9px] uppercase tracking-wider text-white/45">Cycles estimés · γ = L − N + 1</div><div className="mt-1 text-xl font-bold text-emerald-200">{Math.max(0, artifact.project.joints.length - artifact.project.solids.length + 1)}</div></div></div>
                   <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Solides / classes d’équivalence</h3><ul className="space-y-2">{artifact.project.solids.map((solid) => <li key={solid.id} className="flex items-start gap-2 rounded-lg bg-white/[.035] p-2 text-xs"><span className="shrink-0 rounded bg-emerald-400/10 px-1.5 py-0.5 font-mono text-emerald-200">{solid.id}</span><span><strong>{solid.name}</strong>{solid.role && <span className="block mt-0.5 text-white/50">{solid.role}</span>}</span>{solid.isGround && <span className="ml-auto text-[9px] uppercase tracking-wider text-amber-200">Bâti</span>}</li>)}</ul></section><section className="rounded-xl border border-white/10 bg-black/20 p-3"><h3 className="mb-2 text-xs font-bold text-emerald-100">Liaisons cinématiques</h3><ul className="space-y-2">{artifact.project.joints.map((joint) => <li key={joint.id} className="rounded-lg bg-white/[.035] p-2 text-xs"><div className="flex items-center gap-2"><span className="rounded bg-amber-300/10 px-1.5 py-0.5 font-mono text-amber-100">{joint.id}</span><strong>{joint.name}</strong></div><div className="mt-1 text-white/50">{joint.solid1} ↔ {joint.solid2} · {joint.type}</div></li>)}</ul></section></div>

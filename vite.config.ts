@@ -43,30 +43,7 @@ export default defineConfig({
     rollupOptions: {
       cache: false,
       maxParallelFileOps: 2,
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('pdfjs-dist')) return 'vendor-pdf';
-          if (id.includes('katex')) return 'vendor-katex';
-          if (id.includes('/three-bvh-csg/') || id.includes('/three-mesh-bvh/')) return 'vendor-csg';
-          if (id.includes('/three/')) return 'vendor-three';
-          if (id.includes('/mathjs/')) return 'vendor-math';
-          if (id.includes('/matter-js/')) return 'vendor-physics';
-          if (id.includes('/cytoscape/') || id.includes('/d3-')) return 'vendor-graph';
-          if (id.includes('/@xyflow/')) return 'vendor-xyflow';
-          if (id.includes('/framer-motion/') || id.includes('/motion-')) return 'vendor-motion';
-          if (id.includes('/yjs/') || id.includes('/comlink/') || id.includes('/zod/')) return 'vendor-collab';
-          if (id.includes('/@google/genai/')) return 'vendor-ai';
-          if (id.includes('/@supabase/')) return 'vendor-supabase';
-          if (id.includes('/@monaco-editor/')) return 'vendor-monaco';
-          if (id.includes('/effect/')) return 'vendor-effect';
-          if (id.includes('/elkjs/')) return 'vendor-elk';
-          if (id.includes('/jspdf/') || id.includes('/html-to-image/') || id.includes('/fflate/')) return 'vendor-pdf-export';
-          if (id.includes('/@dimforge/rapier3d-compat/')) return 'vendor-rapier';
-          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/lucide-react/')) return 'vendor-react';
-          return undefined;
-        },
-      },
+      // Keep Rollup's default import-graph chunking; avoid hand-grouping unrelated libraries.
     },
   },
 });

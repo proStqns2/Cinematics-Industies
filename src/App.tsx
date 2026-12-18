@@ -29,19 +29,7 @@ import {
   saveGeminiConfigMeta,
   saveProjectSnapshot,
 } from './utils/cryptoStorage';
-import {
-  applyCopilotCorrection,
-  runFourAgentPipeline,
-} from './engine/geminiOrchestrator';
-import {
-  autoRepairSysMLModel,
-  runSysMLQualityAudit,
-} from './engine/sysmlAuditor';
-import {
-  applyAdversarialChallenge,
-  runAdversarialReview,
-} from './engine/adversarialReviewer';
-import { parseMechaJson } from './engine/exportEngine';
+import { runSysMLQualityAudit } from './engine/sysmlAuditor';
 import { getSupabaseClient } from './lib/supabaseClient';
 import { useLiveAndWorkers } from './hooks/useLiveAndWorkers';
 import { useSiStudioTheme } from './extensions/theme/useSiStudioTheme';
@@ -71,6 +59,7 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { DeveloperPage } from './components/DeveloperPage';
+import { prewarmIntroVideo } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -78,6 +67,9 @@ import { AuthModal } from './components/AuthModal';
 import type { CopilotDrawerTab } from './components/CopilotDrawer';
 const TelemetryConsole = lazy(() =>
   import('./components/TelemetryConsole').then((module) => ({ default: module.TelemetryConsole }))
+);
+const OpsDebugPanel = lazy(() =>
+  import('./components/ops/OpsDebugPanel').then((module) => ({ default: module.OpsDebugPanel }))
 );
 const GeminiCommandModal = lazy(() =>
   import('./components/GeminiCommandModal').then((module) => ({ default: module.GeminiCommandModal }))
@@ -251,6 +243,10 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
+  useEffect(() => {
+    if (activeWorkshop !== 'home' || developerPageOpen) return;
+    return prewarmIntroVideo();
+  }, [activeWorkshop, developerPageOpen]);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
@@ -772,6 +768,7 @@ export const App: React.FC = () => {
 
   const handleImportMechaJson = async (file: File) => {
     const text = await file.text();
+    const { parseMechaJson } = await import('./engine/exportEngine');
     const loaded = parseMechaJson(text);
     openProjectInTab(loaded, { targetWorkshop: 'kinematics' });
     pushLog('SYSTEM', 'success', `Projet importé : ${loaded.name} (${file.name}).`);
@@ -792,6 +789,7 @@ export const App: React.FC = () => {
     });
 
     try {
+      const { runFourAgentPipeline } = await import('./engine/geminiOrchestrator');
       const { project: built, resolvedSurface } = await runFourAgentPipeline(
         payload,
         geminiConfig,
@@ -858,6 +856,7 @@ export const App: React.FC = () => {
     setCopilotMessages((prev) => [...prev, userEntry]);
     setCopilotBusy(true);
     try {
+      const { applyCopilotCorrection } = await import('./engine/geminiOrchestrator');
       const res = await applyCopilotCorrection(project, msg, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setCopilotMessages((prev) => [
@@ -884,6 +883,7 @@ export const App: React.FC = () => {
     if (repairBusy) return;
     setRepairBusy(true);
     try {
+      const { autoRepairSysMLModel } = await import('./engine/sysmlAuditor');
       const res = await autoRepairSysMLModel(project, auditReport, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setLastRepairSummary({
@@ -902,6 +902,7 @@ export const App: React.FC = () => {
     if (adversarialBusy) return;
     setAdversarialBusy(true);
     try {
+      const { runAdversarialReview } = await import('./engine/adversarialReviewer');
       const rep = await runAdversarialReview(project, geminiConfig, pushLog);
       setAdversarialReport(rep);
       notify(`Contre-expertise : ${rep.challenges.length} variante(s) proposée(s).`);
@@ -910,7 +911,8 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleAdoptChallenge = (challenge: AdversarialChallenge) => {
+  const handleAdoptChallenge = async (challenge: AdversarialChallenge) => {
+    const { applyAdversarialChallenge } = await import('./engine/adversarialReviewer');
     const res = applyAdversarialChallenge(project, challenge);
     setProject(res.updatedProject, true);
     setAdversarialReport((prev) =>
@@ -1680,6 +1682,10 @@ export const App: React.FC = () => {
       )}
 
       {/* Supabase Account Creation / Profile Modal */}
+      {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ops') === '1' && (
+        <Suspense fallback={null}><OpsDebugPanel /></Suspense>
+      )}
+
       <AuthModal
         open={authModalOpen}
         userId={userId}

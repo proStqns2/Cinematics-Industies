@@ -19,6 +19,12 @@ services/wasm-solver/target
 .env.local
 .env.*.local
 
+# Browser, accessibility, Lighthouse and generated test evidence
+playwright-report/
+test-results/
+.artifacts/
+lhci-reports/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

@@ -119,12 +119,9 @@ export const WORKSPACE_AREAS = [
   { id: 'project', label: 'Project & MagicGrid', short: '01' },
   { id: 'model', label: 'SysML Modeling', short: '02' },
   { id: 'uml', label: 'UML & Reverse Engineering', short: '03' },
-  { id: 'engineering', label: 'Engineering Diagrams', short: '04' },
-  { id: 'requirements', label: 'Requirements & Traceability', short: '05' },
-  { id: 'behavior', label: 'Behavior & Simulation', short: '06' },
-  { id: 'physics', label: 'Physics & Parametric Lab', short: '07' },
-  { id: 'safety', label: 'Safety & Reliability', short: '08' },
-  { id: 'interop', label: 'Interoperability & Reports', short: '09' },
+  { id: 'requirements', label: 'Requirements & Traceability', short: '04' },
+  { id: 'physics', label: 'Physics & Parametric Lab', short: '05' },
+  { id: 'interop', label: 'Interoperability & Reports', short: '06' },
 ] as const;
 export type WorkspaceArea = (typeof WORKSPACE_AREAS)[number]['id'];
 
@@ -234,6 +231,63 @@ export function validateProject(project: SysMLAdvancedProject): string[] {
     if (element.kind === 'port' && !element.properties.direction) errors.push(`${element.name}: direction de port manquante.`);
   }
   return errors;
+}
+
+export interface TraceabilityRow {
+  requirementId: string;
+  code: string;
+  requirementName: string;
+  satisfyBlocks: string[];
+  verifyTests: string[];
+  derives: string[];
+  allocates: string[];
+  refines: string[];
+  covered: boolean;
+  impactElementIds: string[];
+}
+
+/** Exact direct-link projection; it does not infer evidence from names or descriptions. */
+export function buildTraceabilityMatrix(project: SysMLAdvancedProject): { rows: TraceabilityRow[]; coveragePercent: number } {
+  const elementsById = new Map(project.semantic.elements.map((element) => [element.id, element]));
+  const requirements = project.semantic.elements.filter((element) => element.kind === 'requirement');
+  const rows = requirements.map((requirement): TraceabilityRow => {
+    const links = project.semantic.relationships.flatMap((relationship) => {
+      if (relationship.sourceId !== requirement.id && relationship.targetId !== requirement.id) return [];
+      const relatedId = relationship.sourceId === requirement.id ? relationship.targetId : relationship.sourceId;
+      const related = elementsById.get(relatedId);
+      if (!related) return [];
+      return [{ kind: relationship.kind, related }];
+    });
+    const names = (kind: SaRelationKind, allowed: SaElementKind[]) => [...new Set(
+      links.filter((link) => link.kind === kind && allowed.includes(link.related.kind)).map((link) => link.related.name),
+    )].sort((a, b) => a.localeCompare(b));
+    const satisfyBlocks = names('satisfy', ['block', 'part']);
+    const verifyTests = names('verify', ['testCase']);
+    return {
+      requirementId: requirement.id,
+      code: String(requirement.properties.code ?? ''),
+      requirementName: requirement.name,
+      satisfyBlocks,
+      verifyTests,
+      derives: names('deriveReqt', ['requirement']),
+      allocates: names('allocate', ['block', 'part', 'activity', 'function']),
+      refines: names('refine', ['requirement', 'function', 'activity']),
+      covered: satisfyBlocks.length > 0 && verifyTests.length > 0,
+      impactElementIds: [...new Set(links.map((link) => link.related.id))].sort(),
+    };
+  });
+  const coveragePercent = rows.length ? Math.round((rows.filter((row) => row.covered).length / rows.length) * 100) : 100;
+  return { rows, coveragePercent };
+}
+
+export function traceabilityMatrixToCsv(matrix: ReturnType<typeof buildTraceabilityMatrix>): string {
+  const escape = (value: string) => {
+    const safe = /^[=+@-]/.test(value) ? `'${value}` : value;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const header = ['Requirement ID', 'Requirement', 'Satisfying blocks', 'Verifying tests', 'Derived requirements', 'Allocated elements', 'Refining elements', 'Covered'];
+  const lines = matrix.rows.map((row) => [row.code, row.requirementName, row.satisfyBlocks.join('; '), row.verifyTests.join('; '), row.derives.join('; '), row.allocates.join('; '), row.refines.join('; '), row.covered ? 'yes' : 'no']);
+  return [header, ...lines].map((line) => line.map(escape).join(',')).join('\r\n');
 }
 
 export function evaluateSafeExpression(expression: string, variables: Record<string, number>): number {

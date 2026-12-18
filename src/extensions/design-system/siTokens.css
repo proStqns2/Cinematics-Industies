@@ -37,6 +37,15 @@
   --si-v5-accent: var(--si-v5-cyan);
   --si-v5-accent-soft: var(--si-v5-cyan-soft);
 
+  /* SI-Spark background semantics (decorative atmosphere only) */
+  --si-v5-spark-bg-base: var(--si-v5-bg-main);
+  --si-v5-spark-bg-grid-major: color-mix(in srgb, var(--si-v5-text-secondary) 15%, transparent);
+  --si-v5-spark-bg-grid-minor: color-mix(in srgb, var(--si-v5-text-secondary) 7%, transparent);
+  --si-v5-spark-bg-ray-warm: color-mix(in srgb, var(--si-v5-warning) 20%, transparent);
+  --si-v5-spark-bg-ray-cool: color-mix(in srgb, var(--si-v5-success) 22%, transparent);
+  --si-v5-spark-bg-floor: color-mix(in srgb, var(--si-v5-success) 13%, transparent);
+  --si-v5-spark-bg-veil: rgb(0 0 0 / 68%);
+
   /* Spacing scale (4px baseline) */
   --si-space-1: 0.25rem;
   --si-space-2: 0.5rem;
@@ -155,4 +164,55 @@
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * PALETTE-V1 · Blueprint continuity proposal.
+ * Feature flag: visit with ?palette=PALETTE-V1; no query means the current theme is untouched.
+ * Keep the dedicated SI-Spark accent/theme intact and never replace non-tokenized theme styles.
+ */
+:root[data-si-palette='PALETTE-V1']:not([data-si-theme='si-spark']) {
+  --bg-void: #070b14;
+  --surface-card: #10182b;
+  --surface-elevated: #17243a;
+  --accent-cyan: #38bdf8;
+  --accent-cyan-bright: #00f5d4;
+  --accent-gold: #f59e0b;
+  --bg-carbon: #070b14;
+  --bg-panel: #0b1120;
+  --bg-elevated: #10182b;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-magenta: #f43f5e;
+  --accent-blue: #38bdf8;
+  --border-subtle: rgba(148, 163, 184, 0.12);
+  --border-micro: rgba(148, 163, 184, 0.14);
+  --border-cyan: rgba(0, 245, 212, 0.32);
+
+  --si-v5-bg-main: #070b14;
+  --si-v5-bg-secondary: #10182b;
+  --si-v5-surface: #10182b;
+  --si-v5-surface-elevated: #17243a;
+  --si-v5-text-primary: #e7edf0;
+  --si-v5-text-secondary: #a9bbc5;
+  --si-v5-text-muted: #8796a1;
+  --si-v5-cyan: #38bdf8;
+  --si-v5-cyan-soft: rgba(56, 189, 248, 0.14);
+  --si-v5-orange: #f59e0b;
+  --si-v5-orange-soft: rgba(245, 158, 11, 0.14);
+  --si-v5-ember: #f43f5e;
+  --si-v5-success: #10b981;
+  --si-v5-success-soft: rgba(16, 185, 129, 0.14);
+  --si-v5-warning: #f59e0b;
+  --si-v5-warning-soft: rgba(245, 158, 11, 0.14);
+  --si-v5-error: #f43f5e;
+  --si-v5-error-soft: rgba(244, 63, 94, 0.14);
+  --si-v5-accent: #38bdf8;
+  --si-v5-accent-soft: rgba(56, 189, 248, 0.14);
+
+  --si-accent: #38bdf8;
+  --si-accent-2: #00f5d4;
+  --si-ember: #f59e0b;
+  --si-nav-border: rgba(56, 189, 248, 0.22);
+  --si-nav-glow: rgba(0, 245, 212, 0.16);
 }

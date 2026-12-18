@@ -1,0 +1,93 @@
+{
+  "method": "Playwright Chromium; fresh home load then click workshop card; unthrottled Vite dev; clickToSettled includes fixed 1.2s settle and is not INP",
+  "results": [
+    {
+      "workshop": "kinematics",
+      "label": "Ouvrir l’atelier ISO",
+      "buttonFound": true,
+      "routeStatus": 200,
+      "clickToSettledMs": 1337.8,
+      "url": "/",
+      "rafMs": 84.70000000298023,
+      "longTasks": [
+        228,
+        76,
+        57
+      ],
+      "controls": 75,
+      "visibleText": "02 // DRAFTING ISO 3952\nSI-STUDIO · RYAD YAZIDI\nATELIER DE CONCEPTION CINÉMATIQUE · STYLE SCHEMA-CINEMATIQUE\nCINÉMATIQUE ISO 3952\n\nCréez votre schéma 2D/3D librement · 20 liaisons · Palette Ctrl+K · Solveur temps réel\n\nS",
+      "errors": []
+    },
+    {
+      "workshop": "spark",
+      "label": "Lancer SI-Spark",
+      "buttonFound": true,
+      "routeStatus": 200,
+      "clickToSettledMs": 1334.3,
+      "url": "/",
+      "rafMs": 101.3999999910593,
+      "longTasks": [
+        205,
+        51,
+        99
+      ],
+      "controls": 65,
+      "visibleText": "01 // FORGE IA\nSI-STUDIO · RYAD YAZIDI\nSANCTUM IA · LATVERIA ENGINE · 12 AGENTS & 14 PROVIDERS\nSI-SPARK\n\nPrompt ou image → Schémas ISO 3952, Suite SysML, Architecture System Design 2D/3D\n\nSI-STUDIO\nDéveloppement de RYAD ",
+      "errors": []
+    },
+    {
+      "workshop": "sysml",
+      "label": "Ouvrir SysML",
+      "buttonFound": true,
+      "routeStatus": 200,
+      "clickToSettledMs": 1379.9,
+      "url": "/",
+      "rafMs": 145.5,
+      "longTasks": [
+        66,
+        219,
+        136
+      ],
+      "controls": 68,
+      "visibleText": "05 // SYSML STUDIO\nSI-STUDIO · RYAD YAZIDI\nINTELLIGENT SYSTEMS ENGINEERING · COPILOT POWERED BY GEMINI\nSYSML STUDIO\n\nArchitecture Wireframe & Béton · 7 diagrammes normalisés · 8 étapes guidées\n\nSI-STUDIO\nDéveloppement de",
+      "errors": []
+    },
+    {
+      "workshop": "system-design",
+      "label": "Concevoir",
+      "buttonFound": true,
+      "routeStatus": 200,
+      "clickToSettledMs": 1341.9,
+      "url": "/",
+      "rafMs": 91.29999999701977,
+      "longTasks": [
+        245,
+        52,
+        76,
+        112
+      ],
+      "controls": 38,
+      "visibleText": "06 // SYSTEM DESIGN\nSI-STUDIO · RYAD YAZIDI\nREACT FLOW 2D · THREE.JS 3D · 10 BASES DE DONNÉES · ERASER DSL\nSYSTEM DESIGN\n\nConcevez votre topologie cloud, microservices, bases SQL/NoSQL et graphes LangGraph\n\nSI-STUDIO\nDév",
+      "errors": []
+    },
+    {
+      "workshop": "si-cad",
+      "label": "Ouvrir SI-CAD",
+      "buttonFound": true,
+      "routeStatus": 200,
+      "clickToSettledMs": 1356.7,
+      "url": "/si-cad",
+      "rafMs": 102.29999999701977,
+      "longTasks": [
+        214,
+        50,
+        79,
+        269,
+        97
+      ],
+      "controls": 59,
+      "visibleText": "10 // SI CAD\nSI-STUDIO · RYAD YAZIDI\nBROWSER-NATIVE WEBGL · PARAMETRIC MESH WORKBENCH\nSI CAD\n\nDeterministic geometry operations, worker evaluation and engineering inspection\n\nSI-STUDIO\nDéveloppement de RYAD YAZIDI\n2\nComp",
+      "errors": []
+    }
+  ]
+}

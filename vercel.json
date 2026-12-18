@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "if [ -f ../../package.json ]; then root=../..; else root=.; fi; env -u NPM_CONFIG_CACHE_DIR -u npm_config_cache_dir npm --prefix \"$root\" run build && node \"$root/scripts/prepare-vercel-static-output.mjs\"",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
     "api/v1/index.mjs": {
@@ -22,6 +22,14 @@
       "source": "/api/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    },
+    {
+      "source": "/videos/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
+        { "key": "Accept-Ranges", "value": "bytes" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
     },

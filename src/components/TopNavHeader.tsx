@@ -203,7 +203,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           onClick={onOpenDeveloperPage}
           aria-label="Qui a développé ce site ?"
           title="Qui a développé ce site ?"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70"
+          className="hidden h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70 sm:inline-flex"
         >
           <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
         </button>
@@ -213,7 +213,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         <nav
           ref={navRef}
           aria-label="Navigation principale SI-STUDIO"
-          className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] xl:flex ${
+          className={`hidden items-center gap-1 rounded-xl border p-1 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.8)] 2xl:flex ${
             isDoomActive
               ? 'border-[#303943] bg-[#101419]/95'
               : 'border-slate-800/90 bg-[#070e1b]/88'
@@ -641,8 +641,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="si-header-action inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 xl:hidden cursor-pointer"
+            className="si-header-action inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-1.5 text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 2xl:hidden cursor-pointer"
             aria-label="Menu navigation"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -657,7 +658,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 xl:hidden"
+            id="si-mobile-navigation"
+            className="overflow-hidden border-t border-slate-800 bg-[#080A0D]/98 px-3 py-3 2xl:hidden"
           >
             <div className="mb-2.5 flex items-center justify-between rounded-lg border border-amber-400/35 bg-[#0c1322] px-3 py-1.5 font-mono text-[10px] text-amber-200">
               <span>Développement de RYAD YAZIDI</span>

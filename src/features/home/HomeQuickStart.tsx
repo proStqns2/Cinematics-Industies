@@ -30,6 +30,8 @@ const TOPOLOGIES: Array<{ id: WizardArchetype; label: string }> = [
 ];
 
 function HomeQuickStartView({ onNavigate, onOpenProject, onStartBlankBuilder }: HomeQuickStartProps) {
+  const enhancedLanding = import.meta.env.VITE_HOME_HERO_V2 === 'true'
+    || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('homeHero') === 'v2');
   const [topology, setTopology] = useState<WizardArchetype>('arm_2r');
   const [systemName, setSystemName] = useState('Mon mécanisme');
   const [lengths, setLengths] = useState([65, 95, 85]);
@@ -79,14 +81,14 @@ function HomeQuickStartView({ onNavigate, onOpenProject, onStartBlankBuilder }: 
               <div><div className="font-mono text-[10px] font-semibold tracking-[0.16em] text-amber-300">NORME NF EN ISO 3952</div><h3 className="mt-2 font-display text-xl font-semibold text-white">20 liaisons normalisées</h3></div>
               <ActionButton variant="quiet" className="min-h-9 px-2 text-xs" onClick={() => onNavigate('joints')} trailing={<ArrowRight size={13} aria-hidden="true" />}>Voir le catalogue</ActionButton>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">Survolez une liaison pour consulter son degré de liberté; sélectionnez-la pour démarrer une feuille avec l’outil choisi.</p>
-            <div className="mt-5 grid grid-cols-4 gap-3 sm:grid-cols-5">
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">{enhancedLanding ? 'Chaque tuile affiche le nom complet et le degré de liberté. Touchez ou activez au clavier une liaison pour créer un mécanisme préconfiguré.' : 'Survolez une liaison pour consulter son degré de liberté; sélectionnez-la pour démarrer une feuille avec l’outil choisi.'}</p>
+            <div className={`mt-5 grid gap-2 ${enhancedLanding ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5' : 'grid-cols-4 sm:grid-cols-5 sm:gap-3'}`}>
               {JOINTS.map((joint) => {
                 const meta = JOINT_CATALOG[joint];
                 const active = hoveredJoint === joint;
-                return <button key={joint} type="button" onMouseEnter={() => setHoveredJoint(joint)} onFocus={() => setHoveredJoint(joint)} onClick={() => onStartBlankBuilder(joint)} title={`${meta.label} · ${meta.ddl} DDL`} className={`group flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 motion-reduce:transform-none motion-reduce:transition-none ${active ? 'border-cyan-300/60 bg-cyan-300/10' : 'border-white/10 bg-slate-950/70 hover:border-cyan-300/35'}`}>
-                  <svg viewBox="-26 -26 52 52" className="h-8 w-8" aria-hidden="true"><Iso3952Symbol type={joint} scale={0.72} color1={active ? '#38BDF8' : '#94A3B8'} color2={active ? '#F59E0B' : '#CBD5E1'} highlighted={active} /></svg>
-                  <span className="w-full truncate text-[10px] text-slate-300">{meta.label}</span>
+                return <button key={joint} type="button" onMouseEnter={() => setHoveredJoint(joint)} onFocus={() => setHoveredJoint(joint)} onClick={() => onStartBlankBuilder(joint)} title={`${meta.label} · ${meta.ddl} DDL`} className={`group flex border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 motion-reduce:transform-none motion-reduce:transition-none ${enhancedLanding ? 'min-h-[82px] min-w-0 flex-col items-start justify-between gap-1.5 rounded-xl px-3 py-2.5 text-left' : 'min-h-20 flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center transition-transform duration-200 hover:-translate-y-0.5'} ${active ? 'border-cyan-300/60 bg-cyan-300/10' : 'border-white/10 bg-slate-950/70 hover:border-cyan-300/35'}`}>
+                  {enhancedLanding ? <span className="flex w-full items-center justify-between gap-2"><svg viewBox="-26 -26 52 52" className="h-7 w-7 shrink-0" aria-hidden="true"><Iso3952Symbol type={joint} scale={0.72} color1={active ? '#38BDF8' : '#94A3B8'} color2={active ? '#F59E0B' : '#CBD5E1'} highlighted={active} /></svg><span className="shrink-0 rounded bg-white/[.06] px-1.5 py-1 font-mono text-[9px] text-cyan-100">{meta.ddl} ddl</span></span> : <svg viewBox="-26 -26 52 52" className="h-8 w-8 shrink-0" aria-hidden="true"><Iso3952Symbol type={joint} scale={0.72} color1={active ? '#38BDF8' : '#94A3B8'} color2={active ? '#F59E0B' : '#CBD5E1'} highlighted={active} /></svg>}
+                  <span className={`${enhancedLanding ? 'w-full text-left text-[11px] leading-snug hyphens-auto' : 'w-full truncate text-[10px]'} text-slate-300`}>{meta.label}</span>
                 </button>;
               })}
             </div>

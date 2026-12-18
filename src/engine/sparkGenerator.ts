@@ -544,24 +544,101 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
   const today = new Date().toISOString().slice(0, 10);
 
   if (/machine\s*(a|à)\s*laver|lave[- ]linge|washing machine/.test(low)) {
+    const chainTransmission = /cha[iî]ne/.test(low);
     return createLocalArchitecture(prompt, 'Machine à laver — chaîne tambour', 'Électromécanique / électroménager', {
-      description: 'Gabarit conceptuel : bâti, cuve suspendue (contrepoids et stator regroupés), rotor/poulie motrice et tambour/poulie menée. La suspension est ramenée à une glissière; paramètres réels à relever.',
-      preset: 'generic', dimensions: { rpmEssorageReference: 1200, omegaEssorageRadS: 1200 * 2 * Math.PI / 60, rapportPouliesIndicatif: 0.25 },
+      description: chainTransmission
+        ? 'Gabarit conceptuel : bâti, cuve suspendue, rotor moteur et tambour. La demande mentionne une transmission par chaîne; le rapport, les nombres de dents et les paramètres réels ne sont pas fournis.'
+        : 'Gabarit conceptuel : bâti, cuve suspendue (contrepoids et stator regroupés), rotor/poulie motrice et tambour/poulie menée. La suspension est ramenée à une glissière; paramètres réels à relever.',
+      preset: 'generic', dimensions: chainTransmission ? {} : { rapportPouliesIndicatif: 0.25 },
       inputParam: { label: 'Angle rotor moteur', symbol: 'θm', unit: '°', min: 0, max: 360, defaultValue: 0, step: 1, drivenJointId: 'L12' },
       solids: [
         { id: 'S0', name: 'Bâti / châssis fixe', isGround: true, role: 'Référentiel; carrosserie et support', components: ['Châssis', 'Carrosserie', 'Pieds'], material: 'Acier peint' },
         { id: 'S1', name: 'Cuve suspendue + contrepoids', role: 'Sous-ensemble mobile; stator fixé à la cuve', components: ['Cuve', 'Contrepoids', 'Stator moteur', 'Amortisseurs'], material: 'Acier / béton' },
-        { id: 'S2', name: 'Rotor + poulie motrice', role: 'Entrée rotative', components: ['Rotor moteur', 'Poulie motrice'], material: 'Acier / aluminium' },
-        { id: 'S3', name: 'Tambour + poulie menée', role: 'Sortie rotative utile', components: ['Tambour perforé', 'Axe', 'Poulie menée'], material: 'Inox' },
+        { id: 'S2', name: chainTransmission ? 'Rotor moteur + pignon menant' : 'Rotor + poulie motrice', role: 'Entrée rotative', components: chainTransmission ? ['Rotor moteur', 'Pignon menant'] : ['Rotor moteur', 'Poulie motrice'], material: 'Acier / aluminium' },
+        { id: 'S3', name: chainTransmission ? 'Tambour + pignon mené' : 'Tambour + poulie menée', role: 'Sortie rotative utile', components: chainTransmission ? ['Tambour perforé', 'Axe', 'Pignon mené'] : ['Tambour perforé', 'Axe', 'Poulie menée'], material: 'Inox' },
       ],
       joints: [
         { id: 'L01', name: 'Guidage vertical équivalent de cuve', type: 'glissiere', solid1: 'S0', solid2: 'S1', centerLabel: 'G', center: { x: 0, y: -80, z: 0 }, axis: 'y', isAssumed: true, geometricCondition: 'Approximation de la suspension souple; ressorts/amortisseurs non résolus en dynamique.' },
         { id: 'L12', name: 'Pivot rotor / stator', type: 'pivot', solid1: 'S1', solid2: 'S2', centerLabel: 'Om', center: { x: -70, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Axe moteur supposé parallèle à l’axe du tambour.' },
         { id: 'L13', name: 'Pivot tambour / cuve', type: 'pivot', solid1: 'S1', solid2: 'S3', centerLabel: 'Ot', center: { x: 75, y: 0, z: 0 }, axis: 'z', isAssumed: true, geometricCondition: 'Position des roulements à confirmer.' },
-        { id: 'L23', name: 'Transmission poulies-courroie', type: 'courroie_poulie', solid1: 'S2', solid2: 'S3', centerLabel: 'T', center: { x: 0, y: 70, z: 0 }, axis: 'z', gearRatio: 0.25, isAssumed: true, geometricCondition: 'Rapport indicatif 0,25; à remplacer par les diamètres mesurés.' },
+        {
+          id: 'L23',
+          name: chainTransmission ? 'Transmission chaîne-pignons' : 'Transmission poulies-courroie',
+          type: chainTransmission ? 'chaine_pignon' : 'courroie_poulie',
+          solid1: 'S2', solid2: 'S3', centerLabel: 'T', center: { x: 0, y: 70, z: 0 }, axis: 'z',
+          ...(chainTransmission ? {} : { gearRatio: 0.25 }),
+          isAssumed: true,
+          geometricCondition: chainTransmission
+            ? 'Transmission par chaîne demandée; nombres de dents et rapport non fournis.'
+            : 'Rapport indicatif 0,25; à remplacer par les diamètres mesurés.',
+        },
       ],
-      auditNotes: ['4 classes d’équivalence; contrepoids et stator regroupés avec la cuve car fixés à celle-ci.', '1200 tr/min est une hypothèse de référence modifiable, pas une donnée de votre machine.', 'Gabarit local : la mobilité et l’hyperstatisme calculés doivent être vérifiés, car la suspension souple n’est pas modélisée comme une liaison rigide.'],
+      auditNotes: [
+        '4 classes d’équivalence; contrepoids et stator regroupés avec la cuve car fixés à celle-ci.',
+        'Gabarit local : la mobilité et l’hyperstatisme calculés doivent être vérifiés, car la suspension souple n’est pas modélisée comme une liaison rigide.',
+      ],
     });
+  }
+
+  if (/(?:^|[^a-z])(?:étau|étaux|etau|etaux|vice)(?![- ]limeur)(?:$|[^a-z])/.test(low)) {
+    return createLocalArchitecture(prompt, 'Étau — modèle cinématique conceptuel', 'Mécanisme de serrage', {
+      description: 'Topologie conceptuelle avec bâti, mors mobile et vis de manœuvre. La demande ne précise ni géométrie, ni pas de vis, ni dimensions; aucune cote ou transmission numérique n’est déduite.',
+      preset: 'generic',
+      dimensions: {},
+      mu: 1,
+      mi: 0,
+      inputParam: { label: 'Rotation de la vis', symbol: 'θv', unit: '°', min: 0, max: 360, defaultValue: 0, step: 1, drivenJointId: 'L02' },
+      solids: [
+        { id: 'S0', name: 'Bâti et mors fixe', isGround: true, role: 'Référentiel fixe', components: ['Bâti', 'Mors fixe'], material: 'Non spécifié' },
+        { id: 'S1', name: 'Mors mobile', role: 'Mors guidé en translation', components: ['Mors mobile'], material: 'Non spécifié' },
+        { id: 'S2', name: 'Vis de manœuvre', role: 'Organe de serrage rotatif', components: ['Vis'], material: 'Non spécifié' },
+      ],
+      joints: [
+        { id: 'L01', name: 'Guidage du mors mobile', type: 'glissiere', solid1: 'S0', solid2: 'S1', centerLabel: 'G', center: { x: 0, y: 0, z: 0 }, axis: 'x', isAssumed: true, geometricCondition: 'Direction de translation supposée; guidage exact à vérifier sur plan.' },
+        { id: 'L02', name: 'Pivot de la vis dans le bâti', type: 'pivot', solid1: 'S0', solid2: 'S2', centerLabel: 'O', center: { x: -55, y: 0, z: 0 }, axis: 'x', isAssumed: true, geometricCondition: 'Maintien axial de la vis représenté schématiquement; montage réel non décrit.' },
+        { id: 'L12', name: 'Filetage vis / mors mobile', type: 'helicoidale', solid1: 'S2', solid2: 'S1', centerLabel: 'F', center: { x: 45, y: 0, z: 0 }, axis: 'x', isAssumed: true, geometricCondition: 'Pas de vis non fourni; relation course/tour non calculée.' },
+      ],
+      auditNotes: [
+        'Gabarit local de topologie uniquement; il ne décrit pas un étau constructeur particulier.',
+        'Pas, diamètres, course, frottements, effort de serrage et conditions de montage non fournis; ne pas interpréter les coordonnées de schéma comme des mesures.',
+        'Bilan de contraintes potentiellement hyperstatique : revue humaine nécessaire; aucune validation physique ou de résistance n’est effectuée.',
+      ],
+    });
+  }
+
+  if (/\b(robot|manipulateur|bras robot)\b.{0,32}(?:6|six)[ -]?axes?|(?:6|six)[ -]?axes?.{0,32}\b(robot|manipulateur|bras)\b/.test(low)) {
+    const robotSolids = [
+      { id: 'S0', name: 'Base fixe', isGround: true, role: 'Référentiel du robot', components: ['Base'], material: 'Non spécifié' },
+      { id: 'S1', name: 'Maillon 1 · épaule', role: 'Premier axe rotatif', components: ['Maillon 1'], material: 'Non spécifié' },
+      { id: 'S2', name: 'Maillon 2 · bras supérieur', role: 'Deuxième axe rotatif', components: ['Maillon 2'], material: 'Non spécifié' },
+      { id: 'S3', name: 'Maillon 3 · avant-bras', role: 'Troisième axe rotatif', components: ['Maillon 3'], material: 'Non spécifié' },
+      { id: 'S4', name: 'Maillon 4 · poignet', role: 'Quatrième axe rotatif', components: ['Maillon 4'], material: 'Non spécifié' },
+      { id: 'S5', name: 'Maillon 5 · poignet', role: 'Cinquième axe rotatif', components: ['Maillon 5'], material: 'Non spécifié' },
+      { id: 'S6', name: 'Effecteur', role: 'Sixième axe rotatif et interface outil', components: ['Bride outil'], material: 'Non spécifié' },
+    ];
+    const robotJoints = [
+      { id: 'L01', name: 'Axe 1 · base', solid1: 'S0', solid2: 'S1', centerLabel: 'A1', center: { x: -70, y: -70, z: 0 }, axis: 'z' },
+      { id: 'L12', name: 'Axe 2 · épaule', solid1: 'S1', solid2: 'S2', centerLabel: 'A2', center: { x: -45, y: -35, z: 20 }, axis: 'y' },
+      { id: 'L23', name: 'Axe 3 · coude', solid1: 'S2', solid2: 'S3', centerLabel: 'A3', center: { x: -15, y: 5, z: 30 }, axis: 'y' },
+      { id: 'L34', name: 'Axe 4 · poignet', solid1: 'S3', solid2: 'S4', centerLabel: 'A4', center: { x: 20, y: 40, z: 20 }, axis: 'x' },
+      { id: 'L45', name: 'Axe 5 · poignet', solid1: 'S4', solid2: 'S5', centerLabel: 'A5', center: { x: 45, y: 65, z: 10 }, axis: 'y' },
+      { id: 'L56', name: 'Axe 6 · poignet', solid1: 'S5', solid2: 'S6', centerLabel: 'A6', center: { x: 70, y: 85, z: 0 }, axis: 'x' },
+    ].map((joint) => ({ ...joint, type: 'pivot', isAssumed: true, geometricCondition: 'Axe et position schématiques; géométrie constructeur non fournie.' }));
+    const project = createLocalArchitecture(prompt, 'Robot articulé 6 axes — squelette topologique', 'Robotique industrielle', {
+      description: 'Chaîne sérielle conceptuelle à six liaisons pivot. Cette topologie ne représente pas un modèle constructeur : axes, centres, enveloppe, limites articulaires et dimensions restent à définir.',
+      preset: 'generic',
+      dimensions: {},
+      mu: 6,
+      mi: 0,
+      inputParam: { label: 'Angle axe 1', symbol: 'θ₁', unit: '°', min: -180, max: 180, defaultValue: 0, step: 1, drivenJointId: 'L01' },
+      solids: robotSolids,
+      joints: robotJoints,
+      auditNotes: [
+        'Six pivots en série et six ddl articulaires sont représentés; les caractéristiques d’un robot réel ne sont pas inférées.',
+        'Coordonnées de dessin indicatives uniquement, pas des dimensions mesurées; l’intervalle du curseur est un placeholder, pas une limite constructeur. Définir le modèle, les axes, les courses et les limites avant toute simulation.',
+      ],
+    });
+    return project;
   }
 
   if (/turbine|turbomach|turbine generator|turbine-generateur/.test(low)) {

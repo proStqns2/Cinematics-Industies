@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 0,
+  "id": "fixture-workspace",
+  "name": "Migration Fixture",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-02T00:00:00.000Z",
+  "files": [
+    { "path": "src/main.ts", "language": "typescript", "content": "export const answer: number = 42;" },
+    { "path": "README.md", "content": "# Fixture workspace" }
+  ],
+  "activeFilePath": "src/main.ts",
+  "resources": []
+}

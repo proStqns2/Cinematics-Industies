@@ -326,7 +326,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
       } else {
         const errs = compiled.diagnostics.filter((d) => d.severity === 'error');
         for (const err of errs) {
-          appendLog('error', 'C#', `Ligne ${err.line} : ${err.message}`);
+          appendLog('error', 'C#', `L${err.line}:C${err.column ?? 1} : ${err.message}`);
         }
         if (reason === 'manual') {
           setBottomTab('console');
@@ -523,6 +523,14 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                 : 'AST C# local (0 eval)'}{' '}
               · Effect + Temporal
             </span>
+            <button
+              type="button"
+              onClick={() => setActiveFile('MeshBuilder.cs')}
+              className="rounded-full border border-violet-300/25 bg-violet-300/5 px-2 py-0.5 font-mono text-[9px] text-violet-200 hover:bg-violet-300/10"
+              title="Afficher la référence intégrée du sous-ensemble C# et ses limites"
+            >
+              API &amp; limites C#
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
@@ -766,6 +774,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                   ? diagnostics.filter((d) => d.severity === 'error').map((d) => d.line)
                   : []
               }
+              diagnostics={currentFile.name === 'Generator.cs' ? diagnostics : []}
               onChange={handleFileChange}
               onRunShortcut={() =>
                 void runBuild(files['Generator.cs'].content, paramValues, 'manual')

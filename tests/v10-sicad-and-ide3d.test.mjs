@@ -112,40 +112,35 @@ test('V10-3: POST /api/v1/si-cad/analyze rejects invalid payloads via Zod v4 (40
   }
 });
 
-test('V10-4: STEP AP214, CadQuery, build123d & OpenSCAD generators produce valid exports via HTTP', async () => {
-  const step = generateStepAp214Text('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(step.startsWith('ISO-10303-21;'));
-  assert.ok(step.includes('END-ISO-10303-21;'));
-  assert.ok(step.includes('Platine S0'));
-
-  const cq = generateCadQueryPython('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(cq.includes('import cadquery as cq'));
-  assert.ok(cq.includes('cq.Assembly'));
-
-  const b123 = generateBuild123dPython('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(b123.includes('from build123d import *'));
-
-  const scad = generateOpenScadText('Reducteur Test', SAMPLE_PARTS);
-  assert.ok(scad.includes('cylinder('));
+test('SI-CAD refuses unvalidated STEP and exposes source-code generators honestly', async () => {
+  assert.throws(() => generateStepAp214Text('Reducteur Test', SAMPLE_PARTS), /désactivé.*Part 21 structurellement invalide/i);
+  assert.ok(generateCadQueryPython('Reducteur Test', SAMPLE_PARTS).includes('cq.Assembly'));
+  assert.ok(generateBuild123dPython('Reducteur Test', SAMPLE_PARTS).includes('from build123d import *'));
+  assert.ok(generateOpenScadText('Reducteur Test', SAMPLE_PARTS).includes('cylinder('));
 
   const app = createExpressApp({ storeFile: path.join(ROOT, '.tmp-v10-store-3.json') });
   try {
     await withServer(app, async (base) => {
-      const resp = await fetch(`${base}/api/v1/si-cad/export-step`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          assemblyName: 'Reducteur Test',
-          parts: SAMPLE_PARTS,
-          mates: SAMPLE_MATES,
-          format: 'step_ap214',
-        }),
+      for (const format of ['cadquery_py', 'build123d_py', 'openscad']) {
+        const resp = await fetch(`${base}/api/v1/si-cad/export-step`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assemblyName: 'Reducteur Test', parts: SAMPLE_PARTS, mates: SAMPLE_MATES, format }),
+        });
+        assert.equal(resp.status, 200);
+        const body = await resp.json();
+        assert.equal(body.ok, true);
+        assert.ok(body.content.length > 100);
+        assert.doesNotMatch(body.content, /ISO-10303-21/);
+      }
+      const step = await fetch(`${base}/api/v1/si-cad/export-step`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assemblyName: 'Reducteur Test', parts: SAMPLE_PARTS, mates: SAMPLE_MATES, format: 'step_ap214' }),
       });
-      assert.equal(resp.status, 200);
-      const body = await resp.json();
-      assert.equal(body.ok, true);
-      assert.ok(body.filename.endsWith('.step'));
-      assert.ok(body.content.includes('AUTOMOTIVE_DESIGN'));
+      assert.equal(step.status, 501);
+      const body = await step.json();
+      assert.equal(body.ok, false);
+      assert.equal(body.code, 'STEP_EXPORT_UNAVAILABLE');
+      assert.match(body.error, /B-Rep valide/);
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-3.json'), { force: true });
@@ -493,4 +488,26 @@ test('V10-11: Existing V9/V8/V6 routes remain unaffected alongside V10 mounts', 
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-7.json'), { force: true });
   }
+});
+
+test('IDE Pro 3D documents its bounded C# subset and compiles every shipped sample', async () => {
+  const { ALL_IDE_CSHARP_TEMPLATES } = await import('../src/premium/ide-pro-3d/ideProSchema.ts');
+  const { transpileAndExecuteCsharp } = await import('../src/premium/ide-pro-3d/csharpMeshTranspiler.ts');
+  assert.ok(ALL_IDE_CSHARP_TEMPLATES.length >= 12, 'at least twelve executable samples are required');
+  for (const template of ALL_IDE_CSHARP_TEMPLATES) {
+    const output = transpileAndExecuteCsharp(template.code, {});
+    assert.equal(output.ok, true, `${template.id}: ${output.diagnostics.map((d) => d.message).join('; ')}`);
+    assert.ok(output.commands.length > 0, `${template.id} must emit mesh commands`);
+  }
+
+  const broken = transpileAndExecuteCsharp(
+    'public class X {\n    public void Build(MeshBuilder mb) {\n        mb.AddNotReal(1);\n    }\n}',
+    {},
+  );
+  assert.equal(broken.diagnostics[0].line, 3);
+  assert.equal(broken.diagnostics[0].column, 9);
+  assert.match(broken.diagnostics[0].message, /MeshBuilder inconnue/);
+  const docs = fs.readFileSync(path.join(ROOT, 'docs/ide-pro-3d-language-subset.md'), 'utf8');
+  assert.match(docs, /2 000 itérations/);
+  assert.match(docs, /450 primitives/);
 });

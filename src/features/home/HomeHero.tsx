@@ -4,6 +4,7 @@ import type { JointType, WorkshopId } from '../../types/mecha';
 import type { SparkStudioMode } from '../../components/workshops/CinematicsSparkWorkshop';
 import { ActionButton } from './primitives';
 import { HomeTelemetryDock } from './HomeTelemetryDock';
+import { HomeHeroV2 } from './HomeHeroV2';
 
 interface HomeHeroProps {
   onNavigate: (workshop: WorkshopId) => void;
@@ -12,7 +13,20 @@ interface HomeHeroProps {
   onOpenArduinoStudio: () => void;
 }
 
-function HomeHeroView({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpenArduinoStudio }: HomeHeroProps) {
+function HomeHeroView(props: HomeHeroProps) {
+  const flagEnabled = import.meta.env.VITE_HOME_HERO_V2 === 'true'
+    || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('homeHero') === 'v2');
+  return flagEnabled ? (
+    <>
+      <HomeHeroV2 {...props} />
+      <div className="border-b border-white/5 bg-[#050a12] px-5 py-4 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-7xl"><HomeTelemetryDock /></div>
+      </div>
+    </>
+  ) : <HomeHeroLegacy {...props} />;
+}
+
+function HomeHeroLegacy({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpenArduinoStudio }: HomeHeroProps) {
   return (
     <section aria-labelledby="home-hero-title" className="relative isolate min-h-[88vh] overflow-hidden border-b border-white/10">
       <img src="/images/hero-ironman-command.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" />

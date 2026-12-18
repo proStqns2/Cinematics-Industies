@@ -3,6 +3,7 @@
  * Développement de RYAD YAZIDI
  */
 
+export * from './mechanics/kinematicModel';
 export * from './store/siProjectSchema';
 export * from './store/useSIStudioStore';
 export * from './backend/persistenceManager';

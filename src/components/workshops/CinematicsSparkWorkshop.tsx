@@ -56,6 +56,7 @@ import {
   readStoredDoomBgStyle,
   type DoomBackdropPreset,
 } from '../spark/DoomSparkBackdrop';
+import { isCathedralBackgroundFeatureEnabled } from '../spark/AnimatedBackground';
 import { testGeminiConnection, type ApiTestResult } from '../../engine/geminiOrchestrator';
 import { PanelRightClose, PanelRightOpen, RefreshCw, SlidersHorizontal, Palette } from 'lucide-react';
 import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
@@ -347,6 +348,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYNTHÈSE',
       items: [
         { id: 'forge', label: 'Forge (2 Missions)', shortCode: 'FRG', Icon: Wand2 },
+        { id: 'sicad', label: 'SI-CAD (Premium)', shortCode: 'CAD', badge: 'PRO', Icon: Box },
+        { id: 'ide3d', label: 'IDE Pro 3D (C# / Three.js)', shortCode: '3D', badge: 'PRO', Icon: Code2 },
         { id: 'ai', label: 'Méca-IA Pro', shortCode: 'MCA', Icon: Sparkles },
       ],
     },
@@ -411,8 +414,9 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   return (
     <DoomSparkBackdrop
       defaultMode="balanced"
-      defaultStyle="sanctum"
+      defaultStyle="grid"
       workerLoad={workerLoad}
+      workbenchOpen={studioMode !== 'home'}
       enabled={doomBgEnabled}
       onEnabledChange={persistDoomBackgroundEnabled}
       preset={doomBgPreset}
@@ -526,8 +530,9 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 onChange={(e) => persistDoomBackgroundPreset(e.target.value as DoomBackdropPreset)}
                 className="hidden rounded-xl border border-emerald-400/25 bg-[#071511]/90 px-2.5 py-1.5 font-mono text-[10.5px] text-emerald-100 focus:border-emerald-400 focus:outline-none sm:inline-block cursor-pointer"
               >
-                <option value="sanctum">Trône DOOM (Émeraude)</option>
-                <option value="cathedral">Cathédrale (Or)</option>
+                <option value="grid">Grille de mesure (sobre)</option>
+                {isCathedralBackgroundFeatureEnabled() && <option value="cathedral">Cathédrale (image 4K)</option>}
+                <option value="sanctum">Trône Sanctum (Émeraude)</option>
                 <option value="inferno">Forge (Bronze)</option>
               </select>
 
@@ -538,15 +543,17 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                   persistDoomBackgroundEnabled(next);
                   onNotify(`Fond SI-Spark ${next ? 'activé' : 'désactivé'}.`);
                 }}
+                aria-pressed={doomBgEnabled}
+                aria-label={`Fond animé : ${doomBgEnabled ? 'ON' : 'OFF'}`}
                 className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider transition cursor-pointer ${
                   doomBgEnabled
                     ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
                     : 'border-slate-600 bg-slate-900/80 text-slate-400 hover:text-white'
                 }`}
-                title="Activer / masquer le fond plein écran"
+                title="Activer ou suspendre les animations; le thème reste affiché en image statique"
               >
                 <Power className="h-3 w-3" />
-                <span>{doomBgEnabled ? 'FOND ON' : 'OFF'}</span>
+                <span>Fond animé : {doomBgEnabled ? 'ON' : 'OFF'}</span>
               </button>
 
               <span
@@ -1486,9 +1493,11 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 {/* 3. Homogeneity / Atmosphere Controls */}
                 <div className="doom-metal-panel rounded-lg p-3 space-y-2.5">
                   <div className="doom-mono flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-wider text-[#AEB7C0]">
-                    <span>Atmosphère Sanctum</span>
+                    <span>Fond SI-Spark</span>
                     <button
                       type="button"
+                      aria-pressed={doomBgEnabled}
+                      aria-label={`Fond animé : ${doomBgEnabled ? 'ON' : 'OFF'}`}
                       onClick={() => persistDoomBackgroundEnabled(!doomBgEnabled)}
                       className={`rounded border px-1.5 py-0.5 text-[8.5px] font-bold cursor-pointer ${
                         doomBgEnabled
@@ -1496,20 +1505,22 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                           : 'border-[#303943] bg-[#191F25] text-[#68737E]'
                       }`}
                     >
-                      {doomBgEnabled ? 'ON' : 'OFF'}
+                      Fond animé : {doomBgEnabled ? 'ON' : 'OFF'}
                     </button>
                   </div>
+                  <select
+                    aria-label="Thème du fond SI-Spark"
+                    value={doomBgPreset}
+                    onChange={(e) => persistDoomBackgroundPreset(e.target.value as DoomBackdropPreset)}
+                    className="doom-mono w-full rounded border border-[#303943] bg-[#080A0D] px-2 py-1.5 text-[10px] text-[#E6EDF3] focus:border-[#20B879] focus:outline-none cursor-pointer"
+                  >
+                    <option value="grid">Grille de mesure (sobre)</option>
+                    {isCathedralBackgroundFeatureEnabled() && <option value="cathedral">Cathédrale (image 4K)</option>}
+                    <option value="sanctum">Trône Sanctum (Obsidienne/Émeraude)</option>
+                    <option value="inferno">Forge Bronze</option>
+                  </select>
                   {doomBgEnabled && (
                     <>
-                      <select
-                        value={doomBgPreset}
-                        onChange={(e) => persistDoomBackgroundPreset(e.target.value as DoomBackdropPreset)}
-                        className="doom-mono w-full rounded border border-[#303943] bg-[#080A0D] px-2 py-1.5 text-[10px] text-[#E6EDF3] focus:border-[#20B879] focus:outline-none cursor-pointer"
-                      >
-                        <option value="sanctum">Trône Sanctum (Obsidienne/Émeraude)</option>
-                        <option value="cathedral">Cathédrale (Acier/Or antique)</option>
-                        <option value="inferno">Forge Bronze (Sobre)</option>
-                      </select>
                       <label className="block space-y-1">
                         <div className="doom-mono flex justify-between text-[9px] text-[#68737E]">
                           <span>Opacité ambiante du fond</span>
@@ -1532,7 +1543,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 <div className="overflow-hidden rounded-lg border border-[#A88A50]/40 bg-[#080A0D]">
                   <div className="relative h-28 w-full overflow-hidden">
                     <img
-                      src={doomBgPreset === 'cathedral' ? '/doom-spark-cathedral.jpg' : '/doom-spark-bg.jpg'}
+                      src={doomBgPreset === 'cathedral' ? '/media/spark-bg/si-spark-throne.v2-720.webp' : doomBgPreset === 'inferno' ? '/doom-spark-bg.jpg' : '/si-spark-doom-background.jpg'}
                       alt="Doom Sanctum"
                       className="h-full w-full object-cover object-[50%_26%]"
                       style={{ filter: 'saturate(0.72) contrast(1.12) brightness(0.78)' }}

@@ -1,0 +1,23 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Run the same Express API used by Vercel through a Netlify Function adapter.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/v1/api/:splat"
+  status = 200
+  force = true
+
+# SPA client-side routes resolve to the Vite entry point after API routing.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

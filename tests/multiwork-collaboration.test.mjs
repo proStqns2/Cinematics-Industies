@@ -112,8 +112,9 @@ test('secret remains server-only and secure rooms use unguessable IDs', async ()
   assert.match(route, /process\.env\.ROOM_TOKEN_SECRET/);
   assert.doesNotMatch(route, /VITE_ROOM_TOKEN_SECRET|VITE_.*TOKEN/);
   assert.match(route, /ORIGIN_REJECTED|requestOrigin/);
-  assert.match(client, /FALLBACK_SUPABASE_URL/);
-  assert.match(client, /FALLBACK_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(client, /import\.meta\.env\?\.VITE_SUPABASE_URL/);
+  assert.match(client, /VITE_SUPABASE_ANON_KEY/);
+  assert.doesNotMatch(client, /sb_publishable_[A-Za-z0-9]+/, 'publishable key stays in Vercel environment variables, not source');
   assert.match(component, /HORS LIGNE — MODE LOCAL/);
   assert.match(component, /connectionError/);
 });
