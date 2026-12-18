@@ -76,7 +76,9 @@ function HomePageView(props: HomePageProps) {
 function HomeFooterStatus() {
   const { backendHealth } = useHomeRuntime();
   const label = backendHealth.status === 'online' ? `API ${backendHealth.latencyMs ?? 0} ms` : backendHealth.status === 'checking' ? 'API en vérification' : 'API indisponible';
-  return <span className="inline-flex items-center gap-2 font-mono text-[10px] text-slate-500"><Activity size={12} aria-hidden="true" />{label}</span>;
+  const buildSha = __SI_STUDIO_BUILD_SHA__;
+  const shortBuildSha = /^[0-9a-f]{40}$/i.test(buildSha) ? buildSha.slice(0, 7) : 'unknown';
+  return <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-slate-500"><Activity size={12} aria-hidden="true" />{label}<span aria-hidden="true">·</span><span title={buildSha === 'unknown' ? 'SHA indisponible' : `Commit ${buildSha}`}>build {shortBuildSha}</span></span>;
 }
 
 export const HomePage = memo(HomePageView);
