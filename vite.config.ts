@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 const directLucideEntry = fileURLToPath(new URL('./src/lib/lucide-react-direct.ts', import.meta.url));
 
 export default defineConfig({
+  // Expose only the public commit SHA; never expose the broader Vercel environment.
+  define: {
+    __SI_STUDIO_BUILD_SHA__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'unknown'),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: [{ find: /^lucide-react$/, replacement: directLucideEntry }],
