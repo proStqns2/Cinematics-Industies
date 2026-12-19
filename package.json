@@ -34,7 +34,8 @@
     "test:multiwork": "node --test tests/multiwork-collaboration.test.mjs",
     "collab:dry-run": "wrangler deploy --dry-run --config workers/si-spark-collab/wrangler.jsonc",
     "deploy:collab-worker": "wrangler deploy --config workers/si-spark-collab/wrangler.jsonc",
-    "measure:bundle": "node scripts/measure-bundle.mjs"
+    "measure:bundle": "node scripts/measure-bundle.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -101,7 +102,8 @@
     "tailwindcss": "^4.1.4",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
-    "wrangler": "4.171.0"
+    "wrangler": "4.171.0",
+    "@playwright/test": "^1.49.1"
   },
   "allowScripts": {
     "core-js@3.51.0": true,
