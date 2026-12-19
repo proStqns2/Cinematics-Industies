@@ -32,3 +32,22 @@ jobs:
 
       - name: Measure bundle (R3 baseline)
         run: node scripts/measure-bundle.mjs dist
+
+  e2e:
+    name: E2E smoke (Playwright)
+    runs-on: ubuntu-latest
+    # Non bloquant : teste le déploiement de production ; ne casse pas le merge si prod brièvement indispo.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run e2e smoke
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL || 'https://cinematics-industies.vercel.app' }}
