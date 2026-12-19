@@ -295,3 +295,77 @@ export function evaluateSafeExpression(expression: string, variables: Record<str
   if (cursor !== source.length || !Number.isFinite(result)) throw new Error(`Expression invalide à la position ${cursor + 1}.`);
   return result;
 }
+
+// ---- Traceability matrix (SysML requirement satisfaction / verification) ----
+
+export interface SaTraceabilityRow {
+  requirementId: string;
+  code: string;
+  requirementName: string;
+  satisfyBlocks: string[];
+  verifyTests: string[];
+  covered: boolean;
+  derives: string[];
+  allocates: string[];
+  refines: string[];
+  impactElementIds: string[];
+}
+
+export interface SaTraceabilityMatrix {
+  rows: SaTraceabilityRow[];
+  coveragePercent: number;
+}
+
+export function buildTraceabilityMatrix(project: SysMLAdvancedProject): SaTraceabilityMatrix {
+  const elementsById = new Map<string, SaElement>(project.semantic.elements.map((e) => [e.id, e]));
+  const requirements = project.semantic.elements.filter((e) => e.kind === 'requirement');
+  const rows: SaTraceabilityRow[] = requirements.map((req) => {
+    const satisfy = project.semantic.relationships.filter((r) => r.kind === 'satisfy' && r.sourceId === req.id);
+    const verify = project.semantic.relationships.filter((r) => r.kind === 'verify' && r.sourceId === req.id);
+    const derive = project.semantic.relationships.filter((r) => r.kind === 'deriveReqt' && r.sourceId === req.id);
+    const allocate = project.semantic.relationships.filter((r) => r.kind === 'allocate' && r.sourceId === req.id);
+    const refine = project.semantic.relationships.filter((r) => r.kind === 'refine' && r.sourceId === req.id);
+    const nameOf = (id: string): string => elementsById.get(id)?.name ?? id;
+    const satisfyBlocks = satisfy
+      .map((r) => elementsById.get(r.targetId))
+      .filter((e): e is SaElement => !!e && (e.kind === 'block' || e.kind === 'part'))
+      .map((e) => e.name);
+    const verifyTests = verify
+      .map((r) => elementsById.get(r.targetId))
+      .filter((e): e is SaElement => !!e && e.kind === 'testCase')
+      .map((e) => e.name);
+    const impactElementIds = Array.from(
+      new Set([...satisfy, ...verify, ...derive, ...allocate, ...refine].map((r) => r.targetId)),
+    );
+    const code = typeof req.properties.code === 'string' && req.properties.code.length > 0 ? req.properties.code : req.id;
+    return {
+      requirementId: req.id,
+      code,
+      requirementName: req.name,
+      satisfyBlocks,
+      verifyTests,
+      covered: satisfyBlocks.length > 0 && verifyTests.length > 0,
+      derives: derive.map((r) => nameOf(r.targetId)),
+      allocates: allocate.map((r) => nameOf(r.targetId)),
+      refines: refine.map((r) => nameOf(r.targetId)),
+      impactElementIds,
+    };
+  });
+  const coveredCount = rows.filter((r) => r.covered).length;
+  const coveragePercent = rows.length ? Math.round((coveredCount / rows.length) * 100) : 100;
+  return { rows, coveragePercent };
+}
+
+export function traceabilityMatrixToCsv(traceability: SaTraceabilityMatrix): string {
+  const header = ['Requirement ID', 'Code', 'Requirement', 'Satisfying Blocks', 'Verifying Tests', 'Covered', 'Derived', 'Allocated', 'Refined'];
+  const cell = (v: string): string => `"${v.replace(/"/g, '""')}"`;
+  const lines = [header.join(',')];
+  for (const r of traceability.rows) {
+    lines.push(
+      [r.requirementId, r.code, r.requirementName, r.satisfyBlocks.join('; '), r.verifyTests.join('; '), r.covered ? 'yes' : 'no', r.derives.join('; '), r.allocates.join('; '), r.refines.join('; ')]
+        .map(cell)
+        .join(','),
+    );
+  }
+  return lines.join('\n');
+}

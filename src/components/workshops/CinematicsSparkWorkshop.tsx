@@ -56,7 +56,6 @@ import {
   readStoredDoomBgStyle,
   type DoomBackdropPreset,
 } from '../spark/DoomSparkBackdrop';
-import { isCathedralBackgroundFeatureEnabled } from '../spark/AnimatedBackground';
 import { testGeminiConnection, type ApiTestResult } from '../../engine/geminiOrchestrator';
 import { PanelRightClose, PanelRightOpen, RefreshCw, SlidersHorizontal, Palette } from 'lucide-react';
 import { LiveMultiWorkersDeck } from '../spark/LiveMultiWorkersDeck';
@@ -419,9 +418,8 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   return (
     <DoomSparkBackdrop
       defaultMode="balanced"
-      defaultStyle="grid"
+      defaultStyle="sanctum"
       workerLoad={workerLoad}
-      workbenchOpen={studioMode !== 'home'}
       enabled={doomBgEnabled}
       onEnabledChange={persistDoomBackgroundEnabled}
       preset={doomBgPreset}
@@ -536,7 +534,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                 className="hidden rounded-xl border border-emerald-400/25 bg-[#071511]/90 px-2.5 py-1.5 font-mono text-[10.5px] text-emerald-100 focus:border-emerald-400 focus:outline-none sm:inline-block cursor-pointer"
               >
                 <option value="grid">Grille de mesure (sobre)</option>
-                {isCathedralBackgroundFeatureEnabled() && <option value="cathedral">Cathédrale (image 4K)</option>}
+                <option value="cathedral">Cathédrale (image 4K)</option>
                 <option value="sanctum">Trône Sanctum (Émeraude)</option>
                 <option value="inferno">Forge (Bronze)</option>
               </select>
@@ -1532,7 +1530,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                     className="doom-mono w-full rounded border border-[#303943] bg-[#080A0D] px-2 py-1.5 text-[10px] text-[#E6EDF3] focus:border-[#20B879] focus:outline-none cursor-pointer"
                   >
                     <option value="grid">Grille de mesure (sobre)</option>
-                    {isCathedralBackgroundFeatureEnabled() && <option value="cathedral">Cathédrale (image 4K)</option>}
+                    <option value="cathedral">Cathédrale (image 4K)</option>
                     <option value="sanctum">Trône Sanctum (Obsidienne/Émeraude)</option>
                     <option value="inferno">Forge Bronze</option>
                   </select>
