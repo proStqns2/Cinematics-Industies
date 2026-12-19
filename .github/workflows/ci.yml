@@ -51,3 +51,19 @@ jobs:
         run: npm run test:e2e
         env:
           E2E_BASE_URL: ${{ secrets.E2E_BASE_URL || 'https://cinematics-industies.vercel.app' }}
+
+  arch:
+    name: Architecture check (dependency-cruiser)
+    runs-on: ubuntu-latest
+    # Porte P2 (§7.1/§7.4) : severity 'warn' → sort 0 ; rapport affiché dans le log.
+    # Devient bloquante (error) une fois le baseline résorbé, par petites PR.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run architecture check
+        run: npm run check:arch
