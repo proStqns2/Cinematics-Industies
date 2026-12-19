@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
+import BuildBadge from './components/BuildBadge';
 import { liveCollabService } from './services/liveCollabService';
 import type {
   AdversarialChallenge,
@@ -1689,6 +1690,9 @@ export const App: React.FC = () => {
         onProfileUpdated={setUserProfile}
         onNotify={notify}
       />
+
+      {/* Phase 0 deployment canary */}
+      <BuildBadge />
     </div>
   );
 };
