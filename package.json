@@ -33,7 +33,8 @@
     "portal:next:dev": "npm --prefix services/nextjs-portal run dev",
     "test:multiwork": "node --test tests/multiwork-collaboration.test.mjs",
     "collab:dry-run": "wrangler deploy --dry-run --config workers/si-spark-collab/wrangler.jsonc",
-    "deploy:collab-worker": "wrangler deploy --config workers/si-spark-collab/wrangler.jsonc"
+    "deploy:collab-worker": "wrangler deploy --config workers/si-spark-collab/wrangler.jsonc",
+    "measure:bundle": "node scripts/measure-bundle.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
