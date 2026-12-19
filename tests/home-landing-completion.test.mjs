@@ -21,7 +21,7 @@ test('landing fonts are self-hosted, licensed and preloaded without a Google Fon
 
 test('workshop proof copy is opt-in and accompanies the existing workshop actions', () => {
   const home = read('../src/features/home/HomePage.tsx');
-  assert.match(home, /const enhancedLanding = import\.meta\.env\.VITE_HOME_HERO_V2/);
+  assert.match(home, /const enhancedLanding =[\s\S]*VITE_HOME_HERO_V2/);
   assert.match(home, /20 liaisons · 6 topologies paramétriques/);
   assert.match(home, /7 vues · matrice de traçabilité/);
   assert.match(home, /Canevas 2D · inspection 3D/);

@@ -14,8 +14,18 @@ interface HomeHeroProps {
 }
 
 function HomeHeroView(props: HomeHeroProps) {
-  const flagEnabled = import.meta.env.VITE_HOME_HERO_V2 === 'true'
-    || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('homeHero') === 'v2');
+  // Redesigned landing (HomeHeroV2) is the default since commit 123c295f
+  // ("complete flagged landing redesign"). Keep an explicit kill-switch:
+  //  - ?homeHero=legacy forces the legacy hero (dev only)
+  //  - VITE_HOME_HERO_V2=false forces the legacy hero in any env
+  const homeHeroOverride =
+    import.meta.env.DEV ? new URLSearchParams(window.location.search).get('homeHero') : null;
+  const flagEnabled =
+    homeHeroOverride === 'legacy'
+      ? false
+      : homeHeroOverride === 'v2'
+        ? true
+        : import.meta.env.VITE_HOME_HERO_V2 !== 'false';
   return flagEnabled ? (
     <>
       <HomeHeroV2 {...props} />
