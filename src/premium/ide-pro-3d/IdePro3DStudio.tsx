@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import type * as THREE from 'three';
 import {
   AlertCircle,
@@ -98,6 +99,46 @@ const FILE_ORDER: IdeFileName[] = [
 
 function nowStamp(): string {
   return new Date().toLocaleTimeString('fr-FR', { hour12: false });
+}
+
+/**
+ * Envelope de sécurité du viewport 3D. Avant, toute erreur WebGL/Three.js/CSG
+ * dans IdeViewport3D produisait un écran vide silencieux (« IDE Pro 3D ne
+ * fonctionne pas »). Désormais l'erreur est capturée, journalisée (console)
+ * et affichée clairement à l'utilisateur avec la cause probable.
+ */
+class ViewportErrorBoundary extends Component<
+  { children: ReactNode; onError?: (msg: string) => void },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    this.props.onError?.(error.message || String(error));
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex h-full w-full items-center justify-center p-4">
+          <div className="max-w-md rounded-2xl border border-rose-500/40 bg-rose-950/40 px-5 py-4 text-center">
+            <div className="font-mono text-[12px] font-bold uppercase tracking-wide text-rose-300">
+              Viewport 3D indisponible
+            </div>
+            <p className="mt-2 font-mono text-[11px] leading-relaxed text-rose-200/90">
+              {this.state.error.message || 'Erreur WebGL/Three.js lors du rendu du modèle.'}
+            </p>
+            <p className="mt-2 text-[10px] text-rose-200/60">
+              Cause probable : WebGL désactivé / GPU indisponible, ou module three-bvh-csg
+              indisponible. Activez l'accélération matérielle du navigateur et rechargez.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
@@ -852,19 +893,32 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1">
-            <IdeViewport3D
-              commands={commands}
-              customFragmentGlsl={files['Shaders.glsl'].content}
-              shaderMode={shaderMode}
-              showBboxes={showBboxes}
-              showNormals={showNormals}
-              onSceneGroupReady={handleSceneReady}
-              onMetricsChange={setViewportMetrics}
-              onGlslError={(err) => {
-                if (err) appendLog('error', 'Three.js', `GLSL: ${err.split('\n')[0] || err}`);
-              }}
-            />
+          <div className="relative min-h-0 flex-1">
+            <ViewportErrorBoundary
+              onError={(msg) => appendLog('error', 'Three.js', `Viewport: ${msg}`)}
+            >
+              <IdeViewport3D
+                commands={commands}
+                customFragmentGlsl={files['Shaders.glsl'].content}
+                shaderMode={shaderMode}
+                showBboxes={showBboxes}
+                showNormals={showNormals}
+                onSceneGroupReady={handleSceneReady}
+                onMetricsChange={setViewportMetrics}
+                onGlslError={(err) => {
+                  if (err) appendLog('error', 'Three.js', `GLSL: ${err.split('\n')[0] || err}`);
+                }}
+              />
+            </ViewportErrorBoundary>
+            {commands.length === 0 && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4">
+                <div className="max-w-xs rounded-xl border border-amber-300/30 bg-black/65 px-4 py-2 text-center font-mono text-[11px] leading-relaxed text-amber-200/90">
+                  {building
+                    ? 'Compilation C# en cours…'
+                    : '0 solide généré. Vérifiez la syntaxe C# (appels mb.Add*) puis relancez (▶ Exécuter). Si le vide persiste, ouvrez la Console : une erreur WebGL/Three.js y est dorénavant rapportée.'}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
