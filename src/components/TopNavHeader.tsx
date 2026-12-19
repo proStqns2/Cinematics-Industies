@@ -9,6 +9,7 @@ import {
 import type { TelemetryLog, WorkshopId } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
+import AmpStatusButton from './AmpStatusButton';
 
 export interface BackendHealthSnapshot {
   status: 'checking' | 'online' | 'offline';
@@ -207,6 +208,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         >
           <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
         </button>
+        <AmpStatusButton />
         </div>
 
         {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION ═══ */}
