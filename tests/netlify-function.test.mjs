@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { handler } from '../netlify/functions/v1.mjs';
+import vercelHandler from '../api/v1/index.mjs';
 
 test('Vercel and Netlify use the same Vite build artifact and preserve SPA/API routing', () => {
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
@@ -9,10 +11,25 @@ test('Vercel and Netlify use the same Vite build artifact and preserve SPA/API r
 
   assert.equal(vercel.buildCommand, 'npm run build');
   assert.equal(vercel.outputDirectory, 'dist');
+  assert.ok(vercel.rewrites.some((rewrite) => rewrite.source === '/api/ai/health' && rewrite.destination === '/api/v1/index.mjs'));
   assert.match(netlify, /command\s*=\s*"npm run build"/);
   assert.match(netlify, /publish\s*=\s*"dist"/);
   assert.match(netlify, /from\s*=\s*"\/api\/\*"[\s\S]*?to\s*=\s*"\/.netlify\/functions\/v1\/api\/:splat"/);
   assert.match(netlify, /from\s*=\s*"\/\*"[\s\S]*?to\s*=\s*"\/index\.html"/);
+});
+
+test('Vercel API adapter routes /api/ai/health to the same Express function', async () => {
+  const server = http.createServer((req, res) => vercelHandler(req, res));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/ai/health`, { method: 'POST' });
+    assert.ok([401, 503].includes(response.status), `expected protected/disabled route, received HTTP ${response.status}`);
+    assert.match(response.headers.get('content-type') || '', /application\/json/i);
+    assert.equal((await response.json()).ok, false);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });
 
 function eventFor(path, httpMethod = 'GET') {

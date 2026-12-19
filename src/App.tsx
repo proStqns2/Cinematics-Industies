@@ -170,7 +170,7 @@ export const App: React.FC = () => {
   });
   const [activeTabId, setActiveTabId] = useState<string>('tab-init');
 
-  // Real live heartbeat against Express 5 backend (/api/v1/health + /api/v1/llm/providers)
+  // Single live heartbeat: /health includes provider configuration metadata to avoid serial startup probes.
   const [backendHealth, setBackendHealth] = useState<BackendHealthSnapshot>({
     status: 'checking',
   });
@@ -182,26 +182,19 @@ export const App: React.FC = () => {
       try {
         const res = await fetch('/api/v1/health', { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const health = (await res.json()) as { ok?: boolean; node?: string };
-        let configuredProviders = 0;
-        let totalProviders = 14;
-        try {
-          const pRes = await fetch('/api/v1/llm/providers', { cache: 'no-store' });
-          if (pRes.ok) {
-            const pJson = (await pRes.json()) as {
-              configuredCount?: number;
-              totalProviders?: number;
-            };
-            if (typeof pJson.configuredCount === 'number') {
-              configuredProviders = pJson.configuredCount;
-            }
-            if (typeof pJson.totalProviders === 'number') {
-              totalProviders = pJson.totalProviders;
-            }
-          }
-        } catch {
-          // keep defaults if providers sub-route is unavailable
-        }
+        const health = (await res.json()) as {
+          ok?: boolean;
+          node?: string;
+          configuredProviderCount?: number;
+          totalProviders?: number;
+          llmProviders?: Array<{ keyPresent?: boolean }>;
+        };
+        const configuredProviders = typeof health.configuredProviderCount === 'number'
+          ? health.configuredProviderCount
+          : health.llmProviders?.filter((provider) => provider.keyPresent === true).length ?? 0;
+        const totalProviders = typeof health.totalProviders === 'number'
+          ? health.totalProviders
+          : health.llmProviders?.length ?? 16;
         if (!cancelled) {
           setBackendHealth({
             status: health.ok ? 'online' : 'offline',

@@ -22,6 +22,7 @@ import {
   extractJsonObjectText,
   FREE_LLM_PROVIDERS,
   listPublicProviders,
+  probeLlmProvider,
   routeLlmCompletion,
   sanitizeErrorMessage,
 } from '../src/server/llmProviderGateway.mjs';
@@ -80,6 +81,52 @@ test('1. Provider catalog exposes 16 providers with zero secret leakage', () => 
   assert.equal(arena.serverConfigured, false);
   assert.equal(arena.supportsVision, false, 'unverified Arena model modalities are not advertised');
   assert.match(arena.freeQuotaNote, /aucune gratuité garantie/i);
+});
+
+test('provider health probe distinguishes a missing key and a successful server-only check', async () => {
+  let calls = 0;
+  const missing = await probeLlmProvider({ providerId: 'groq', env: {}, fetchImpl: async () => { calls += 1; } });
+  assert.equal(missing.status, 'missing_key');
+  assert.equal(calls, 0, 'a missing provider key must not trigger an upstream request');
+
+  const secret = 'groq-test-secret-not-real';
+  const healthy = await probeLlmProvider({
+    providerId: 'groq',
+    env: { GROQ_API_KEY: secret },
+    fetchImpl: async (url, init) => {
+      calls += 1;
+      assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
+      assert.equal(init.headers.Authorization, `Bearer ${secret}`);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }), { status: 200 });
+    },
+  });
+  assert.equal(healthy.status, 'ok');
+  assert.equal(calls, 1, 'a probe sends exactly one request without provider failover');
+  assert.equal(JSON.stringify(healthy).includes(secret), false, 'probe response must never include the key');
+});
+
+test('provider health probe maps quota, invalid credentials, and timeout without exposing upstream bodies', async () => {
+  const env = { GROQ_API_KEY: 'groq-test-secret-not-real' };
+  const limited = await probeLlmProvider({
+    providerId: 'groq', env,
+    fetchImpl: async () => new Response('{"error":"private upstream detail"}', { status: 429 }),
+  });
+  assert.equal(limited.status, 'quota');
+  assert.doesNotMatch(JSON.stringify(limited), /private upstream detail|groq-test-secret/);
+
+  const invalid = await probeLlmProvider({
+    providerId: 'groq', env,
+    fetchImpl: async () => new Response('{"error":"unauthorized"}', { status: 401 }),
+  });
+  assert.equal(invalid.status, 'invalid_key');
+
+  const timedOut = await probeLlmProvider({
+    providerId: 'groq', env, timeoutMs: 5,
+    fetchImpl: async (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+    }),
+  });
+  assert.equal(timedOut.status, 'timeout');
 });
 
 test('Arena credentials are not called by Auto routing, even when configured', async () => {
@@ -427,6 +474,48 @@ test('12. Consistency fallback detects unsatisfied requirements & orphan BDD blo
   assert.equal(SysmlCopilotOutputSchema.safeParse(out).success, true);
   assert.ok(out.facts.length >= 1);
   assert.ok(out.recommendations.length >= 1 || out.missingInfo.length >= 1);
+});
+
+test('operator AI health probe is disabled without server token and reports real provider results with it', async () => {
+  const disabled = await startTempServer();
+  try {
+    const response = await fetch(`${disabled.baseUrl}/api/ai/health`, { method: 'POST' });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /AI_PROVIDER_HEALTH_TOKEN/);
+  } finally {
+    await disabled.close();
+  }
+
+  const token = 'operator-test-token-not-real';
+  const secret = 'groq-test-secret-not-real';
+  const configured = await startTempServer({
+    env: { AI_PROVIDER_HEALTH_TOKEN: token, GROQ_API_KEY: secret },
+    apiToken: 'separate-global-api-token-not-real',
+    customCopilotFetchImpl: async () => new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }), { status: 200 }),
+  });
+  try {
+    const unauthorized = await fetch(`${configured.baseUrl}/api/ai/health`, { method: 'POST' });
+    assert.equal(unauthorized.status, 401);
+
+    const response = await fetch(`${configured.baseUrl}/api/ai/health`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.totalProviders, 16);
+    assert.equal(data.configuredCount, 1);
+    assert.equal(data.checkedCount, 16);
+    assert.equal(data.probedCount, 1);
+    assert.equal(data.healthyCount, 1);
+    assert.equal(data.providers.find((item) => item.provider === 'groq').status, 'ok');
+    assert.equal(data.providers.find((item) => item.provider === 'gemini').status, 'missing_key');
+    assert.equal(JSON.stringify(data).includes(secret), false);
+    assert.equal(JSON.stringify(data).includes(token), false);
+  } finally {
+    await configured.close();
+  }
 });
 
 test('13. Express 5 HTTP integration: /api/sysml-copilot alias, /api/v1/llm/providers, /usage, and 429 rate limit', async () => {

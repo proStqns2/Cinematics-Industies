@@ -57,6 +57,10 @@ export function createExpressApp(options = {}) {
     req.url = '/sysml-copilot';
     v1(req, res, next);
   });
+  app.post('/api/ai/health', (req, res, next) => {
+    req.url = '/ai/health';
+    v1(req, res, next);
+  });
 
   // Optional built Vite SPA static serving when SERVE_STATIC=1
   if (options.serveStatic) {

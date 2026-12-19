@@ -13,6 +13,7 @@ import {
 import {
   getGatewayUsageSnapshot,
   listPublicProviders,
+  probeLlmProvider,
   routeLlmCompletion,
 } from '../llmProviderGateway.mjs';
 import { runSysmlCopilotServer } from '../sysmlCopilotEngine.mjs';
@@ -203,7 +204,8 @@ export function createV1ExpressRouter(options = {}) {
   /* ── Health & Capabilities ─────────────────────────────────────────────── */
   router.get('/health', (_req, res) => {
     const gatewayUsage = getGatewayUsageSnapshot();
-    const llmProviders = listPublicProviders(env).map((provider) => {
+    const configuredProviders = listPublicProviders(env);
+    const llmProviders = configuredProviders.map((provider) => {
       const latest = gatewayUsage.byProvider[provider.id];
       return {
         id: provider.id,
@@ -217,6 +219,8 @@ export function createV1ExpressRouter(options = {}) {
       ok: true,
       service: 'si-studio-api-v6',
       llmProviders,
+      configuredProviderCount: configuredProviders.filter((provider) => provider.serverConfigured).length,
+      totalProviders: configuredProviders.length,
       llmLastRequestAt: gatewayUsage.lastRequestAt,
       rateLimiterScope: 'mémoire de chaque instance; non partagé entre fonctions serverless',
       framework: 'express@5',
@@ -473,6 +477,8 @@ export function createV1ExpressRouter(options = {}) {
     windowMs: 60_000,
     max: Number(options.aiRateLimitMax || env.SI_SPARK_AI_RPM || 45),
   });
+  // Provider probes may incur upstream usage; require explicit operator auth and throttle them separately.
+  const providerHealthRateLimit = createRateLimiter({ windowMs: 60_000, max: 1 });
 
   /* ── Hugging Face identity and optional GPU inference bridge ───────────── */
   router.get('/hf/status', (_req, res) => {
@@ -510,6 +516,39 @@ export function createV1ExpressRouter(options = {}) {
       activeGeminiModel: (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
       referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
       providers,
+    });
+  });
+
+  router.post('/ai/health', (req, res, next) => {
+    const operatorToken = String(env.AI_PROVIDER_HEALTH_TOKEN || '').trim();
+    if (!operatorToken) {
+      return res.status(503).json({
+        ok: false,
+        error: 'Les vérifications IA à la demande sont désactivées : configurez AI_PROVIDER_HEALTH_TOKEN côté serveur.',
+      });
+    }
+    if (String(req.headers.authorization || '') !== `Bearer ${operatorToken}`) {
+      return res.status(401).json({ ok: false, error: 'Authentification opérateur requise.' });
+    }
+    return providerHealthRateLimit(req, res, next);
+  }, async (_req, res) => {
+    const providers = listPublicProviders(env);
+    const configured = providers.filter((provider) => provider.serverConfigured);
+    const checks = await Promise.all(providers.map((provider) => probeLlmProvider({
+      providerId: provider.id,
+      env,
+      fetchImpl: options.customCopilotFetchImpl || fetch,
+    })));
+    const healthyCount = checks.filter((check) => check.status === 'ok').length;
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      ok: true,
+      configuredCount: configured.length,
+      totalProviders: providers.length,
+      checkedCount: checks.length,
+      probedCount: configured.length,
+      healthyCount,
+      providers: checks,
     });
   });
 

@@ -12,7 +12,9 @@ const app = createExpressApp({
 export default function handler(req, res) {
   // Ensure Express always receives the `/api/v1/...` or `/api/sysml-copilot` path cleanly
   if (typeof req.url === 'string') {
-    if (req.url.startsWith('/api/sysml-copilot')) {
+    if (req.url.startsWith('/api/ai/health')) {
+      req.url = req.url.replace(/^\/api\/ai\/health/, '/api/v1/ai/health');
+    } else if (req.url.startsWith('/api/sysml-copilot')) {
       req.url = req.url.replace(/^\/api\/sysml-copilot/, '/api/v1/sysml-copilot');
     } else if (!req.url.startsWith('/api/v1')) {
       const clean = req.url.startsWith('/') ? req.url : `/${req.url}`;

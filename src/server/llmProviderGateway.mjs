@@ -320,6 +320,78 @@ export function listPublicProviders(env = process.env) {
   });
 }
 
+const PROVIDER_PROBE_TIMEOUT_MS = 3_000;
+
+/** Make one explicit, bounded completion against one configured provider (no model/provider failover). */
+export async function probeLlmProvider({ providerId, env = process.env, fetchImpl = fetch, timeoutMs = PROVIDER_PROBE_TIMEOUT_MS } = {}) {
+  const provider = FREE_LLM_PROVIDERS.find((item) => item.id === providerId);
+  if (!provider) return { provider: providerId || 'unknown', status: 'error', message: 'Fournisseur inconnu.' };
+
+  const metadata = listPublicProviders(env).find((item) => item.id === provider.id);
+  if (!metadata?.serverConfigured) {
+    return { provider: provider.id, name: provider.name, status: 'missing_key', message: 'Clé ou URL de fournisseur non configurée côté serveur.' };
+  }
+
+  const startedAt = Date.now();
+  const boundedTimeoutMs = Number.isFinite(timeoutMs) ? Math.min(5_000, Math.max(1, timeoutMs)) : PROVIDER_PROBE_TIMEOUT_MS;
+  try {
+    const baseUrl = provider.baseUrlEnv ? String(env[provider.baseUrlEnv] || '').trim() : provider.baseUrl;
+    const model = provider.id === 'gemini' && env.GEMINI_MODEL
+      ? String(env.GEMINI_MODEL).trim()
+      : provider.defaultModel;
+    const common = {
+      model,
+      systemInstruction: 'Health check. Reply with exactly OK.',
+      userPrompt: 'Reply OK.',
+      imageDataUrl: '',
+      expectJson: false,
+      temperature: 0,
+      timeoutMs: boundedTimeoutMs,
+      signal: null,
+    };
+
+    if (provider.protocol === 'gemini-sdk') {
+      await callGeminiSdk({ ...common, apiKey: String(env[provider.envKey] || '') });
+    } else {
+      await callOpenAiCompat({
+        ...common,
+        baseUrl,
+        apiKey: String(env[provider.envKey] || ''),
+        extraHeaders: provider.id === 'openrouter'
+          ? { 'HTTP-Referer': 'https://cinematics-industies.vercel.app', 'X-Title': 'SI-Studio provider health check' }
+          : {},
+        fetchImpl,
+        retryTransient: false,
+      });
+    }
+    return { provider: provider.id, name: provider.name, status: 'ok', latencyMs: Date.now() - startedAt };
+  } catch (error) {
+    const statusCode = Number(error?.status || error?.code || 0) || null;
+    const timedOut = error?.name === 'AbortError'
+      || error?.name === 'TimeoutError'
+      || /délai fournisseur dépassé|timeout|timed out/i.test(String(error?.message || ''));
+    const status = statusCode === 429
+      ? 'quota'
+      : timedOut || statusCode === 408 || statusCode === 504
+        ? 'timeout'
+        : statusCode === 401 || statusCode === 403
+          ? 'invalid_key'
+          : statusCode >= 500 || error instanceof TypeError
+            ? 'unavailable'
+            : 'error';
+    const message = status === 'quota'
+      ? 'Quota ou limite fournisseur atteint.'
+      : status === 'timeout'
+        ? 'Le fournisseur a dépassé le délai de vérification.'
+        : status === 'invalid_key'
+          ? 'Clé refusée par le fournisseur.'
+          : status === 'unavailable'
+            ? 'Fournisseur indisponible ou erreur réseau.'
+            : 'La vérification du fournisseur a échoué.';
+    return { provider: provider.id, name: provider.name, status, statusCode, latencyMs: Date.now() - startedAt, message };
+  }
+}
+
 /**
  * Strip markdown code fences and isolate the outermost JSON object if present.
  */

@@ -38,6 +38,7 @@ const DOCKER_SNIPPET = 'git clone https://github.com/tashfeenahmed/freellmapi.gi
 export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify }) => {
   const [providers, setProviders] = useState<FreeLlmProviderInfo[]>([]);
   const [serverCount, setServerCount] = useState(0);
+  const [serverReachable, setServerReachable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [preferred, setPreferred] = useState<string>(() => loadPreferredProvider());
   const [tokens, setTokens] = useState<Record<string, string>>({});
@@ -55,11 +56,13 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
       ]);
       setProviders(snap.providers);
       setServerCount(snap.configuredCount);
+      setServerReachable(snap.serverReachable);
       setTokens(saved);
-      setTestResult(null);
+      setTestResult(snap.serverReachable ? null : { ok: false, text: snap.serverError || 'API IA injoignable.' });
     } catch (error) {
       setProviders([]);
       setServerCount(0);
+      setServerReachable(false);
       setTestResult({ ok: false, text: error instanceof Error ? `Routeur indisponible : ${error.message}` : 'Routeur indisponible. Vérifiez la connexion au serveur.' });
     } finally {
       setLoading(false);
@@ -215,8 +218,8 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
             <div className="doom-mono flex flex-wrap items-center gap-3 text-[10px] text-[#68737E]">
               <span>
                 Serveur Vercel :{' '}
-                <strong className={serverCount > 0 ? 'text-[#20B879]' : 'text-[#C9AD72]'}>
-                  {serverCount}/{providers.length} actif(s)
+                <strong className={serverReachable ? (serverCount > 0 ? 'text-[#20B879]' : 'text-[#C9AD72]') : 'text-rose-300'}>
+                  {loading ? 'Vérification…' : serverReachable ? `${serverCount}/${providers.length} fournisseur(s) configuré(s)` : 'API indisponible · configuration inconnue'}
                 </strong>
               </span>
               <span>·</span>
