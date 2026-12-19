@@ -217,6 +217,31 @@ export function createV1ExpressRouter(options = {}) {
     });
   });
 
+  /* ── Deployment canary (Phase 0): proves which commit is live ────────── */
+  router.get('/version', (_req, res) => {
+    const sha =
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+      process.env.GIT_COMMIT_SHA ||
+      process.env.NEXT_PUBLIC_COMMIT_SHA ||
+      'unknown';
+    const branch =
+      process.env.VERCEL_GIT_COMMIT_REF ||
+      process.env.GIT_BRANCH ||
+      process.env.VERCEL_GITHUB_COMMIT_REF ||
+      'unknown';
+    const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';
+    res.json({
+      ok: true,
+      service: 'si-studio-web',
+      sha,
+      shortSha: sha && sha !== 'unknown' ? sha.slice(0, 7) : 'unknown',
+      branch,
+      environment,
+      deploymentId: process.env.VERCEL_DEPLOYMENT_ID || null,
+      buildDate: new Date().toISOString(),
+    });
+  });
+
   router.get('/pyspark/health', async (_req, res) => {
     const configuredOrigin = (process.env.PYSPARK_ENGINE_URL || '').trim();
     if (!configuredOrigin) {
