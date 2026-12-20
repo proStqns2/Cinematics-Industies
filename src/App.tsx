@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { useNavigate } from '@tanstack/react-router';
 import { resolveWorkspaceFromPath } from './router/workspaceRouting';
 import { BuildBadge } from './components/BuildBadge';
+import { SystemStatusBanner } from './components/SystemStatusBanner';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
 import type {
@@ -1705,6 +1706,7 @@ export const App: React.FC = () => {
         onProfileUpdated={setUserProfile}
         onNotify={notify}
       />
+      <SystemStatusBanner />
       <BuildBadge />
     </div>
   );
