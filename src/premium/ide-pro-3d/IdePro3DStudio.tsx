@@ -986,7 +986,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
             </button>
           </div>
 
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
             <IdeViewport3D
               commands={effectiveCommands}
               customFragmentGlsl={files['Shaders.glsl'].content}
