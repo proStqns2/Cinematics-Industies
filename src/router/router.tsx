@@ -27,6 +27,7 @@ const siCadRoute = createRoute({ getParentRoute: () => rootRoute, path: 'si-cad'
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'settings', component: () => null });
 const systemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'si-systems', component: () => null });
 const simlabRoute = createRoute({ getParentRoute: () => rootRoute, path: 'si-simlab', component: () => null });
+const freecadTechRoute = createRoute({ getParentRoute: () => rootRoute, path: 'freecad-tech', component: () => null });
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -35,6 +36,7 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   systemsRoute,
   simlabRoute,
+  freecadTechRoute,
 ]);
 
 export const router = createRouter({ routeTree });

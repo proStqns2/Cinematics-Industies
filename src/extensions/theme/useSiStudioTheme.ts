@@ -253,6 +253,17 @@ export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = 
     isSpark: false,
     workshopId: 'settings',
   },
+  'freecad-tech': {
+    code: '10 // ATELIER FREECADE',
+    eyebrow: 'SI-CAD · PRIMITIVES FREECADE (src/Mod/Part)',
+    titleLead: 'FREECADE ',
+    titleAccent: 'TECH',
+    subtitle: 'Parallélépipède, cylindre, sphère, cône, tore, prisme et coin portés depuis FreeCAD',
+    accentHex: '#38BDF8',
+    secondaryHex: '#2DD4BF',
+    isSpark: false,
+    workshopId: 'freecad-tech',
+  },
 };
 
 function prefersReducedMotion(): boolean {

@@ -188,6 +188,18 @@ export const LAB_REGISTRY: LabDefinition[] = [
     guideId: 'guide-modeling',
     description: 'SI-SimLab, SI-CAD 3D, IDE Pro 3D, Arduino Studio',
   },
+  {
+    id: 'freecad-tech',
+    route: '/freecad-tech',
+    label: 'FreeCAD Tech',
+    icon: Boxes,
+    status: 'actif',
+    lazyComponent: lazy(() =>
+      import('../components/workshops/FreeCadTechWorkshop').then((m) => ({ default: m.FreeCadTechWorkshop })),
+    ),
+    guideId: 'guide-freecad-tech',
+    description: 'Primitives FreeCAD (src/Mod/Part) rendues via le moteur SI-CAD + react-three-fiber',
+  },
 ];
 
 export const getLabById = (id: string): LabDefinition | undefined =>
