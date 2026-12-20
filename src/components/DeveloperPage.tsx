@@ -6,6 +6,7 @@ import { getIntroVideoSources } from '../config/intro';
 import { creatorVideos } from '../config/creatorVideos';
 import { CreatorVideoSplitOrb } from './CreatorVideoSplitOrb';
 import { CreatorVideoOverlay } from './CreatorVideoOverlay';
+import { SiButton } from '../extensions/design-system/SiPrimitives';
 
 interface DeveloperPageProps {
   onClose: () => void;
@@ -182,16 +183,26 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
       {introPhase === 'revealed' && (
         <>
-          <button
-            type="button"
+          <SiButton
+            variant="cathedral"
+            size="md"
+            icon={<X className="h-4 w-4" strokeWidth={1.6} />}
+            className="absolute right-5 top-5 z-20 rounded-full px-4 py-2 text-sm shadow-lg shadow-black/20 backdrop-blur-md"
             onClick={onClose}
-            className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#07100f]/45 px-4 py-2 text-sm text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/60 hover:bg-[#07100f]/75 focus:outline-none focus:ring-2 focus:ring-amber-300"
             aria-label="Fermer la page développeur"
           >
-            <X className="h-4 w-4" strokeWidth={1.6} /> Fermer
-          </button>
+            Fermer
+          </SiButton>
 
-          <button type="button" onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="absolute left-5 top-5 z-20 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-xs text-white/75 backdrop-blur-md hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300" aria-label="Rejouer l’introduction">Rejouer l’intro</button>
+          <SiButton
+            variant="ghost"
+            size="sm"
+            className="absolute left-5 top-5 z-20 rounded-full bg-black/35 px-4 py-2 text-white/75 backdrop-blur-md hover:text-white"
+            onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }}
+            aria-label="Rejouer l’introduction"
+          >
+            Rejouer l’intro
+          </SiButton>
           <motion.main
             className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center gap-7 px-5 py-24 text-center sm:px-8 lg:flex-row lg:gap-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
@@ -229,13 +240,15 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
               <p className="relative mx-auto mt-4 max-w-xl text-sm leading-7 text-white/90 [text-shadow:0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-base sm:leading-8">
                 Créateur et développeur de SI-STUDIO, je conçois des outils numériques pour la cinématique et l’ingénierie des systèmes.
               </p>
-              <button
-                type="button"
+              <SiButton
+                variant="cathedral"
+                size="md"
+                icon={<ArrowLeft className="h-4 w-4" strokeWidth={1.6} />}
+                className="relative mt-8 rounded-full px-5 py-2.5 text-sm font-medium shadow-lg shadow-black/20 backdrop-blur-md sm:mt-10"
                 onClick={onClose}
-                className="relative mt-8 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.07] px-5 py-2.5 text-sm font-medium text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/70 hover:bg-amber-100/10 hover:text-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-300 sm:mt-10"
               >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Retour au site
-              </button>
+                Retour au site
+              </SiButton>
             </div>
           </motion.main>
           {activeVideo && (
