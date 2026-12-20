@@ -56,9 +56,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       <button
         type="button"
         onClick={toggle}
-        aria-label={unread > 0
-          ? `Notifications ${unread > 99 ? '99+' : unread} — Centre de notifications SI-Studio`
-          : 'Centre de notifications SI-Studio'}
+        aria-label="Centre de notifications SI-Studio"
         title={`Notifications & alertes (${unread})`}
         className="si-header-action relative inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-700/90 bg-slate-900/80 text-slate-300 transition hover:border-[#36C5DF]/50 hover:text-white cursor-pointer"
       >

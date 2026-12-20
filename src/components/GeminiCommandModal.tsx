@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   XCircle,
+  Loader2,
   Server,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -19,7 +20,6 @@ import {
   type ApiTestResult,
 } from '../engine/geminiOrchestrator';
 import { isWebCryptoAvailable } from '../utils/cryptoStorage';
-import { SiButton } from '../extensions/design-system/SiPrimitives';
 
 interface GeminiCommandModalProps {
   open: boolean;
@@ -113,13 +113,12 @@ export const GeminiCommandModal: React.FC<GeminiCommandModalProps> = ({
               </p>
             </div>
           </div>
-          <SiButton
-            variant="ghost"
-            size="sm"
-            icon={<X className="w-4 h-4" />}
+          <button
             onClick={onClose}
-            aria-label="Fermer"
-          />
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="p-5 space-y-5">
@@ -155,16 +154,16 @@ export const GeminiCommandModal: React.FC<GeminiCommandModalProps> = ({
                   {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <SiButton
-                variant="danger"
-                size="sm"
-                icon={<Trash2 className="w-3.5 h-3.5" />}
+              <button
+                type="button"
                 onClick={handlePurge}
                 disabled={!draft.apiKey && !config.apiKey}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 border border-rose-500/35 text-rose-300 text-xs font-medium transition-colors cursor-pointer"
                 title="Purger immédiatement la clé du stockage local"
               >
+                <Trash2 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Purger</span>
-              </SiButton>
+              </button>
             </div>
 
             {keyHint && (
@@ -326,24 +325,36 @@ export const GeminiCommandModal: React.FC<GeminiCommandModalProps> = ({
 
         {/* Footer actions */}
         <div className="px-5 py-3.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#060A12]/70 rounded-b-2xl">
-          <SiButton
-            variant="secondary"
-            size="md"
-            loading={testing}
-            icon={<Zap className="w-3.5 h-3.5 text-[#00F5D4]" />}
+          <button
+            type="button"
             onClick={handleTest}
-            disabled={!draft.apiKey.trim()}
+            disabled={testing || !draft.apiKey.trim()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-45 border border-slate-600 text-xs font-semibold text-white transition-colors cursor-pointer"
           >
+            {testing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00F5D4]" />
+            ) : (
+              <Zap className="w-3.5 h-3.5 text-[#00F5D4]" />
+            )}
             Tester la liaison API
-          </SiButton>
+          </button>
 
           <div className="flex items-center gap-2">
-            <SiButton variant="ghost" size="md" onClick={onClose}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
               Fermer
-            </SiButton>
-            <SiButton variant="primary" size="md" onClick={handleSave} disabled={saving}>
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-4 py-2 rounded-xl bg-[#00F5D4] hover:bg-[#19ffdf] text-[#070B14] text-xs font-bold transition-all glow-cyan cursor-pointer"
+            >
               {saving ? 'Chiffrement…' : 'Enregistrer'}
-            </SiButton>
+            </button>
           </div>
         </div>
       </div>

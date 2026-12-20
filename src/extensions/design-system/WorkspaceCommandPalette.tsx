@@ -12,7 +12,6 @@ const COMMANDS: WorkspaceCommand[] = [
   { id: 'sysml-ibd', label: 'Internal Block Diagram', detail: 'Parts, ports et flux internes', group: 'MODÉLISATION', keywords: 'ibd interfaces ports flows' },
   { id: 'sysml-stm', label: 'State machine', detail: 'États, transitions et simulation', group: 'MODÉLISATION', keywords: 'stm state machine' },
   { id: 'system-design', label: 'Systems Design', detail: 'Architecture, dépendances et audit', group: 'ARCHITECTURE', keywords: 'system design architecture component' },
-  { id: 'freecad-tech', label: 'FreeCAD Tech', detail: 'Primitives FreeCAD (src/Mod/Part) via moteur SI-CAD', group: 'ARCHITECTURE', keywords: 'freecad part primitive box cylinder cone torus prisme 3d' },
   { id: 'workspace', label: 'Cloud workspace', detail: 'Projets, workspaces et collaboration', group: 'PROJET', keywords: 'cloud project workspace' },
   { id: 'export', label: 'Dossier & exports', detail: 'Rapports, exports et livrables', group: 'PROJET', keywords: 'export report dossier' },
 ];

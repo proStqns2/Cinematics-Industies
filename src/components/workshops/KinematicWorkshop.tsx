@@ -627,7 +627,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--si-v5-bg-main)]">
+    <div className="h-full flex flex-col overflow-hidden bg-[#060A12]">
       <MecaScanStudio open={mecaScanOpen} onClose={() => setMecaScanOpen(false)} onNotify={onNotify} />
       {/* Top Toolbar: Builder + Demo Picker + Projection + Layers + Export */}
       <div className="px-3 py-2 glass-panel border-x-0 border-t-0 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -673,7 +673,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           </button>
 
           {/* Projection selector */}
-          <div className="flex items-center gap-1 bg-[var(--si-v5-bg-main)] p-0.5 rounded-lg border border-slate-800">
+          <div className="flex items-center gap-1 bg-[#060A12] p-0.5 rounded-lg border border-slate-800">
             {(
               [
                 { id: 'xy', label: 'Face (x,y)' },
@@ -849,7 +849,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
       {/* Optional CAD Parametric Modeler Drawer (Create & Edit from scratch!) */}
       {showParametricModeler && onUpdateProject && (
-        <div className="border-b border-slate-800 bg-[var(--si-v5-bg-main)] px-3 py-2.5">
+        <div className="border-b border-slate-800 bg-[#050914] px-3 py-2.5">
           <ParametricModelerPanel
             project={project}
             selectedSolidId={selectedSolidId}
@@ -900,7 +900,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
           {snapshot.telemetry.map((t) => (
             <div
               key={t.label}
-              className="px-2.5 py-1 rounded-lg bg-[var(--si-v5-bg-secondary)]/82 backdrop-blur-md border border-slate-800/90 leading-tight"
+              className="px-2.5 py-1 rounded-lg bg-[#070B14]/82 backdrop-blur-md border border-slate-800/90 leading-tight"
             >
               <div className="text-[9px] font-mono uppercase tracking-wider text-slate-400">
                 {t.label}
@@ -942,7 +942,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                 {compClosure.closure.grashofClass}
               </div>
             )}
-            <div className="space-y-1.5 bg-[var(--si-v5-bg-main)] border border-slate-800 rounded-lg p-2 overflow-x-auto text-[11px]">
+            <div className="space-y-1.5 bg-[#050810] border border-slate-800 rounded-lg p-2 overflow-x-auto text-[11px]">
               {compClosure.closure.equationsLatex.map((eq, i) => (
                 <div key={i}>
                   <MathFormula latex={eq} />
@@ -972,7 +972,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
         {/* schema-cinematique.com inspired 3-step onboarding card when starting from a blank canvas */}
         {project.joints.length === 0 && !hideOnboarding && (
-          <div className="pointer-events-auto absolute left-1/2 top-5 z-20 w-[min(92%,640px)] -translate-x-1/2 rounded-xl border border-cyan-400/40 bg-[var(--si-v5-bg-secondary)]/94 p-4 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+          <div className="pointer-events-auto absolute left-1/2 top-5 z-20 w-[min(92%,640px)] -translate-x-1/2 rounded-xl border border-cyan-400/40 bg-[#070e1c]/94 p-4 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#00F5D4]">
                 MODE LIBRE NF EN ISO 3952 — 3 ÉTAPES
@@ -1684,12 +1684,12 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
           {/* 10. Normalized Technical Title Block (Cartouche ISO) */}
           {layers.titleBlock && (
-            <g transform={`translate(${VIEW_WIDTH - 306}, ${VIEW_HEIGHT - 104})`} className="pointer-events-none">
+            <g transform={`translate(${VIEW_WIDTH - 306}, ${VIEW_HEIGHT - 86})`} className="pointer-events-none">
               <rect
                 x={0}
                 y={0}
                 width={292}
-                height={90}
+                height={72}
                 rx={4}
                 fill="rgba(7, 11, 20, 0.88)"
                 stroke="rgba(0, 245, 212, 0.35)"
@@ -1697,27 +1697,20 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
               />
               <line x1={0} y1={24} x2={292} y2={24} stroke="rgba(148,163,184,0.22)" />
               <line x1={0} y1={48} x2={292} y2={48} stroke="rgba(148,163,184,0.22)" />
-              <line x1={0} y1={70} x2={292} y2={70} stroke="rgba(148,163,184,0.22)" />
-              <line x1={192} y1={24} x2={192} y2={90} stroke="rgba(148,163,184,0.22)" />
+              <line x1={192} y1={24} x2={192} y2={72} stroke="rgba(148,163,184,0.22)" />
               <text x={10} y={16} fontSize={10.5} fontWeight={700} fill="#00F5D4">
                 {project.name.toUpperCase().slice(0, 34)}
               </text>
-              <text x={10} y={39} fontSize={8.5} fill="#CBD5E1">
-                γ = L − P + 1 = {analysis.gamma}
+              <text x={10} y={39} fontSize={9} fill="#CBD5E1">
+                SCHÉMA CINÉMATIQUE · {view.toUpperCase()}
               </text>
-              <text x={198} y={39} fontSize={7.8} fill="#10B981" fontWeight={700}>
-                Ns={analysis.Ns} · Es={analysis.Es}
+              <text x={200} y={39} fontSize={9} fill="#10B981" fontWeight={700}>
+                h = {analysis.h} · γ = {analysis.gamma}
               </text>
-              <text x={10} y={63} fontSize={8.2} fill="#CBD5E1">
-                m={analysis.m} (mu={analysis.mu}, mi={analysis.mi})
+              <text x={10} y={63} fontSize={8.5} fill="#94A3B8">
+                NORME ISO 3952 · N={analysis.N} / L={analysis.L}
               </text>
-              <text x={198} y={63} fontSize={7.8} fill="#10B981" fontWeight={700}>
-                h=m+Ns−Es={analysis.h}
-              </text>
-              <text x={10} y={83} fontSize={8.5} fill="#94A3B8">
-                ISO 3952 · P={analysis.N} / L={analysis.L} · {view.toUpperCase()}
-              </text>
-              <text x={200} y={83} fontSize={8.5} fill="#94A3B8">
+              <text x={200} y={63} fontSize={8.5} fill="#94A3B8">
                 CINEMATICS IND. v2
               </text>
             </g>
@@ -1726,7 +1719,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
 
         {/* Live Oscilloscope Curve Popover */}
         {liveScopeData && (
-          <div className="absolute right-3 top-12 z-10 w-64 rounded-2xl border border-emerald-500/35 bg-[var(--si-v5-bg-secondary)]/92 p-2.5 shadow-2xl backdrop-blur-md">
+          <div className="absolute right-3 top-12 z-10 w-64 rounded-2xl border border-emerald-500/35 bg-[#070B14]/92 p-2.5 shadow-2xl backdrop-blur-md">
             <div className="flex items-center justify-between font-mono text-[9.5px]">
               <span className="font-bold text-emerald-300">
                 {liveScopeData.label} ({liveScopeData.unit || 'u'})
@@ -1801,7 +1794,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
                   <strong className="font-mono">{activeJoint.solid2}</strong> ·{' '}
                   <strong className="font-mono text-emerald-300">{activeJoint.ddl} DDL</strong>
                 </div>
-                <div className="mt-2 p-2 rounded-lg bg-[var(--si-v5-bg-main)] border border-slate-800 overflow-x-auto text-[11px]">
+                <div className="mt-2 p-2 rounded-lg bg-[#050810] border border-slate-800 overflow-x-auto text-[11px]">
                   <MathFormula latex={buildKinematicTorsorLatex(activeJoint)} />
                 </div>
                 <button

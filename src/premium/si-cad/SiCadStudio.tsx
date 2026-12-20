@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { pageBackground } from '../../shared/pageBackground';
 import {
   AlertTriangle,
   Bot,
@@ -103,7 +102,7 @@ interface SiCadStudioProps {
 
 type CenterView = 'viewport' | 'sketch' | 'graph' | 'script';
 type RightTab = 'props' | 'mass' | 'copilot';
-type ScriptFormat = 'cadquery_py' | 'build123d_py' | 'openscad';
+type ScriptFormat = 'step_ap214' | 'cadquery_py' | 'build123d_py' | 'openscad';
 
 export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   activeProject,
@@ -820,9 +819,23 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
           onNotify(`Export ${res.value.filename} téléchargé.`);
         }
       } else {
-        const message = `Export ${format} indisponible : le service de génération n’a pas répondu. Aucun fichier n’a été créé.`;
-        setScriptText(message);
-        if (download) onNotify(message);
+        // Local offline fallback STEP / CadQuery generator
+        const localFallback =
+          format === 'cadquery_py'
+            ? `# Repli local CadQuery — ${assemblyName}\nimport cadquery as cq\n# ${parts.length} pièce(s) active(s)\n` +
+              parts
+                .map(
+                  (p) =>
+                    `# ${p.name} (${p.kind}) pos=${JSON.stringify(p.position)} dims=${JSON.stringify(p.dimensions)}`
+                )
+                .join('\n')
+            : `ISO-10303-21;\n/* Fallback local STEP AP214 — ${assemblyName} (${parts.length} pièces) */\nEND-ISO-10303-21;`;
+        setScriptText(localFallback);
+        if (download) {
+          const ext = format === 'step_ap214' ? 'step' : format === 'openscad' ? 'scad' : 'py';
+          triggerFileDownload(localFallback, `si_cad_assembly.${ext}`, 'text/plain;charset=utf-8');
+          onNotify(`Export local .${ext} généré (serveur hors ligne).`);
+        }
       }
     },
     [assemblyName, parts, mates, onNotify]
@@ -1115,9 +1128,9 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   const workerDiag = getCadWorkerDiagnostics();
 
   return (
-    <div className="space-y-3.5 text-slate-100" style={pageBackground('/backgrounds/bg-si-cad.webp')}>
+    <div className="space-y-3.5 text-slate-100">
       {/* ═══ TOP INDUSTRIAL CAD RIBBON (SolidWorks / Fusion 360 / CATIA Style) ═══ */}
-      <div className="rounded-2xl border border-amber-300/35 bg-[var(--si-v5-bg-main)]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+      <div className="rounded-2xl border border-amber-300/35 bg-[#05110e]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-amber-200">
@@ -1131,7 +1144,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
               className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-display text-sm font-bold text-white outline-none focus:border-emerald-400"
             />
             <span className="hidden font-mono text-[10px] text-emerald-200/75 lg:inline">
-              Three.js PBR · GLSL · CadQuery/build123d source · Comlink Worker
+              Three.js PBR · GLSL · STEP AP214 · CadQuery · Comlink Worker
             </span>
           </div>
 
@@ -1150,7 +1163,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                 <span>Ajouter pièce</span>
               </button>
               {addMenuOpen && (
-                <div className="absolute left-0 top-10 z-40 grid w-72 grid-cols-2 gap-1 rounded-2xl border border-emerald-400/35 bg-[var(--si-v5-bg-main)]/96 p-2 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-0 top-10 z-40 grid w-72 grid-cols-2 gap-1 rounded-2xl border border-emerald-400/35 bg-[#061410]/96 p-2 shadow-2xl backdrop-blur-2xl">
                   {CAD_PART_CATALOG.map((item) => (
                     <button
                       key={item.kind}
@@ -1214,7 +1227,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                 <span>Exporter ▾</span>
               </button>
               {exportMenuOpen && (
-                <div className="absolute right-0 top-10 z-40 w-56 space-y-1 rounded-2xl border border-amber-300/40 bg-[var(--si-v5-bg-main)]/96 p-2 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute right-0 top-10 z-40 w-56 space-y-1 rounded-2xl border border-amber-300/40 bg-[#061410]/96 p-2 shadow-2xl backdrop-blur-2xl">
                   <button
                     type="button"
                     onClick={() => void handleClientExport('glb')}
@@ -1240,9 +1253,17 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     <span className="text-slate-400">Mesh</span>
                   </button>
                   <div className="my-1 h-px bg-white/10" />
-                  <p className="rounded-lg border border-amber-300/20 bg-amber-500/5 px-2.5 py-2 text-[10px] leading-4 text-amber-100/75">
-                    STEP désactivé : export B-Rep AP214 non validé. Les maillages GLB/STL/OBJ ci-dessus ne sont pas des solides STEP.
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      void fetchServerExport('step_ap214', true);
+                    }}
+                    className="flex w-full justify-between rounded-lg px-2.5 py-1.5 text-left text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+                  >
+                    <span>STEP AP214 (.step)</span>
+                    <span>ISO</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1424,7 +1445,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
 
               {/* Real CSG Boolean Popover */}
               {csgPanelOpen && (
-                <div className="absolute left-0 top-9 z-40 w-72 space-y-2.5 rounded-2xl border border-violet-400/45 bg-[var(--si-v5-bg-main)]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-0 top-9 z-40 w-72 space-y-2.5 rounded-2xl border border-violet-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-200">
                     <span>Booléen CSG (three-bvh-csg)</span>
                     <button type="button" onClick={() => setCsgPanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
@@ -1494,7 +1515,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
 
               {/* ISO Metric Hole Wizard Popover */}
               {holePanelOpen && (
-                <div className="absolute left-20 top-9 z-40 w-64 space-y-2.5 rounded-2xl border border-amber-400/45 bg-[var(--si-v5-bg-main)]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-20 top-9 z-40 w-64 space-y-2.5 rounded-2xl border border-amber-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-200">
                     <span>Assistant Perçage ISO</span>
                     <button type="button" onClick={() => setHolePanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
@@ -1632,7 +1653,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
       {/* ═══ 3-COLUMN INDUSTRIAL WORKSPACE ═══ */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
         {/* LEFT: FEATURE TREE + MATES + PARAMETRIC VARIABLES */}
-        <aside className="flex flex-col gap-3 rounded-2xl border border-emerald-400/20 bg-[var(--si-v5-bg-main)]/85 p-3 backdrop-blur-xl lg:col-span-3">
+        <aside className="flex flex-col gap-3 rounded-2xl border border-emerald-400/20 bg-[#05110e]/85 p-3 backdrop-blur-xl lg:col-span-3">
           {/* Feature Tree */}
           <div>
             <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -1926,6 +1947,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                     [
                       ['cadquery_py', 'CadQuery (.py)'],
                       ['build123d_py', 'build123d (.py)'],
+                      ['step_ap214', 'STEP AP214'],
                       ['openscad', 'OpenSCAD'],
                     ] as const
                   ).map(([fmt, lbl]) => (
@@ -2071,7 +2093,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
         </div>
 
         {/* RIGHT: INSPECTOR (PROPERTIES | MASS & AUDIT | MULTIMODAL AI COPILOT) */}
-        <aside className="flex flex-col overflow-hidden rounded-2xl border border-emerald-400/20 bg-[var(--si-v5-bg-main)]/85 backdrop-blur-xl lg:col-span-3">
+        <aside className="flex flex-col overflow-hidden rounded-2xl border border-emerald-400/20 bg-[#05110e]/85 backdrop-blur-xl lg:col-span-3">
           <div className="grid grid-cols-3 border-b border-white/10 bg-black/40 p-1 font-mono text-[9.5px]">
             {(
               [

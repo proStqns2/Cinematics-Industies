@@ -1,69 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import wasm from 'vite-plugin-wasm';
-import { visualizer } from 'rollup-plugin-visualizer';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
-
-// SHA du commit de build injecté à la compilation (Section 6 — pied de page « build SHA »).
-function resolveGitSha(): string {
-  try {
-    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim();
-  } catch {
-    return process.env.GIT_SHA || 'dev';
-  }
-}
 
 const directLucideEntry = fileURLToPath(new URL('./src/lib/lucide-react-direct.ts', import.meta.url));
 
-// Vague « Architecture & Vitesse » — découpage par domaine (Section 6 du cahier des charges).
-// Chaque moteur lourd (Three/R3F, Rapier WASM, Monaco, xyflow/ELK, AI SDK, PDF) est isolé dans
-// son propre chunk Vite afin de respecter le budget bundle et le chargement à la demande.
-function domainManualChunks(id: string): string | undefined {
-  if (!id.includes('node_modules')) return undefined;
-  if (id.includes('/node_modules/three/') || id.includes('/node_modules/@react-three/')) return 'three-engine';
-  if (id.includes('/node_modules/@dimforge/rapier3d')) return 'cad-kernel';
-  if (id.includes('/node_modules/@monaco-editor/') || id.includes('/node_modules/monaco-editor/')) return 'monaco';
-  if (id.includes('/node_modules/@xyflow/') || id.includes('/node_modules/elkjs/')) return 'xyflow';
-  if (
-    id.includes('/node_modules/ai/') ||
-    id.includes('/node_modules/@ai-sdk/') ||
-    id.includes('/node_modules/@google/genai/') ||
-    id.includes('/node_modules/@langchain/')
-  )
-    return 'ai-sdk';
-  if (
-    id.includes('/node_modules/jspdf/') ||
-    id.includes('/node_modules/pdfjs-dist/') ||
-    id.includes('/node_modules/html-to-image/') ||
-    id.includes('/node_modules/katex/') ||
-    id.includes('/node_modules/mermaid/')
-  )
-    return 'doc-export';
-  if (id.includes('/node_modules/cytoscape/') || id.includes('/node_modules/d3-')) return 'graph-legacy';
-  if (id.includes('/node_modules/uplot/')) return 'charts';
-  if (id.includes('/node_modules/react/') || id.includes('/node_modules/scheduler/')) return 'vendor-react';
-  return undefined;
-}
-
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    wasm(),
-    // Rapport de poids du bundle (Section 7 — preuve) ; activé via VITE_BUNDLE_REPORT=1 pour ne pas ralentir le build de prod.
-    process.env.VITE_BUNDLE_REPORT
-      ? visualizer({
-          filename: 'dist/bundle-report.html',
-          gzipSize: true,
-          brotliSize: true,
-          template: 'treemap',
-        })
-      : undefined,
-  ].filter(Boolean),
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: [{ find: /^lucide-react$/, replacement: directLucideEntry }],
   },
@@ -89,24 +32,40 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
-  define: {
-    // Exposé côté client via import.meta.env.VITE_GIT_SHA (pied de page de version).
-    'import.meta.env.VITE_GIT_SHA': JSON.stringify(resolveGitSha()),
-  },
   optimizeDeps: {
-    // Paquets WASM / lourds : laissés hors pré-bundle pour un chargement correct en ESM (Section 0.règle 3).
-    exclude: ['pdfjs-dist', '@dimforge/rapier3d-compat', 'three-bvh-csg'],
+    exclude: ['pdfjs-dist'],
   },
   build: {
     target: 'es2022',
     sourcemap: false,
     reportCompressedSize: false,
-    chunkSizeWarningLimit: 1100,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       cache: false,
       maxParallelFileOps: 2,
       output: {
-        manualChunks: domainManualChunks,
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('pdfjs-dist')) return 'vendor-pdf';
+          if (id.includes('katex')) return 'vendor-katex';
+          if (id.includes('/three-bvh-csg/') || id.includes('/three-mesh-bvh/')) return 'vendor-csg';
+          if (id.includes('/three/')) return 'vendor-three';
+          if (id.includes('/mathjs/')) return 'vendor-math';
+          if (id.includes('/matter-js/')) return 'vendor-physics';
+          if (id.includes('/cytoscape/') || id.includes('/d3-')) return 'vendor-graph';
+          if (id.includes('/@xyflow/')) return 'vendor-xyflow';
+          if (id.includes('/framer-motion/') || id.includes('/motion-')) return 'vendor-motion';
+          if (id.includes('/yjs/') || id.includes('/comlink/') || id.includes('/zod/')) return 'vendor-collab';
+          if (id.includes('/@google/genai/')) return 'vendor-ai';
+          if (id.includes('/@supabase/')) return 'vendor-supabase';
+          if (id.includes('/@monaco-editor/')) return 'vendor-monaco';
+          if (id.includes('/effect/')) return 'vendor-effect';
+          if (id.includes('/elkjs/')) return 'vendor-elk';
+          if (id.includes('/jspdf/') || id.includes('/html-to-image/') || id.includes('/fflate/')) return 'vendor-pdf-export';
+          if (id.includes('/@dimforge/rapier3d-compat/')) return 'vendor-rapier';
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/lucide-react/')) return 'vendor-react';
+          return undefined;
+        },
       },
     },
   },

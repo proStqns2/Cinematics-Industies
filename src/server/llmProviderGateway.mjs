@@ -17,11 +17,7 @@ const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB hard cap
 const DEFAULT_TIMEOUT_MS = 22_000;
 
 export const GEMINI_MODEL_CASCADE = [
-  'gemini-2.5-pro',
   'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-pro',
-  'gemini-1.5-flash',
   'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite',
   'gemini-4-argon',
@@ -265,34 +261,6 @@ export const FREE_LLM_PROVIDERS = [
     supportsVision: false,
     priority: 14,
   },
-  {
-    id: 'xai',
-    name: 'xAI Grok',
-    protocol: 'openai-compat',
-    envKey: 'XAI_API_KEY',
-    baseUrl: 'https://api.x.ai/v1',
-    defaultModel: 'grok-3',
-    fallbackModels: ['grok-3', 'grok-3-mini', 'grok-2'],
-    freeQuotaNote: 'BYOK · facturation selon le compte xAI',
-    signupUrl: 'https://console.x.ai/',
-    supportsJson: true,
-    supportsVision: true,
-    priority: 15,
-  },
-  {
-    id: 'perplexity',
-    name: 'Perplexity Sonar',
-    protocol: 'openai-compat',
-    envKey: 'PERPLEXITY_API_KEY',
-    baseUrl: 'https://api.perplexity.ai',
-    defaultModel: 'sonar',
-    fallbackModels: ['sonar', 'sonar-pro'],
-    freeQuotaNote: 'Recherche web temps réel · clé BYOK',
-    signupUrl: 'https://www.perplexity.ai/settings/api',
-    supportsJson: true,
-    supportsVision: false,
-    priority: 16,
-  },
 ];
 
 // In-memory usage telemetry (resets per serverless cold start — zero PII or keys stored)
@@ -306,17 +274,15 @@ const usageMetrics = {
   lastRequestAt: null,
 };
 
-function recordProviderStat(providerId, outcome, latencyMs, statusCode = null) {
+function recordProviderStat(providerId, outcome, latencyMs) {
   if (!usageMetrics.byProvider[providerId]) {
-    usageMetrics.byProvider[providerId] = { attempts: 0, ok: 0, errors: 0, avgLatencyMs: 0, lastStatus: 'never', lastStatusCode: null };
+    usageMetrics.byProvider[providerId] = { attempts: 0, ok: 0, errors: 0, avgLatencyMs: 0 };
   }
   const s = usageMetrics.byProvider[providerId];
   s.attempts += 1;
   if (outcome === 'ok') s.ok += 1;
   else s.errors += 1;
   s.avgLatencyMs = Math.round((s.avgLatencyMs * (s.attempts - 1) + latencyMs) / s.attempts);
-  s.lastStatus = outcome;
-  s.lastStatusCode = Number.isFinite(statusCode) && statusCode > 0 ? statusCode : null;
 }
 
 export function getGatewayUsageSnapshot() {
@@ -434,16 +400,13 @@ export function buildGeminiContents(userPrompt, imageDataUrl = '') {
   return [{ role: 'user', parts: [{ text: userPrompt }, { inlineData: { mimeType: imageMatch[1], data: imageMatch[2] } }] }];
 }
 
-async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, imageDataUrl = '', expectJson, temperature, timeoutMs, signal }) {
+async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, imageDataUrl = '', expectJson, temperature, timeoutMs }) {
   const ai = new GoogleGenAI({ apiKey });
   const omitTemp = model.startsWith('gemini-3.5') || model.startsWith('gemini-4');
   const contents = buildGeminiContents(userPrompt, imageDataUrl);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('Délai fournisseur dépassé.')), timeoutMs);
-  const abortFromCaller = () => controller.abort(signal?.reason);
-  if (signal?.aborted) abortFromCaller();
-  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const run = async (withTemp, withMime) =>
       ai.models.generateContent({
@@ -461,7 +424,6 @@ async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, ima
     try {
       response = await run(true, true);
     } catch (err) {
-      if (signal?.aborted) throw err;
       const status = Number(err?.status || err?.code || 0);
       const msg = String(err?.message || '');
       if (status === 400 || msg.includes('INVALID_ARGUMENT') || msg.includes('temperature')) {
@@ -475,7 +437,6 @@ async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, ima
     return text;
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
@@ -492,15 +453,11 @@ async function callOpenAiCompat({
   extraHeaders = {},
   fetchImpl = fetch,
   retryTransient = true,
-  signal,
 }) {
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
   const attempt = async (withJsonFormat) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('Délai fournisseur dépassé.')), timeoutMs);
-    const abortFromCaller = () => controller.abort(signal?.reason);
-    if (signal?.aborted) abortFromCaller();
-    else signal?.addEventListener('abort', abortFromCaller, { once: true });
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const headers = {
         'Content-Type': 'application/json',
@@ -545,14 +502,12 @@ async function callOpenAiCompat({
       return text;
     } finally {
       clearTimeout(timer);
-      signal?.removeEventListener('abort', abortFromCaller);
     }
   };
 
   try {
     return await attempt(true);
   } catch (err) {
-    if (signal?.aborted) throw err;
     if (err?.status === 400 && expectJson) {
       return await attempt(false);
     }
@@ -581,7 +536,6 @@ export async function routeLlmCompletion({
   env = process.env,
   transientKeys = {}, // optional per-request BYOK { gemini?, groq?, openrouter?, freellmapi?, customBaseUrl?, ... }
   customFetchImpl = null, // optional hook for deterministic testing
-  signal = null,
 }) {
   usageMetrics.totalRequests += 1;
   usageMetrics.lastRequestAt = new Date().toISOString();
@@ -684,7 +638,6 @@ export async function routeLlmCompletion({
 
   let failovers = 0;
   for (const cand of eligibleCandidates) {
-    if (signal?.aborted) throw signal.reason ?? new Error('Requête annulée.');
     const modelsToTry = cand.provider.id === 'gemini'
       ? cand.modelList.slice(0, 4)
       : cand.provider.id === 'arena'
@@ -713,7 +666,6 @@ export async function routeLlmCompletion({
             expectJson,
             temperature,
             timeoutMs,
-            signal,
           });
         } else {
           const extraHeaders =
@@ -736,12 +688,11 @@ export async function routeLlmCompletion({
             extraHeaders,
             fetchImpl: typeof customFetchImpl === 'function' ? customFetchImpl : fetch,
             retryTransient: cand.provider.id !== 'arena',
-            signal,
           });
         }
 
         const latencyMs = Date.now() - t0;
-        recordProviderStat(cand.provider.id, 'ok', latencyMs, 200);
+        recordProviderStat(cand.provider.id, 'ok', latencyMs);
         usageMetrics.totalSuccess += 1;
         usageMetrics.totalFailovers += failovers;
         attempts.push({ provider: cand.provider.id, model, ok: true, latencyMs, keySource: cand.keySource });
@@ -760,7 +711,7 @@ export async function routeLlmCompletion({
         const latencyMs = Date.now() - t0;
         const status = Number(err?.status || err?.code || 0);
         const safeMsg = sanitizeErrorMessage(err?.message || 'Erreur fournisseur');
-        recordProviderStat(cand.provider.id, 'error', latencyMs, status);
+        recordProviderStat(cand.provider.id, 'error', latencyMs);
         attempts.push({
           provider: cand.provider.id,
           model,

@@ -16,15 +16,7 @@ export type CadPartKind =
   | 'rib_gusset'
   | 'sketch_extrude'
   | 'sketch_revolve'
-  | 'csg_result'
-  // --- Primitives FreeCAD (src/Mod/Part, PartFeatures) -----------------------
-  | 'fc_box'
-  | 'fc_cylinder'
-  | 'fc_sphere'
-  | 'fc_cone'
-  | 'fc_torus'
-  | 'fc_prism'
-  | 'fc_wedge';
+  | 'csg_result';
 
 export type SketchPlane = 'xy' | 'xz' | 'yz';
 
@@ -210,9 +202,6 @@ export interface CadPartDimensions {
   moduleMm: number;
   chamferMm: number;
   boltCount: number;
-  // Champs additionnels pour les primitives FreeCAD (optionnels, ignorés par les autres ateliers).
-  radius2?: number; // Cône FreeCAD : Radius2 (sommet). Cylindre/Tore : tube/second rayon.
-  angleDeg?: number; // Balayage partiel (Cylindre/Sphere/Tore FreeCAD : Angle / Angle3).
 }
 
 export const CAD_PART_CATALOG: CadPartKindMeta[] = [
@@ -306,59 +295,6 @@ export const CAD_PART_CATALOG: CadPartKindMeta[] = [
     short: 'Nervure',
     category: 'Prisme',
     defaultDims: { width: 42, height: 42, depth: 8, radius: 20, innerRadius: 0, teeth: 20, moduleMm: 2, chamferMm: 1, boltCount: 0 },
-  },
-  // --- Primitives FreeCAD (src/Mod/Part/App/PartFeatures.cpp) -----------------
-  // Paramètres calqués sur les propriétés canoniques FreeCAD Part (Box L/W/H,
-  // Cylindre Radius/Height/Angle, Sphère Radius/Angle, Cône Radius1/Radius2/Height,
-  // Tore Radius1/Radius2/Angle, Prisme Polygon/Circumradius/Height, Coin).
-  {
-    kind: 'fc_box',
-    label: 'FreeCAD · Parallélépipède',
-    short: 'Box',
-    category: 'Prisme',
-    defaultDims: { width: 60, height: 40, depth: 30, radius: 0, innerRadius: 0, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0 },
-  },
-  {
-    kind: 'fc_cylinder',
-    label: 'FreeCAD · Cylindre',
-    short: 'Cylindre',
-    category: 'Révolution',
-    defaultDims: { width: 0, height: 70, depth: 0, radius: 22, innerRadius: 0, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0, angleDeg: 360 },
-  },
-  {
-    kind: 'fc_sphere',
-    label: 'FreeCAD · Sphère',
-    short: 'Sphère',
-    category: 'Révolution',
-    defaultDims: { width: 0, height: 0, depth: 0, radius: 30, innerRadius: 0, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0, angleDeg: 360 },
-  },
-  {
-    kind: 'fc_cone',
-    label: 'FreeCAD · Cône',
-    short: 'Cône',
-    category: 'Révolution',
-    defaultDims: { width: 0, height: 60, depth: 0, radius: 30, innerRadius: 0, radius2: 6, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0, angleDeg: 360 },
-  },
-  {
-    kind: 'fc_torus',
-    label: 'FreeCAD · Tore',
-    short: 'Tore',
-    category: 'Révolution',
-    defaultDims: { width: 0, height: 0, depth: 0, radius: 32, innerRadius: 0, radius2: 12, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0, angleDeg: 360 },
-  },
-  {
-    kind: 'fc_prism',
-    label: 'FreeCAD · Prisme N',
-    short: 'Prisme',
-    category: 'Prisme',
-    defaultDims: { width: 0, height: 50, depth: 26, radius: 26, innerRadius: 0, teeth: 6, moduleMm: 0, chamferMm: 0, boltCount: 0 },
-  },
-  {
-    kind: 'fc_wedge',
-    label: 'FreeCAD · Coin',
-    short: 'Coin',
-    category: 'Prisme',
-    defaultDims: { width: 60, height: 40, depth: 30, radius: 0, innerRadius: 0, teeth: 0, moduleMm: 0, chamferMm: 0, boltCount: 0 },
   },
 ];
 

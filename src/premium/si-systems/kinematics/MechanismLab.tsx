@@ -98,8 +98,8 @@ export const MechanismLab: React.FC<MechanismLabProps> = ({ scene, onChange, tra
           <section className="rounded-xl border border-white/[.08] bg-white/[.02] p-3">
             <div className="mb-2 flex items-center justify-between"><h4 className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Analyse structurelle — comptage spatial</h4><Activity className="h-3.5 w-3.5 text-cyan-200" /></div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              <Metric label="Corps N" value={analysis.bodyCount} /><Metric label="Liaisons L" value={analysis.jointCount} /><Metric label="Cyclomatique γ" value={analysis.gamma} /><Metric label="Ns = Σ(6−ddl)" value={analysis.constraintUnknowns} />
-              <Metric label="Es = 6(N−c)" value={analysis.equationsEs} /><Metric label="m estimée" value={analysis.usefulMobilityEstimate} /><Metric label="h estimé" value={analysis.hyperstaticDegreeEstimate} /><Metric label="Composantes" value={analysis.components} />
+              <Metric label="Corps N" value={analysis.bodyCount} /><Metric label="Liaisons L" value={analysis.jointCount} /><Metric label="Cyclomatique γ" value={analysis.gamma} /><Metric label="Σ ddl joints" value={analysis.constraintUnknowns} />
+              <Metric label="Es = 6γ" value={analysis.equationsEs} /><Metric label="m estimée" value={analysis.usefulMobilityEstimate} /><Metric label="h estimé" value={analysis.hyperstaticDegreeEstimate} /><Metric label="Composantes" value={analysis.components} />
             </div>
             <ul className="mt-2 list-disc space-y-1 pl-4 text-[8px] leading-relaxed text-amber-100/70">{analysis.assumptions.map((item) => <li key={item}>{item}</li>)}</ul>
           </section>

@@ -6,24 +6,30 @@ interface DoomInfernoCanvasProps {
   enabled: boolean;
   playing: boolean;
   style: DoomVisualStyle;
-  intensity: number;
-  particleCount?: number;
-  workerLoad?: number;
+  particleCount?: number; // braises (optionnel, sinon dérivé de lintensité)
   onAutoPause?: () => void;
+  intensity: number; // 0..100
+  workerLoad?: number; // 0..1 lueur thermique réactive à la charge des agents/workers
 }
 
-interface SparkParticle {
+interface SparkEmber {
   x: number;
   y: number;
   vx: number;
   vy: number;
   size: number;
-  alpha: number;
+  life: number;
   phase: number;
-  color: string;
+  colorIdx: number;
 }
 
-/** Single, low-cost SI-Spark effects canvas. High-cost effects degrade to a still image. */
+/**
+ * Arrière-plan Canvas inspiré de DOOM (60 FPS GPU-light) :
+ *  - Mode `inferno` : perspective infernale/industrielle, grille d'horizon dynamique
+ *    défilante, braises incandescentes rouge-braise/orange/or, lueur thermique
+ *    réactive à la charge des workers/agents, scanlines subtiles.
+ *  - Mode `sanctum` : particules arcanes émeraude/cyan/or synchronisées avec le trône Doctor Doom.
+ */
 export const DoomInfernoCanvas: React.FC<DoomInfernoCanvasProps> = ({
   enabled,
   playing,
@@ -31,168 +37,187 @@ export const DoomInfernoCanvas: React.FC<DoomInfernoCanvasProps> = ({
   intensity,
   particleCount,
   workerLoad = 0,
-  onAutoPause,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadRef = useRef(workerLoad);
-  const onPauseRef = useRef(onAutoPause);
   loadRef.current = workerLoad;
-  onPauseRef.current = onAutoPause;
 
   useEffect(() => {
     if (typeof window === 'undefined' || !enabled || !playing || intensity <= 0) return;
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d', { alpha: true, desynchronized: true });
-    if (!canvas || !ctx) return;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (reducedQuery.matches || connection?.saveData === true) return;
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
 
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
     let rafId = 0;
-    let isVisible = document.visibilityState === 'visible';
-    let intersects = false;
-    let startTime = performance.now();
-    let measuredFrames = 0;
-    let lastFpsCheck = startTime;
-    let frameTime = startTime;
-    let missedFrameWindows = 0;
-
-    const palette: Record<DoomVisualStyle, string[]> = {
-      cathedral: ['rgba(238, 202, 123, .34)', 'rgba(216, 175, 91, .28)', 'rgba(161, 194, 132, .24)'],
-      sanctum: ['rgba(52, 245, 132, .36)', 'rgba(0, 245, 212, .30)', 'rgba(251, 191, 36, .28)'],
-      inferno: ['rgba(255, 72, 24, .36)', 'rgba(255, 145, 36, .30)', 'rgba(251, 191, 36, .28)'],
-    };
+    let w = 0;
+    let h = 0;
 
     const resize = () => {
-      dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      w = Math.max(320, window.innerWidth);
+      h = Math.max(320, window.innerHeight);
+      canvas.width = w;
+      canvas.height = h;
     };
     resize();
-    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('resize', resize);
 
-    const count = Math.max(0, Math.min(120, particleCount ?? Math.round(28 + Math.max(0, Math.min(100, intensity)) * 0.54)));
-    const particles: SparkParticle[] = Array.from({ length: count }, (_, index) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.16,
-      vy: -(0.06 + Math.random() * 0.16),
-      size: 0.45 + Math.random() * 0.9,
-      alpha: 0.35 + Math.random() * 0.45,
+    const k = Math.max(0.1, Math.min(1, intensity / 100));
+    const emberCount = Math.round(particleCount ?? (28 + k * 54));
+
+    const embers: SparkEmber[] = Array.from({ length: emberCount }, (_, i) => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: -(0.35 + Math.random() * 1.15),
+      size: 1.0 + Math.random() * 2.6,
+      life: 0.35 + Math.random() * 0.65,
       phase: Math.random() * Math.PI * 2,
-      color: palette[style][index % palette[style].length],
+      colorIdx: i % 3,
     }));
 
-    const root = canvas.closest('.doom-shell') ?? canvas;
-    const intersection = typeof IntersectionObserver === 'undefined'
-      ? undefined
-      : new IntersectionObserver(([entry]) => {
-          intersects = entry.isIntersecting;
-          if (intersects && isVisible && !rafId) rafId = requestAnimationFrame(draw);
-        }, { threshold: 0.01 });
-    intersection?.observe(root);
-
-    const clear = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
+    const palettes: Record<DoomVisualStyle, Array<[number, number, number]>> = {
+      inferno: [
+        [255, 72, 24], // rouge-braise
+        [255, 145, 36], // orange incandescent
+        [251, 191, 36], // or thermique
+      ],
+      sanctum: [
+        [52, 245, 132], // émeraude Doom
+        [0, 245, 212], // cyan plasma
+        [251, 191, 36], // or cathédrale
+      ],
+      cathedral: [
+        [251, 191, 36],
+        [0, 245, 212],
+        [52, 245, 132],
+      ],
     };
-    const onVisibility = () => {
-      isVisible = document.visibilityState === 'visible';
-      if (!isVisible) clear();
-      else if (intersects && !rafId) rafId = requestAnimationFrame(draw);
-    };
-    const onMotionPreference = () => {
-      if (reducedQuery.matches) clear();
-      else if (isVisible && intersects && !rafId) rafId = requestAnimationFrame(draw);
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    reducedQuery.addEventListener?.('change', onMotionPreference);
 
-    const draw = (now: number) => {
-      if (!isVisible || !intersects || reducedQuery.matches) {
-        rafId = 0;
-        return;
+    let t = 0;
+    let gridOffset = 0;
+
+    const draw = () => {
+      const load = Math.max(0, Math.min(1, loadRef.current));
+      const speedMult = 1 + load * 1.9;
+      t += 0.018 * speedMult;
+      gridOffset = (gridOffset + 0.012 * speedMult) % 1;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Lueur thermique d'horizon réactive à la charge agents/workers
+      const horizonY = h * 0.6;
+      const thermalAlpha = (0.14 + load * 0.24) * k;
+      const horizonGrad = ctx.createRadialGradient(
+        w * 0.5,
+        horizonY,
+        10,
+        w * 0.5,
+        horizonY,
+        w * 0.62
+      );
+      if (style === 'inferno') {
+        horizonGrad.addColorStop(0, `rgba(255, 92, 28, ${(thermalAlpha * 1.35).toFixed(3)})`);
+        horizonGrad.addColorStop(0.45, `rgba(185, 28, 28, ${(thermalAlpha * 0.72).toFixed(3)})`);
+        horizonGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        horizonGrad.addColorStop(0, `rgba(52, 245, 132, ${(thermalAlpha * 1.1).toFixed(3)})`);
+        horizonGrad.addColorStop(0.5, `rgba(0, 245, 212, ${(thermalAlpha * 0.45).toFixed(3)})`);
+        horizonGrad.addColorStop(1, 'rgba(0,0,0,0)');
       }
-      measuredFrames += 1;
-      if (now - lastFpsCheck >= 2200) {
-        const fps = measuredFrames * 1000 / (now - lastFpsCheck);
-        measuredFrames = 0;
-        lastFpsCheck = now;
-        missedFrameWindows = fps < 45 ? missedFrameWindows + 1 : 0;
-        if (missedFrameWindows >= 2) {
-          clear();
-          onPauseRef.current?.();
-          return;
-        }
-      }
+      ctx.fillStyle = horizonGrad;
+      ctx.fillRect(0, 0, w, h);
 
-      const dt = Math.min(2.5, Math.max(0, (now - frameTime) / 16.67));
-      frameTime = now;
-      const elapsed = (now - startTime) / 1000;
-      const load = Math.min(1, Math.max(0, loadRef.current));
-      ctx.clearRect(0, 0, width, height);
+      // 2. Grille de perspective industrielle/infernale (DOOM horizon grid)
+      const gridAlpha = (style === 'inferno' ? 0.28 : 0.14) * k * (1 + load * 0.5);
+      ctx.strokeStyle =
+        style === 'inferno'
+          ? `rgba(255, 112, 42, ${gridAlpha.toFixed(3)})`
+          : `rgba(52, 245, 132, ${gridAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
 
-      if (style !== 'cathedral') {
-        const horizonY = height * 0.63;
-        const alpha = Math.min(0.08, 0.018 + load * 0.025);
-        ctx.strokeStyle = style === 'inferno' ? `rgba(255, 145, 36, ${alpha})` : `rgba(130, 190, 157, ${alpha})`;
-        ctx.lineWidth = 1;
-        for (let row = 0; row < 9; row += 1) {
-          const p = (row + (elapsed * 0.015) % 1) / 9;
-          const y = horizonY + p * p * (height - horizonY);
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
-          ctx.stroke();
-        }
-        for (let col = -8; col <= 8; col += 1) {
-          ctx.beginPath();
-          ctx.moveTo(width * 0.5, horizonY);
-          ctx.lineTo(width * 0.5 + col * (width / 10), height);
-          ctx.stroke();
-        }
-      }
+      // Ligne d'horizon lumineuse
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY);
+      ctx.lineTo(w, horizonY);
+      ctx.stroke();
 
-      for (const particle of particles) {
-        particle.x += (particle.vx + Math.sin(elapsed * 0.22 + particle.phase) * 0.035) * dt;
-        particle.y += particle.vy * dt;
-        if (particle.y < -3) {
-          particle.y = height + 2;
-          particle.x = Math.random() * width;
-        }
-        if (particle.x < -3) particle.x = width + 2;
-        if (particle.x > width + 3) particle.x = -2;
-        const breathing = 0.72 + 0.28 * Math.sin(elapsed * 0.45 + particle.phase);
-        ctx.fillStyle = particle.color.replace(/\.\d+\)/, `${(particle.alpha * breathing * (0.8 + load * 0.1)).toFixed(3)})`);
+      // Lignes horizontales en perspective quadratique
+      const hRows = 14;
+      for (let r = 0; r < hRows; r++) {
+        const p = (r + gridOffset) / hRows;
+        const y = horizonY + p * p * (h - horizonY + 24);
         ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Lignes fuyantes convergentes vers le point de fuite central
+      const vpX = w * 0.5;
+      const vCols = 16;
+      for (let c = -vCols; c <= vCols; c++) {
+        const bottomX = vpX + c * (w / 10);
+        ctx.beginPath();
+        ctx.moveTo(vpX, horizonY);
+        ctx.lineTo(bottomX, h);
+        ctx.stroke();
+      }
+
+      // 3. Particules / braises incandescentes ascendantes
+      const pal = palettes[style];
+      for (const e of embers) {
+        e.x += (e.vx + Math.sin(t * 1.4 + e.phase) * 0.32) * (1 + load * 0.6);
+        e.y += e.vy * speedMult;
+        if (e.y < -14) {
+          e.y = h + 8 + Math.random() * 42;
+          e.x = w * (0.06 + Math.random() * 0.88);
+        }
+        if (e.x < -14) e.x = w + 10;
+        if (e.x > w + 14) e.x = -10;
+
+        const flicker = 0.52 + 0.48 * Math.sin(t * 3.1 + e.phase);
+        const alpha = e.life * flicker * k * (0.78 + load * 0.35);
+        const [r, g, b] = pal[e.colorIdx];
+        const rad = e.size * (3.6 + load * 1.2);
+        const grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, rad);
+        grad.addColorStop(0, `rgba(${r},${g},${b},${Math.min(1, alpha).toFixed(3)})`);
+        grad.addColorStop(0.45, `rgba(${r},${g},${b},${(alpha * 0.38).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, rad, 0, Math.PI * 2);
         ctx.fill();
       }
+
       rafId = requestAnimationFrame(draw);
     };
-
-    // Wait for the first visible intersection before spending any frame budget.
-    if (typeof IntersectionObserver === 'undefined') {
-      intersects = true;
-      rafId = requestAnimationFrame(draw);
-    }
+    rafId = requestAnimationFrame(draw);
 
     return () => {
-      clear();
-      intersection?.disconnect();
+      cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', onVisibility);
-      reducedQuery.removeEventListener?.('change', onMotionPreference);
     };
-  }, [enabled, playing, style, intensity, particleCount]);
+  }, [enabled, playing, style, intensity]);
 
-  if (!enabled || !playing || intensity <= 0 || particleCount === 0) return null;
-  return <canvas ref={canvasRef} className="si-spark-effects-canvas" />;
+  if (!enabled || intensity <= 0) return null;
+
+  return (
+    <>
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500"
+      />
+      {/* Scanlines industrielles subtiles */}
+      <div
+        className="pointer-events-none absolute inset-0 si-doom-scanlines"
+        style={{ opacity: Math.min(0.28, (intensity / 100) * (style === 'inferno' ? 0.26 : 0.14)) }}
+      />
+    </>
+  );
 };

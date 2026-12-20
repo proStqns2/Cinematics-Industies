@@ -53,40 +53,8 @@ async function runHeat2d(runId:string,duration:number,sampleStep:number,alpha:nu
 }
 
 function blockInput(block:SimLabBlock,t:number){if(block.type==='step')return t>=0?block.value:0;if(block.type==='ramp')return Math.max(0,t)*block.value;if(block.type==='sine')return block.value*Math.sin(block.upper*t);return 0;}
-
-type SimLabGraphRequest = {runId:string;blocks:SimLabBlock[];wires:{id:string;source:string;target:string}[];duration:number;sampleStep:number};
-function runBlockGraph(request:SimLabGraphRequest):{runId:string;time:Float64Array;values:Float64Array;blockValues:Float64Array[];labels:string[];executedInWorker:true}{
-  const byId=new Map(request.blocks.map((block)=>[block.id,block]));
-  if(byId.size!==request.blocks.length)throw new Error('Le diagramme contient des identifiants de blocs dupliqués.');
-  const incoming=new Map(request.blocks.map((block)=>[block.id,[] as string[]]));
-  const outgoing=new Map(request.blocks.map((block)=>[block.id,[] as string[]]));
-  const seen=new Set<string>();
-  for(const wire of request.wires){
-    if(!byId.has(wire.source)||!byId.has(wire.target))throw new Error(`Fil ${wire.id}: bloc source ou cible introuvable.`);
-    if(wire.source===wire.target)throw new Error(`Fil ${wire.id}: un bloc ne peut pas se connecter à lui-même.`);
-    const key=`${wire.source}→${wire.target}`;if(seen.has(key))throw new Error(`Connexion dupliquée: ${key}.`);seen.add(key);
-    incoming.get(wire.target)!.push(wire.source);outgoing.get(wire.source)!.push(wire.target);
-  }
-  const degree=new Map([...incoming].map(([id,from])=>[id,from.length]));
-  const ready=request.blocks.filter((block)=>degree.get(block.id)===0).map((block)=>block.id);const order:string[]=[];
-  while(ready.length){const id=ready.shift()!;order.push(id);for(const next of outgoing.get(id)!){const nextDegree=degree.get(next)!-1;degree.set(next,nextDegree);if(nextDegree===0)ready.push(next);}}
-  if(order.length!==request.blocks.length)throw new Error('Boucle algébrique détectée : le calcul des graphes cycliques n’est pas disponible dans ce sous-ensemble.');
-  for(const block of request.blocks){const count=incoming.get(block.id)!.length;const source=['step','ramp','sine'].includes(block.type);if(source&&count)throw new Error(`Le bloc source ${block.label||block.id} ne peut pas recevoir de fil.`);if(!source&&(block.type==='sum'||block.type==='product')&&count<1)throw new Error(`Le bloc ${block.label||block.id} requiert au moins une entrée.`);if(!source&&block.type!=='sum'&&block.type!=='product'&&count!==1)throw new Error(`Le bloc ${block.label||block.id} requiert exactement une entrée (reçu ${count}).`);}
-  const n=Math.max(2,Math.min(10001,Math.ceil(request.duration/request.sampleStep)+1));const time=Float64Array.from({length:n},(_,i)=>request.duration*i/(n-1));const valuesById=new Map(request.blocks.map((block)=>[block.id,new Float64Array(n)]));
-  for(const id of order){const block=byId.get(id)!;const sources=incoming.get(id)!;const output=valuesById.get(id)!;const upstream=sources.map((source)=>valuesById.get(source)!);const dt=request.duration/(n-1);let integral=0;
-    for(let i=0;i<n;i++){const t=time[i];let value:number;
-      if(block.type==='step'||block.type==='ramp'||block.type==='sine')value=blockInput(block,t);
-      else if(block.type==='sum')value=upstream.reduce((sum,signal)=>sum+signal[i],0);
-      else if(block.type==='product')value=upstream.reduce((product,signal)=>product*signal[i],1);
-      else {const input=upstream[0][i],previous=i?upstream[0][i-1]:input;switch(block.type){case 'gain':value=block.value*input;break;case 'integrator':integral+=i?dt*(previous+input)/2:0;value=integral;break;case 'derivative':value=i?(input-previous)/dt:0;break;case 'saturation':value=Math.max(block.lower,Math.min(block.upper,input));break;case 'dead-zone':value=Math.abs(input)<=Math.abs(block.value)?0:Math.sign(input)*(Math.abs(input)-Math.abs(block.value));break;case 'transfer-function':if(block.denominator.length!==2||block.numerator.length!==1||Math.abs(block.denominator[0])<1e-14||Math.abs(block.denominator[1])<1e-14)throw new Error('Block transfer-function MVP: utiliser un premier ordre a₁p+a₀ avec numérateur constant b₀ non nul.');else {const pole=-block.denominator[1]/block.denominator[0],gain=block.numerator[0]/block.denominator[1],decay=Math.exp(pole*dt);value=i?decay*output[i-1]+gain*(1-decay)*input:0;}break;case 'scope':value=input;break;default:throw new Error(`Type de bloc ${block.type} non pris en charge dans le graphe.`);}}
-      if(!Number.isFinite(value))throw new Error(`Le bloc ${block.label||block.id} a produit une valeur non finie au temps ${t}.`);output[i]=value;
-    }
-  }
-  const sinkIds=request.blocks.filter((block)=>outgoing.get(block.id)!.length===0).map((block)=>block.id);const blockValues=sinkIds.map((id)=>valuesById.get(id)!);const labels=sinkIds.map((id)=>byId.get(id)!.label||id);
-  return {runId:request.runId,time,values:blockValues.at(-1)!,blockValues,labels,executedInWorker:true};
-}
 export function runBlockChain(input:unknown):{runId:string;time:Float64Array;values:Float64Array;blockValues:Float64Array[];labels:string[];executedInWorker:true}{
-  const request=SimLabBlockRunRequestSchema.parse(input);if(request.wires!==undefined)return runBlockGraph({...request,wires:request.wires});const n=Math.max(2,Math.min(10001,Math.ceil(request.duration/request.sampleStep)+1));const time=Float64Array.from({length:n},(_,i)=>request.duration*i/(n-1));const blockValues:Float64Array[]=[];const labels:string[]=[];let signal=Float64Array.from(time,(_t,i)=>blockInput(request.blocks[0],time[i]));blockValues.push(Float64Array.from(signal));labels.push(request.blocks[0].label||request.blocks[0].type);
+  const request=SimLabBlockRunRequestSchema.parse(input);const n=Math.max(2,Math.min(10001,Math.ceil(request.duration/request.sampleStep)+1));const time=Float64Array.from({length:n},(_,i)=>request.duration*i/(n-1));const blockValues:Float64Array[]=[];const labels:string[]=[];let signal=Float64Array.from(time,(_t,i)=>blockInput(request.blocks[0],time[i]));blockValues.push(Float64Array.from(signal));labels.push(request.blocks[0].label||request.blocks[0].type);
   for(const block of request.blocks.slice(1)){const out=new Float64Array(n);const dt=request.duration/(n-1);for(let i=0;i<n;i++){const t=time[i],inputValue=signal[i],prev=signal[Math.max(0,i-1)];switch(block.type){case 'gain':out[i]=block.value*inputValue;break;case 'integrator':out[i]=i?out[i-1]+dt*(prev+inputValue)/2:0;break;case 'derivative':out[i]=i?(inputValue-prev)/dt:0;break;case 'saturation':out[i]=Math.max(block.lower,Math.min(block.upper,inputValue));break;case 'dead-zone':out[i]=Math.abs(inputValue)<=Math.abs(block.value)?0:Math.sign(inputValue)*(Math.abs(inputValue)-Math.abs(block.value));break;case 'transfer-function':if(block.denominator.length!==2||block.numerator.length!==1||Math.abs(block.denominator[0])<1e-14)throw new Error('Block transfer-function MVP: utiliser un premier ordre a₁p+a₀ avec numérateur constant b₀.');else {const pole=-block.denominator[1]/block.denominator[0],gain=block.numerator[0]/block.denominator[1];const decay=Math.exp(pole*dt);out[i]=i?decay*out[i-1]+gain*(1-decay)*inputValue:0;}break;case 'scope':out[i]=inputValue;break;case 'step':case 'ramp':case 'sine':out[i]=blockInput(block,t);break;}}
     signal=out;blockValues.push(out);labels.push(block.label||block.type);}
   return {runId:request.runId,time,values:signal,blockValues,labels,executedInWorker:true};

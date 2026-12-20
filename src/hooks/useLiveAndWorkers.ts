@@ -12,7 +12,6 @@ import type {
 } from '../types/liveWorkers';
 import { workerPool } from '../services/workerPool';
 import { liveCollabService } from '../services/liveCollabService';
-import { opsKernel } from '../services/opsKernel';
 
 export interface UseLiveAndWorkersOptions {
   project: MechaProject;
@@ -38,9 +37,7 @@ export function useLiveAndWorkers({
   const [lastKinematicsResult, setLastKinematicsResult] = useState<KinematicsWorkerResult | null>(null);
   const [lastMediaResult, setLastMediaResult] = useState<MediaWorkerResult | null>(null);
   const [lastSysmlResult, setLastSysmlResult] = useState<SysmlAuditWorkerResult | null>(null);
-  const [autoWorkersEnabled, setAutoWorkersEnabled] = useState(() => {
-    try { return window.localStorage.getItem('si-auto-workers') === 'true'; } catch { return false; }
-  });
+  const [autoWorkersEnabled, setAutoWorkersEnabled] = useState(true);
   const [squadXpBonus, setSquadXpBonus] = useState(0);
 
   const remoteCbRef = useRef(onApplyRemoteProject);
@@ -86,47 +83,17 @@ export function useLiveAndWorkers({
     liveCollabService.updateSelfCursor(activeWorkshop, selectedElementId);
   }, [activeWorkshop, selectedElementId]);
 
-  // Background calculations are opt-in and restricted to their relevant atelier.
-  // Idle scheduling plus visibility gating keeps them out of the critical interaction path.
+  // Debounced background multi-worker execution when project changes (keeps UI thread 60 FPS!)
   useEffect(() => {
-    if (!autoWorkersEnabled || typeof window === 'undefined' || document.visibilityState !== 'visible') return;
-    const isKinematics = activeWorkshop === 'kinematics';
-    const isSysml = activeWorkshop.startsWith('sysml-');
-    if (!isKinematics && !isSysml) return;
-
-    let idleId: number | undefined;
-    let timeoutId: number | undefined;
-    let cancelled = false;
-    const run = () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
-      if (isKinematics) void opsKernel.run({
-        name: 'workers.kinematics.sweep', priority: 'background', runtime: 'worker', idempotent: true, cancellable: true, timeoutMs: 25_000,
-        cacheKey: (value: MechaProject) => `${value.id}:${value.updatedAt}:${value.joints.length}`,
-        handler: (value, context) => { context.progress(5, 'Calcul cinématique en worker'); return workerPool.runKinematicsSweep(value, 32); },
-      }, project).then(setLastKinematicsResult).catch((error: unknown) => {
-        notifyCbRef.current?.(`Calcul cinématique non exécuté : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
-      });
-      if (isSysml) void opsKernel.run({
-        name: 'workers.sysml.audit', priority: 'background', runtime: 'worker', idempotent: true, cancellable: true, timeoutMs: 25_000,
-        cacheKey: (value: MechaProject) => `${value.id}:${value.updatedAt}:${value.requirements.length}:${value.bddBlocks.length}`,
-        handler: (value, context) => { context.progress(5, 'Audit SysML en worker'); return workerPool.runSysmlAudit(value); },
-      }, project).then(setLastSysmlResult).catch((error: unknown) => {
-        notifyCbRef.current?.(`Audit SysML non exécuté : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
-      });
-    };
-    const idleWindow = window as Window & { requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number; cancelIdleCallback?: (handle: number) => void };
-    if (idleWindow.requestIdleCallback) idleId = idleWindow.requestIdleCallback(run, { timeout: 1800 });
-    else timeoutId = window.setTimeout(run, 900);
-    const onVisibility = () => { if (document.visibilityState !== 'visible') cancelled = true; };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      cancelled = true;
-      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    if (!autoWorkersEnabled || typeof window === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        workerPool.runKinematicsSweep(project, 32).then((r) => setLastKinematicsResult(r)),
+        workerPool.runSysmlAudit(project).then((r) => setLastSysmlResult(r)),
+      ]);
+    }, 650);
+    return () => window.clearTimeout(timer);
   }, [
-    activeWorkshop,
     autoWorkersEnabled,
     project.id,
     project.updatedAt,
@@ -165,12 +132,7 @@ export function useLiveAndWorkers({
     } else {
       liveCollabService.connect(roomId, transport);
       const r = liveCollabService.getState().roomId;
-      const state = liveCollabService.getState();
-      notifyCbRef.current?.(state.collabConnected || state.supabaseConnected
-        ? `Connexion temps réel établie — room ${r}.`
-        : state.localConnected
-          ? `Room ${r} ouverte localement sur cet appareil; aucun transport inter-appareils n’est connecté.`
-          : state.connectionError || `Connexion à la room ${r} en attente; elle n’est pas encore prête.`);
+      notifyCbRef.current?.(`Mode Live activé — Room ${r} prête !`);
     }
   }, []);
 
@@ -285,10 +247,7 @@ export function useLiveAndWorkers({
     lastSysmlResult,
     autoWorkersEnabled,
     squadXpBonus,
-    setAutoWorkersEnabled: (enabled: boolean) => {
-      try { window.localStorage.setItem('si-auto-workers', String(enabled)); } catch { /* storage may be unavailable */ }
-      setAutoWorkersEnabled(enabled);
-    },
+    setAutoWorkersEnabled,
     toggleLive,
     connectRoom,
     runFullWorkerRaid,

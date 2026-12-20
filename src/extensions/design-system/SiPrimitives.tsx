@@ -16,7 +16,7 @@ import {
  * ========================================================================== */
 
 export type SiTone = 'neutral' | 'cyan' | 'orange' | 'success' | 'warning' | 'error';
-export type SiButtonVariant = 'primary' | 'secondary' | 'spark' | 'ghost' | 'danger' | 'cathedral';
+export type SiButtonVariant = 'primary' | 'secondary' | 'spark' | 'ghost' | 'danger';
 export type SiSize = 'xs' | 'sm' | 'md';
 
 const TONE_BADGE_MAP: Record<SiTone, string> = {
@@ -48,8 +48,6 @@ const BTN_VARIANT_MAP: Record<SiButtonVariant, string> = {
     'bg-transparent text-[#A3AFBF] hover:text-[#F0F3F7] hover:bg-[#202733]/75 border border-transparent',
   danger:
     'bg-[#EF6464]/14 text-[#f7a8a8] hover:bg-[#EF6464]/24 border border-[#EF6464]/40',
-  cathedral:
-    'bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] text-[#1a1206] font-semibold hover:from-[#FBBF24] hover:to-[#FCD34D] border border-[#F59E0B]/70',
 };
 
 const BTN_SIZE_MAP: Record<SiSize, string> = {

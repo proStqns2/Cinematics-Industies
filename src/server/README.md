@@ -23,26 +23,14 @@ PORT=8787 GEMINI_API_KEY="votre-cle" SI_STUDIO_API_TOKEN="optionnel" SI_STUDIO_R
 | Méthode | Route | Description |
 | --- | --- | --- |
 | `GET` | `/api/v1/health` | État du serveur, versions d'API, rate limit, compteurs |
-| `GET` | `/api/v1/version` | Canari de déploiement (SHA / branche / env) — preuve R1 |
-| `POST` | `/api/v1/solve/hyperstatism` | Mobilité $m$, degré d'hyperstatisme $h$ (3D & plan) |
-| `POST` | `/api/v1/solve/loop` | Solveurs numériques (`four-bar`, `slider-crank`) |
-| `POST` | `/api/v1/solve/varignon` | Transport de Varignon (torseurs $M_A \to M_P$) |
-| `POST` | `/api/v1/sysml/validate` | Validation stricte du bundle SysML (Zod) + alertes traçabilité |
-| `POST` | `/api/v1/system-design/audit` | Audit de conception système |
-| `POST` | `/api/v1/spark/vision-to-schema` | Vision multimodale → schéma (proxy Gemini + repli déterministe) |
-| `GET` | `/api/v1/spark/agents` | Catalogue des **12** agents `SI-SPARK` (métadonnées) |
-| `POST` | `/api/v1/spark/execute` | Exécution réelle d'un agent via routage multi-provider (`routeLlmCompletion`) |
-| `GET` | `/api/v1/llm/providers` | Catalogue des fournisseurs LLM configurés côté serveur |
-| `POST` | `/api/v1/llm/route` | Routage intelligent multi-provider avec failover (BYOK via en-têtes) |
-| `GET` | `/api/v1/llm/usage` | Instantané d'utilisation de la passerelle LLM |
-| `POST` | `/api/v1/sysml-copilot` | Copilote SysML (Gemini côté serveur) |
-| `GET` | `/api/v1/pyspark/health` | État du moteur PySpark (ou mode simulateur TS) |
-| `GET` | `/api/v1/catalog/joints` | Catalogue des 20 liaisons ISO 3952 |
-| `GET` / `POST` | `/api/v1/projects` | CRUD projets (mémoire + persistance optionnelle) |
-| `GET` / `POST` | `/api/v1/collab/:room/stream` · `/push` | Relais SSE temps réel collaboratif 2+ utilisateurs |
-| `GET` | `/api/v1/hf/status` | État du worker Hugging Face |
-| `POST` | `/api/v1/hf/whoami` · `/hf/trellis` · `/hf/worlddit` · `/hf/graphpfn` | Identité & inférence GPU HF (trellis2, worlddit, graphpfn) |
-| `GET` / `POST` | `/api/v1/workspace-projects/*` | Projets utilisateur scopés Supabase |
+| `POST` | `/api/v1/kinematics/analyze` | Topologie ISO 3952 ($\gamma, I_c, m, h$) + rang Gauss-Jordan |
+| `POST` | `/api/v1/kinematics/solve-loop` | Solveurs numériques (`four-bar`, `slider-crank`, `screw-nut`, `willis`) |
+| `POST` | `/api/v1/sysml/validate` | Validation stricte `UnifiedSysmlPackageSchema` (Zod v4) + alertes traçabilité |
+| `GET` | `/api/v1/spark/agents` | Catalogue des **12** agents `SI-SPARK` |
+| `POST` | `/api/v1/spark/execute` | Exécution d'un agent `SI-SPARK` (proxy Gemini + Zod + fallback) |
+| `GET` | `/api/v1/spark/history` | Historique des exécutions, latences, tokens & coût |
+| `GET` / `POST` | `/api/v1/projects` | Alias rétrocompatible projets & snapshots |
+| `POST` | `/api/v1/live/rooms` | Alias rétrocompatible rooms collaboratives `Live` |
 
 ## Endpoints hérités (`/api/*`, 100 % préservés)
 | Méthode | Route | Description |

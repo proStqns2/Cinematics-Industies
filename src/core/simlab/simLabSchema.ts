@@ -27,7 +27,7 @@ export const SimLabScriptRequestSchema = z.object({
 
 export const SimLabBlockSchema = z.object({
   id: z.string().min(1).max(80),
-  type: z.enum(['step', 'ramp', 'sine', 'gain', 'sum', 'product', 'integrator', 'derivative', 'saturation', 'dead-zone', 'transfer-function', 'scope']),
+  type: z.enum(['step', 'ramp', 'sine', 'gain', 'integrator', 'derivative', 'saturation', 'dead-zone', 'transfer-function', 'scope']),
   label: z.string().max(120),
   value: z.number().finite().default(1),
   lower: z.number().finite().default(-1),
@@ -36,17 +36,9 @@ export const SimLabBlockSchema = z.object({
   denominator: z.array(z.number().finite()).min(1).max(12).default([1, 1]),
 }).strict();
 
-export const SimLabWireSchema = z.object({
-  id: z.string().min(1).max(120),
-  source: z.string().min(1).max(80),
-  target: z.string().min(1).max(80),
-}).strict();
-
 export const SimLabBlockRunRequestSchema = z.object({
   runId: z.string().min(1).max(100),
   blocks: z.array(SimLabBlockSchema).min(1).max(24),
-  /** Present means the caller is using the explicit diagram graph, not legacy list order. */
-  wires: z.array(SimLabWireSchema).max(64).optional(),
   duration: z.number().positive().max(100000),
   sampleStep: z.number().positive().max(1000),
 }).strict();

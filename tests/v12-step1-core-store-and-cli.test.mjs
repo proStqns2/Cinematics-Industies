@@ -308,8 +308,8 @@ test('7. MuseCLI tokenizer & real command execution suite', async () => {
 
   const rOpen = await executeMuseCliCommand('open sicad', ctx);
   assert.equal(rOpen.exitCode, 0);
-  assert.equal(navigatedWorkshop, 'si-cad');
-  assert.equal(navigatedSubTab, null);
+  assert.equal(navigatedWorkshop, 'modeling');
+  assert.equal(navigatedSubTab, 'sicad');
 
   const rAgent = await executeMuseCliCommand('agent --run "Réducteur épicycloïdal ratio 4:1"', ctx);
   assert.equal(rAgent.exitCode, 0);

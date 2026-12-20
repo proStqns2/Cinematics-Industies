@@ -16,8 +16,6 @@ export interface FreeLlmProviderInfo {
   baseUrl: string;
   defaultModel: string;
   fallbackModels: string[];
-  /** Full list of real models exposed for this provider (AI resources catalog). */
-  models?: string[];
   freeQuotaNote: string;
   signupUrl: string;
   supportsJson: boolean;
@@ -311,38 +309,6 @@ export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
     supportsJson: true,
     supportsVision: false,
     priority: 14,
-    serverConfigured: false,
-  },
-  {
-    id: 'xai',
-    name: 'xAI Grok',
-    protocol: 'openai-compat',
-    envKey: 'XAI_API_KEY',
-    baseUrl: 'https://api.x.ai/v1',
-    defaultModel: 'grok-3',
-    fallbackModels: ['grok-3', 'grok-3-mini', 'grok-2'],
-    models: ['grok-3', 'grok-3-mini', 'grok-2'],
-    freeQuotaNote: 'Clé BYOK · facturation selon le compte xAI',
-    signupUrl: 'https://console.x.ai/',
-    supportsJson: true,
-    supportsVision: true,
-    priority: 15,
-    serverConfigured: false,
-  },
-  {
-    id: 'perplexity',
-    name: 'Perplexity Sonar',
-    protocol: 'openai-compat',
-    envKey: 'PERPLEXITY_API_KEY',
-    baseUrl: 'https://api.perplexity.ai',
-    defaultModel: 'sonar',
-    fallbackModels: ['sonar', 'sonar-pro'],
-    models: ['sonar', 'sonar-pro'],
-    freeQuotaNote: 'Recherche web temps réel · clé BYOK',
-    signupUrl: 'https://www.perplexity.ai/settings/api',
-    supportsJson: true,
-    supportsVision: false,
-    priority: 16,
     serverConfigured: false,
   },
 ];

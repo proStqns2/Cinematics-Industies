@@ -29,7 +29,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { pageBackground } from '../shared/pageBackground';
 import {
   Bot,
   ChevronDown,
@@ -72,8 +71,8 @@ import {
 import {
   exportProjectToSysMLv2,
   parseSysMLv2Text,
-} from '../engine/sysml/sysmlV2Engine';
-import { SysMLParametricCanvas } from '../engine/sysml/SysMLParametricCanvas';
+} from '../engines/sysml/sysmlV2Engine';
+import { SysMLParametricCanvas } from '../engines/sysml/SysMLParametricCanvas';
 import {
   exportUnifiedSysml,
   syncIsoMechanismIntoSysml,
@@ -114,7 +113,7 @@ import {
   autoLayoutIbdParts,
   autoLayoutRequirements,
   autoLayoutWithElk,
-} from '../engine/sysml/sysmlLayoutEngine';
+} from '../engines/sysml/sysmlLayoutEngine';
 import {
   PALETTE_NODES,
   SYSML_DIAGRAM_META,
@@ -122,7 +121,7 @@ import {
   type PalettePortTool,
   type SysmlDiagramTab,
   type SysmlStudioView,
-} from '../engine/sysml/sysmlPaletteCatalog';
+} from '../engines/sysml/sysmlPaletteCatalog';
 import {
   createBlankSysMLWorkspaceData,
   exportDiagramPng4K,
@@ -131,18 +130,18 @@ import {
   useSysMLStore,
   type SysMLBddExtraNode,
   type SysMLProjectWorkspaceData,
-} from '../engine/sysml/useSysMLStore';
+} from '../engines/sysml/useSysMLStore';
 import type { SeqMessageKind } from './sysmlExtendedTypes';
-import { SysMLLeftPalette } from '../engine/sysml/SysMLLeftPalette';
+import { SysMLLeftPalette } from '../engines/sysml/SysMLLeftPalette';
 import {
   SysMLStudioCanvas,
   type FlowDiagramTab,
   type SysMLStudioCanvasHandle,
-} from '../engine/sysml/SysMLStudioCanvas';
-import { SysMLSeqCanvas } from '../engine/sysml/SysMLSeqCanvas';
-import { SysMLRightInspector } from '../engine/sysml/SysMLRightInspector';
-import { SysMLTraceMatrix } from '../engine/sysml/SysMLTraceMatrix';
-import { SysMLLabOverview } from '../engine/sysml/SysMLLabOverview';
+} from '../engines/sysml/SysMLStudioCanvas';
+import { SysMLSeqCanvas } from '../engines/sysml/SysMLSeqCanvas';
+import { SysMLRightInspector } from '../engines/sysml/SysMLRightInspector';
+import { SysMLTraceMatrix } from '../engines/sysml/SysMLTraceMatrix';
+import { SysMLLabOverview } from '../engines/sysml/SysMLLabOverview';
 import { WorkspaceCommandHeader } from '../extensions/design-system/WorkspaceCommandHeader';
 
 const SysMLGuidedStudioPanel = lazy(() =>
@@ -1472,7 +1471,7 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const showThreePane = isDiagramTab(view);
 
   return (
-    <div className="sysml-workbench-shell sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100" style={pageBackground('/backgrounds/bg-sysml.jpg')}>
+    <div className="sysml-workbench-shell sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100">
       <WorkspaceCommandHeader
         kind="sysml"
         Icon={Shapes}

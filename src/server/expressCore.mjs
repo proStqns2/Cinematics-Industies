@@ -29,7 +29,7 @@ export const ISO_20_JOINTS = [
 
 export const JOINT_DDL_MAP = Object.fromEntries(ISO_20_JOINTS.map((j) => [j.type, j.ddl]));
 
-/** CPGE count: Ns = Σ(dimension - ddl), Es = dimension(N-1), h = m + Ns - Es = m - Ic + dimension·γ. */
+/** Exact CPGE spatial/planar hyperstatism analysis: γ = L - N + 1, h = m - Ic + 6γ */
 export function computeHyperstatism(input) {
   const N = Math.max(1, Number(input.N ?? 2));
   const joints = Array.isArray(input.joints) ? input.joints : [];
@@ -61,8 +61,8 @@ export function computeHyperstatism(input) {
     : Math.max(0, L * dimFactor - Ic);
 
   const gamma = Math.max(0, L - N + 1);
-  const Es = dimFactor * Math.max(0, N - 1);
-  const h = m + Ns - Es;
+  const Es = dimFactor * (N - 1);
+  const h = m - Ic + dimFactor * gamma;
 
   let status = 'isostatique';
   if (m === 0 && h >= 0) status = 'bloque';
@@ -93,7 +93,7 @@ export function computeHyperstatism(input) {
     h,
     status,
     chainType,
-    formula: `h = m + Ns - Es = m - Ic + ${dimFactor}γ = ${m} + ${Ns} - ${Es} = ${h}`,
+    formula: `h = m - Ic + ${dimFactor}γ = ${m} - ${Ic} + ${dimFactor}×${gamma} = ${h}`,
     recommendation:
       h === 0
         ? 'Mécanisme isostatique optimal : montage sans contrainte géométrique parasite.'

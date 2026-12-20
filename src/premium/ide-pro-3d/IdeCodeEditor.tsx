@@ -1,7 +1,6 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Code2, Search, Sparkles, X } from 'lucide-react';
 import { LatticeLoader } from '../../components/ui/LatticeLoader';
-import type { IdeDiagnostic } from './ideProSchema';
 
 const LazyMonaco = lazy(() => import('@monaco-editor/react'));
 
@@ -12,7 +11,6 @@ interface IdeCodeEditorProps {
   readOnly?: boolean;
   startInMonaco?: boolean;
   errorLines?: number[];
-  diagnostics?: IdeDiagnostic[];
   onChange: (next: string) => void;
   onRunShortcut?: () => void;
 }
@@ -91,7 +89,6 @@ export const IdeCodeEditor: React.FC<IdeCodeEditorProps> = ({
   readOnly = false,
   startInMonaco = false,
   errorLines = [],
-  diagnostics = [],
   onChange,
   onRunShortcut,
 }) => {
@@ -101,35 +98,9 @@ export const IdeCodeEditor: React.FC<IdeCodeEditorProps> = ({
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
-  const monacoEditorRef = useRef<unknown>(null);
-  const monacoApiRef = useRef<unknown>(null);
 
   const lines = useMemo(() => value.split('\n'), [value]);
   const errorSet = useMemo(() => new Set(errorLines), [errorLines]);
-  const diagnosticByLine = useMemo(() => {
-    const byLine = new Map<number, IdeDiagnostic[]>();
-    diagnostics.forEach((diagnostic) => byLine.set(diagnostic.line, [...(byLine.get(diagnostic.line) ?? []), diagnostic]));
-    return byLine;
-  }, [diagnostics]);
-
-  useEffect(() => {
-    const editor = monacoEditorRef.current as { getModel?: () => unknown } | null;
-    const monaco = monacoApiRef.current as {
-      editor?: { MarkerSeverity?: { Error: number; Warning: number; Info: number }; setModelMarkers?: (model: unknown, owner: string, markers: unknown[]) => void };
-    } | null;
-    const model = editor?.getModel?.();
-    if (!model || !monaco?.editor?.setModelMarkers || !monaco.editor.MarkerSeverity) return;
-    const severity = monaco.editor.MarkerSeverity;
-    monaco.editor.setModelMarkers(model, 'ide-pro-3d-transpiler', diagnostics.map((diagnostic) => ({
-      startLineNumber: Math.max(1, diagnostic.line),
-      endLineNumber: Math.max(1, diagnostic.line),
-      startColumn: Math.max(1, diagnostic.column ?? 1),
-      endColumn: Math.max(2, (diagnostic.column ?? 1) + 1),
-      message: diagnostic.message,
-      severity: diagnostic.severity === 'error' ? severity.Error : diagnostic.severity === 'warning' ? severity.Warning : severity.Info,
-      source: 'SI-IDE C# subset',
-    })));
-  }, [diagnostics, filename]);
 
   const highlightedHtml = useMemo(
     () => lines.map((l) => highlightLine(l, language)).join('\n'),
@@ -189,18 +160,6 @@ export const IdeCodeEditor: React.FC<IdeCodeEditorProps> = ({
                 </div>
               }
               onMount={(editor, monaco) => {
-                monacoEditorRef.current = editor;
-                monacoApiRef.current = monaco;
-                const model = editor.getModel();
-                if (model) monaco.editor.setModelMarkers(model, 'ide-pro-3d-transpiler', diagnostics.map((diagnostic) => ({
-                  startLineNumber: Math.max(1, diagnostic.line),
-                  endLineNumber: Math.max(1, diagnostic.line),
-                  startColumn: Math.max(1, diagnostic.column ?? 1),
-                  endColumn: Math.max(2, (diagnostic.column ?? 1) + 1),
-                  message: diagnostic.message,
-                  severity: diagnostic.severity === 'error' ? monaco.MarkerSeverity.Error : diagnostic.severity === 'warning' ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Info,
-                  source: 'SI-IDE C# subset',
-                })));
                 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
                   onRunShortcut?.();
                 });
@@ -298,13 +257,10 @@ export const IdeCodeEditor: React.FC<IdeCodeEditorProps> = ({
         >
           {lines.map((_, idx) => {
             const lineNo = idx + 1;
-            const lineDiagnostics = diagnosticByLine.get(lineNo) ?? [];
-            const hasErr = errorSet.has(lineNo) || lineDiagnostics.some((item) => item.severity === 'error');
-            const details = lineDiagnostics.map((item) => `col. ${item.column ?? 1}: ${item.message}`).join(' · ');
+            const hasErr = errorSet.has(lineNo);
             return (
               <div
                 key={idx}
-                title={details || undefined}
                 className={hasErr ? 'rounded-r bg-rose-500/25 pr-1 font-bold text-rose-300' : ''}
               >
                 {lineNo}

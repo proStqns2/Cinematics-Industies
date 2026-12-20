@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { pageBackground } from '../../shared/pageBackground';
 import type * as THREE from 'three';
 import {
   AlertCircle,
@@ -43,8 +42,6 @@ import {
   type IdeShaderMode,
   type IdeViewportMetrics,
 } from './IdeViewport3D';
-import { ResizableDock } from './ResizableDock';
-import { BlenderTransformGizmo, type GizmoMode } from './BlenderTransformGizmo';
 import {
   exportGroupToGlb,
   exportGroupToObj,
@@ -168,79 +165,6 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   const [copilotBusy, setCopilotBusy] = useState(false);
   const [copilotRes, setCopilotRes] = useState<IdeCopilotResponse | null>(null);
   const [copilotApplied, setCopilotApplied] = useState(false);
-
-  // ── Docks redimensionnables + Gizmo de transformation (style Blender) ──
-  const [editorRatio, setEditorRatio] = useState(0.58);
-  const [gizmoMode, setGizmoMode] = useState<GizmoMode>('translate');
-  const [selectedMesh, setSelectedMesh] = useState<string>('');
-  const [transformOverrides, setTransformOverrides] = useState<Record<string, Partial<IdePrimitiveCommand>>>({});
-  const gizmoBaseRef = useRef<{
-    pos: [number, number, number];
-    rot: [number, number, number];
-    scale: [number, number, number];
-  } | null>(null);
-
-  useEffect(() => {
-    if (!commands.some((c) => c.name === selectedMesh)) {
-      setSelectedMesh(commands[0]?.name ?? '');
-    }
-  }, [commands, selectedMesh]);
-
-  const effectiveCommands = useMemo(
-    () =>
-      commands.map((c) =>
-        transformOverrides[c.name] ? { ...c, ...transformOverrides[c.name] } : c
-      ),
-    [commands, transformOverrides]
-  );
-
-  const handleGizmoDrag = useCallback(
-    (payload: { axis: 'x' | 'y' | 'z'; deltaPx: number; phase: 'start' | 'move' | 'end' }) => {
-      const { axis, deltaPx, phase } = payload;
-      if (phase === 'start') {
-        const cmd = commands.find((c) => c.name === selectedMesh);
-        if (!cmd) return;
-        gizmoBaseRef.current = {
-          pos: [...cmd.position],
-          rot: [...cmd.rotationDeg],
-          scale: cmd.scale ?? [1, 1, 1],
-        };
-        return;
-      }
-      if (phase === 'end' || !gizmoBaseRef.current || !selectedMesh) return;
-      const base = gizmoBaseRef.current;
-      const i = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
-      const patch: Partial<IdePrimitiveCommand> = {};
-      if (gizmoMode === 'translate') {
-        const pos: [number, number, number] = [...base.pos];
-        pos[i] = base.pos[i] + deltaPx * 0.3;
-        patch.position = pos;
-      } else if (gizmoMode === 'rotate') {
-        const rot: [number, number, number] = [...base.rot];
-        rot[i] = base.rot[i] + deltaPx * 0.6;
-        patch.rotationDeg = rot;
-      } else {
-        const sc: [number, number, number] = [...base.scale];
-        sc[i] = Math.max(0.1, base.scale[i] + deltaPx * 0.01);
-        patch.scale = sc;
-      }
-      setTransformOverrides((prev) => ({
-        ...prev,
-        [selectedMesh]: { ...(prev[selectedMesh] ?? {}), ...patch },
-      }));
-    },
-    [commands, gizmoMode, selectedMesh]
-  );
-
-  const resetSelectedTransform = useCallback(() => {
-    if (!selectedMesh) return;
-    setTransformOverrides((prev) => {
-      const next = { ...prev };
-      delete next[selectedMesh];
-      return next;
-    });
-  }, [selectedMesh]);
-
 
   const appendLog = useCallback(
     (
@@ -402,7 +326,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
       } else {
         const errs = compiled.diagnostics.filter((d) => d.severity === 'error');
         for (const err of errs) {
-          appendLog('error', 'C#', `L${err.line}:C${err.column ?? 1} : ${err.message}`);
+          appendLog('error', 'C#', `Ligne ${err.line} : ${err.message}`);
         }
         if (reason === 'manual') {
           setBottomTab('console');
@@ -582,7 +506,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   }, []);
 
   return (
-    <div className="space-y-3.5 text-slate-100" style={pageBackground('/backgrounds/bg-ide-pro-3d.png')}>
+    <div className="space-y-3.5 text-slate-100">
       {/* ═══ TOP IDE PRO 3D TOOLBAR ═══ */}
       <div className="rounded-2xl border border-cyan-400/35 bg-[#05110e]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -599,14 +523,6 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                 : 'AST C# local (0 eval)'}{' '}
               · Effect + Temporal
             </span>
-            <button
-              type="button"
-              onClick={() => setActiveFile('MeshBuilder.cs')}
-              className="rounded-full border border-violet-300/25 bg-violet-300/5 px-2 py-0.5 font-mono text-[9px] text-violet-200 hover:bg-violet-300/10"
-              title="Afficher la référence intégrée du sous-ensemble C# et ses limites"
-            >
-              API &amp; limites C#
-            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
@@ -804,18 +720,9 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
       </div>
 
       {/* ═══ SPLIT VIEW: MULTI-FILE MONACO EDITOR + THREE.JS VIEWPORT ═══ */}
-      <ResizableDock
-        direction="horizontal"
-        ratio={editorRatio}
-        onRatioChange={setEditorRatio}
-        min={0.32}
-        max={0.8}
-        className="h-[460px] gap-3.5 xl:h-[520px]"
-        firstClassName="h-full"
-        secondClassName="h-full"
-      >
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
         {/* LEFT 7 COLS: FILE TABS + MONACO EDITOR */}
-        <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#060d12]/95 shadow-xl">
+        <div className="flex h-[460px] flex-col overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#060d12]/95 shadow-xl lg:col-span-7 xl:h-[520px]">
           <div className="flex items-center gap-1 overflow-x-auto border-b border-white/10 bg-[#040a0e] px-2 py-1.5 font-mono text-[10.5px]">
             {FILE_ORDER.map((name) => {
               const active = name === activeFile;
@@ -859,7 +766,6 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                   ? diagnostics.filter((d) => d.severity === 'error').map((d) => d.line)
                   : []
               }
-              diagnostics={currentFile.name === 'Generator.cs' ? diagnostics : []}
               onChange={handleFileChange}
               onRunShortcut={() =>
                 void runBuild(files['Generator.cs'].content, paramValues, 'manual')
@@ -900,7 +806,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
         </div>
 
         {/* RIGHT 5 COLS: THREE.JS VIEWPORT + LIVE [PARAM] QUICK BAR */}
-        <div className="flex h-full flex-col gap-2">
+        <div className="flex h-[460px] flex-col gap-2 lg:col-span-5 xl:h-[520px]">
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#05110e]/85 px-2.5 py-1.5 font-mono text-[9.5px] backdrop-blur-xl">
             <div className="flex items-center gap-1">
               {(
@@ -946,50 +852,9 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
             </div>
           </div>
 
-          <div className="ide-gizmo-toolbar flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-[#05110e]/85 px-2.5 py-1.5 font-mono text-[9.5px] backdrop-blur-xl">
-            <div className="flex items-center gap-1">
-              {(['translate', 'rotate', 'scale'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setGizmoMode(m)}
-                  className={`rounded-md px-2 py-0.5 transition cursor-pointer ${
-                    gizmoMode === m
-                      ? 'bg-emerald-500/30 font-bold text-emerald-100'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                  title={`Mode gizmo : ${m}`}
-                >
-                  {m === 'translate' ? '↔ Dépl.' : m === 'rotate' ? '⟳ Rotat.' : '⤢ Échelle'}
-                </button>
-              ))}
-            </div>
-            <span className="h-3.5 w-px bg-white/15" />
-            <label className="inline-flex items-center gap-1 text-slate-300">
-              Objet
-              <select
-                value={selectedMesh}
-                onChange={(e) => setSelectedMesh(e.target.value)}
-                className="rounded-md border border-white/15 bg-[#05080c] px-1.5 py-0.5 text-slate-100 outline-none"
-              >
-                {commands.map((c) => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={resetSelectedTransform}
-              className="rounded-md px-2 py-0.5 text-slate-300 hover:bg-white/10 cursor-pointer"
-              title="Réinitialiser la transformation de l'objet sélectionné"
-            >
-              Réinit.
-            </button>
-          </div>
-
-          <div className="relative min-h-0 flex-1">
+          <div className="min-h-0 flex-1">
             <IdeViewport3D
-              commands={effectiveCommands}
+              commands={commands}
               customFragmentGlsl={files['Shaders.glsl'].content}
               shaderMode={shaderMode}
               showBboxes={showBboxes}
@@ -1000,14 +865,9 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                 if (err) appendLog('error', 'Three.js', `GLSL: ${err.split('\n')[0] || err}`);
               }}
             />
-            {selectedMesh && (
-              <div className="ide-gizmo-overlay">
-                <BlenderTransformGizmo mode={gizmoMode} onDrag={handleGizmoDrag} />
-              </div>
-            )}
           </div>
         </div>
-      </ResizableDock>
+      </div>
 
       {/* ═══ BOTTOM DOCK: CONSOLE | CURSEURS [PARAM] | WORKFLOWS EFFECT/TEMPORAL | COPILOT IA ═══ */}
       <div className="overflow-hidden rounded-2xl border border-emerald-400/22 bg-[#05110e]/88 backdrop-blur-xl">

@@ -8,6 +8,7 @@ import {
   Briefcase,
   LogOut,
   CheckCircle2,
+  Loader2,
   ShieldCheck,
   Sparkles,
   Cloud,
@@ -22,7 +23,6 @@ import {
   updateUserProfile,
   type UserProfile,
 } from '../engine/supabaseWorkspace';
-import { SiButton } from '../extensions/design-system/SiPrimitives';
 
 const AVATAR_SWATCHES = ['#00F5D4', '#F59E0B', '#10B981', '#F43F5E', '#A78BFA', '#38BDF8'];
 
@@ -211,14 +211,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </h2>
               </div>
             </div>
-            <SiButton
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              icon={<X className="h-4 w-4" />}
               onClick={() => !busy && onClose()}
-              aria-label="Fermer"
-            />
+              className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           {userId ? (
@@ -282,19 +281,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               <div className="flex items-center justify-between gap-2 pt-2">
-                <SiButton
+                <button
                   type="button"
-                  variant="danger"
-                  size="sm"
-                  icon={<LogOut className="h-3.5 w-3.5" />}
-                  onClick={handleSignOut}
                   disabled={busy}
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
                 >
+                  <LogOut className="h-3.5 w-3.5" />
                   Déconnexion
-                </SiButton>
-                <SiButton type="submit" variant="primary" size="sm" loading={busy}>
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#00F5D4] px-4 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                >
+                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Enregistrer
-                </SiButton>
+                </button>
               </div>
             </form>
           ) : (
@@ -393,16 +396,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 )}
 
-                <SiButton
+                <button
                   type="submit"
-                  variant="primary"
-                  size="md"
-                  loading={busy}
-                  icon={<Sparkles className="h-4 w-4" />}
-                  className="w-full"
+                  disabled={busy}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00F5D4] to-cyan-400 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:opacity-50"
                 >
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
                   {mode === 'signup' ? 'Créer mon compte & Workspace' : 'Accéder à mes Workspaces'}
-                </SiButton>
+                </button>
               </form>
 
               <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-[11px] text-slate-400">

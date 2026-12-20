@@ -1,8 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { resolveWorkspaceFromPath } from './router/workspaceRouting';
-import { BuildBadge } from './components/BuildBadge';
-import { SystemStatusBanner } from './components/SystemStatusBanner';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
 import type {
@@ -74,9 +70,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
-import GuidanceProvider from './guidance/guidance';
 import { DeveloperPage } from './components/DeveloperPage';
-import { prewarmIntroVideo } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -84,9 +78,6 @@ import { AuthModal } from './components/AuthModal';
 import type { CopilotDrawerTab } from './components/CopilotDrawer';
 const TelemetryConsole = lazy(() =>
   import('./components/TelemetryConsole').then((module) => ({ default: module.TelemetryConsole }))
-);
-const OpsDebugPanel = lazy(() =>
-  import('./components/ops/OpsDebugPanel').then((module) => ({ default: module.OpsDebugPanel }))
 );
 const GeminiCommandModal = lazy(() =>
   import('./components/GeminiCommandModal').then((module) => ({ default: module.GeminiCommandModal }))
@@ -154,12 +145,6 @@ const SystemDesignWorkshop = lazy(() =>
 const ExportDossierWorkshop = lazy(() =>
   import('./components/workshops/ExportDossierWorkshop').then((m) => ({
     default: m.ExportDossierWorkshop,
-  }))
-);
-
-const FreeCadTechWorkshop = lazy(() =>
-  import('./components/workshops/FreeCadTechWorkshop').then((m) => ({
-    default: m.FreeCadTechWorkshop,
   }))
 );
 
@@ -249,28 +234,23 @@ export const App: React.FC = () => {
   // Standalone addresses are supported for the main PRO apps and the site settings page.
   const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() => {
     if (typeof window === 'undefined') return 'home';
-    return resolveWorkspaceFromPath(window.location.pathname).workshop;
+    const path = window.location.pathname.replace(/\/$/, '') || '/';
+    if (path === '/sysml-advanced') return 'sysml-advanced';
+    if (path === '/si-cad') return 'si-cad';
+    if (path === '/si-systems' || path === '/si-simlab') return 'modeling';
+    if (path === '/settings') return 'settings';
+    return 'home';
   });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
-      const resolved = resolveWorkspaceFromPath(window.location.pathname);
-      if (resolved.workshop === 'modeling' && resolved.modelingTab) {
-        setModelingTab(resolved.modelingTab);
-        setModelingTabToken((token) => token + 1);
-      }
-      setActiveWorkshop(resolved.workshop);
+      const path = window.location.pathname.replace(/\/$/, '') || '/';
+      if (path === '/si-systems' || path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
+      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
-  // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
-  // Repli pushState conservé via le listener `popstate` plus bas (R9).
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (activeWorkshop !== 'home' || developerPageOpen) return;
-    return prewarmIntroVideo();
-  }, [activeWorkshop, developerPageOpen]);
   const [selectedSolidId, setSelectedSolidId] = useState<string | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<string | null>(null);
 
@@ -1014,13 +994,13 @@ export const App: React.FC = () => {
       triggerPageTransition(next, activeWorkshop);
       setActiveWorkshop(next);
       if (next === 'sysml-advanced' && window.location.pathname !== '/sysml-advanced') {
-        navigate({ to: '/sysml-advanced' });
+        window.history.pushState({ workspace: next }, '', '/sysml-advanced');
       } else if (next === 'si-cad' && window.location.pathname !== '/si-cad') {
-        navigate({ to: '/si-cad' });
+        window.history.pushState({ workspace: next }, '', '/si-cad');
       } else if (next === 'settings' && window.location.pathname !== '/settings') {
-        navigate({ to: '/settings' });
+        window.history.pushState({ workspace: next }, '', '/settings');
       } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings') {
-        navigate({ to: '/' });
+        window.history.pushState({ workspace: next }, '', '/');
       }
     },
     [activeWorkshop, triggerPageTransition]
@@ -1029,7 +1009,7 @@ export const App: React.FC = () => {
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
       const nextPath = tab === 'simlab' ? '/si-systems' : '/';
-      if (window.location.pathname !== nextPath) navigate({ to: nextPath });
+      if (window.location.pathname !== nextPath) window.history.pushState({ workspace: 'modeling', tab }, '', nextPath);
       restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
       triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
@@ -1046,13 +1026,13 @@ export const App: React.FC = () => {
         return;
       }
       if (mode === 'sicad') {
-        if (window.location.pathname !== '/si-cad') navigate({ to: '/si-cad' });
+        if (window.location.pathname !== '/si-cad') window.history.pushState({ workspace: 'si-cad' }, '', '/si-cad');
         triggerPageTransition('si-cad', activeWorkshop);
         restoreStudioTheme(false, 'si-cad');
         setActiveWorkshop('si-cad');
         return;
       }
-      if (window.location.pathname !== '/') navigate({ to: '/' });
+      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'spark' }, '', '/');
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);
@@ -1152,7 +1132,6 @@ export const App: React.FC = () => {
     !isSysmlWorkspace;
 
   return (
-    <GuidanceProvider onNavigate={(ws: string) => handleSelectWorkshop(ws as WorkshopId)}>
     <div className="si-app-shell flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#050810] text-slate-100" data-engineering-environment={visualWorkspace}>
       <SparkTransitionOverlay transition={sparkTransition} onDismiss={dismissTransition} />
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
@@ -1611,10 +1590,6 @@ export const App: React.FC = () => {
               />
             </div>
           )}
-
-          {activeWorkshop === 'freecad-tech' && (
-            <FreeCadTechWorkshop />
-          )}
             </Suspense>
           </WorkshopErrorBoundary>
 
@@ -1705,10 +1680,6 @@ export const App: React.FC = () => {
       )}
 
       {/* Supabase Account Creation / Profile Modal */}
-      {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ops') === '1' && (
-        <Suspense fallback={null}><OpsDebugPanel /></Suspense>
-      )}
-
       <AuthModal
         open={authModalOpen}
         userId={userId}
@@ -1718,10 +1689,7 @@ export const App: React.FC = () => {
         onProfileUpdated={setUserProfile}
         onNotify={notify}
       />
-      <SystemStatusBanner />
-      <BuildBadge />
     </div>
-    </GuidanceProvider>
   );
 };
 

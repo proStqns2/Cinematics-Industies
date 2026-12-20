@@ -93,29 +93,3 @@ test('block-chain worker kernel propagates a step through gain and integrator', 
   assert.ok(Math.abs(out.values.at(-1) - 6) < 0.05);
   assert.equal(out.executedInWorker, true);
 });
-
-test('SimLab connected block graph branches, merges inputs at a sum node and returns sinks', () => {
-  const out = runBlockChain({ runId: 'graph-branch-merge', duration: 1, sampleStep: 0.01, blocks: [
-    { id: 'source-a', type: 'step', label: 'u₁', value: 1 },
-    { id: 'gain-a', type: 'gain', label: '2u₁', value: 2 },
-    { id: 'source-b', type: 'step', label: 'u₂', value: 3 },
-    { id: 'sum', type: 'sum', label: 'Σ', value: 1 },
-    { id: 'scope', type: 'scope', label: 'y', value: 1 },
-  ], wires: [
-    { id: 'e1', source: 'source-a', target: 'gain-a' },
-    { id: 'e2', source: 'gain-a', target: 'sum' },
-    { id: 'e3', source: 'source-b', target: 'sum' },
-    { id: 'e4', source: 'sum', target: 'scope' },
-  ] });
-  assert.equal(out.executedInWorker, true);
-  assert.deepEqual(out.labels, ['y']);
-  assert.ok(Math.abs(out.values.at(-1) - 5) < 1e-12);
-});
-
-test('SimLab explicit graphs reject algebraic cycles and disconnected unary blocks with clear errors', () => {
-  const block = (id, type) => ({ id, type, label: id, value: 1 });
-  assert.throws(() => runBlockChain({ runId: 'cycle', duration: 1, sampleStep: 0.1, blocks: [block('u', 'step'), block('gain', 'gain'), block('scope', 'scope')], wires: [
-    { id: 'a', source: 'u', target: 'gain' }, { id: 'b', source: 'gain', target: 'scope' }, { id: 'c', source: 'scope', target: 'gain' },
-  ] }), /Boucle algébrique détectée/);
-  assert.throws(() => runBlockChain({ runId: 'missing-input', duration: 1, sampleStep: 0.1, blocks: [block('gain', 'gain')], wires: [] }), /requiert exactement une entrée/);
-});
