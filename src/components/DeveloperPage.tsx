@@ -212,8 +212,8 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             <CreatorVideoSplitOrb
               ironmanSource={creatorVideos.ironman}
               doomSource={creatorVideos.doom}
-              ironmanPoster="/hero-ironman-command.jpg"
-              doomPoster="/doom-spark-bg.jpg"
+              ironmanPoster="/images/creator-ironman-1111-poster.jpg"
+              doomPoster="/images/creator-doom-2222-poster.jpg"
               onSelect={(character) => setActiveVideo(character)}
               className="order-2 lg:order-1"
             />

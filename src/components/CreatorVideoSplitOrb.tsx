@@ -20,8 +20,8 @@ interface CreatorVideoSplitOrbProps {
 export const CreatorVideoSplitOrb: React.FC<CreatorVideoSplitOrbProps> = ({
   ironmanSource,
   doomSource,
-  ironmanPoster = '/hero-ironman-command.jpg',
-  doomPoster = '/doom-spark-bg.jpg',
+  ironmanPoster = '/images/creator-ironman-1111-poster.jpg',
+  doomPoster = '/images/creator-doom-2222-poster.jpg',
   onSelect,
   className = '',
 }) => {

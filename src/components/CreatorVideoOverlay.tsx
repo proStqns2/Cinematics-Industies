@@ -11,7 +11,7 @@ interface CreatorVideoOverlayProps {
 
 const THEME: Record<
   CreatorCharacter,
-  { badge: string; bar: string; progress: string; label: string; codeVar: string }
+  { badge: string; bar: string; progress: string; label: string; codeVar: string; poster: string }
 > = {
   ironman: {
     badge: 'border-red-300/50 bg-red-950/80 text-red-100',
@@ -19,6 +19,7 @@ const THEME: Record<
     progress: 'from-red-400 via-amber-300 to-cyan-300',
     label: 'Iron Man — 1111',
     codeVar: 'VITE_VIDEO_IRONMAN_1111_URL',
+    poster: '/images/creator-ironman-1111-poster.jpg',
   },
   doom: {
     badge: 'border-emerald-300/50 bg-emerald-950/80 text-emerald-100',
@@ -26,6 +27,7 @@ const THEME: Record<
     progress: 'from-emerald-400 via-teal-300 to-emerald-200',
     label: 'Dr. Doom — 2222',
     codeVar: 'VITE_VIDEO_DOOM_2222_URL',
+    poster: '/images/creator-doom-2222-poster.jpg',
   },
 };
 
@@ -149,6 +151,7 @@ export const CreatorVideoOverlay: React.FC<CreatorVideoOverlayProps> = ({ charac
             ref={videoRef}
             className="max-h-full w-auto max-w-full rounded-xl bg-black"
             src={effectiveUrl}
+            poster={theme.poster}
             muted={muted}
             playsInline
             controls={false}
