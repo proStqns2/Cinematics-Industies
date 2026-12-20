@@ -24,6 +24,8 @@ jobs:
         run: npm run test:smoke
       - name: Bundle budget guard
         run: npm run test:bundle
+      - name: Route registry unit test (P2-d extraction)
+        run: npm run test:routing
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - name: Select the Playwright Chromium binary for Lighthouse

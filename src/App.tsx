@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { resolveWorkspaceFromPath } from './router/workspaceRouting';
 import { BuildBadge } from './components/BuildBadge';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
@@ -240,18 +241,16 @@ export const App: React.FC = () => {
   // Standalone addresses are supported for the main PRO apps and the site settings page.
   const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() => {
     if (typeof window === 'undefined') return 'home';
-    const path = window.location.pathname.replace(/\/$/, '') || '/';
-    if (path === '/sysml-advanced') return 'sysml-advanced';
-    if (path === '/si-cad') return 'si-cad';
-    if (path === '/si-systems' || path === '/si-simlab') return 'modeling';
-    if (path === '/settings') return 'settings';
-    return 'home';
+    return resolveWorkspaceFromPath(window.location.pathname).workshop;
   });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
-      const path = window.location.pathname.replace(/\/$/, '') || '/';
-      if (path === '/si-systems' || path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
-      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
+      const resolved = resolveWorkspaceFromPath(window.location.pathname);
+      if (resolved.workshop === 'modeling' && resolved.modelingTab) {
+        setModelingTab(resolved.modelingTab);
+        setModelingTabToken((token) => token + 1);
+      }
+      setActiveWorkshop(resolved.workshop);
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
