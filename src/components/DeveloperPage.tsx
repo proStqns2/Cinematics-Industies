@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { DeveloperAtmosphere } from './DeveloperAtmosphere';
 import { getIntroVideoSources } from '../config/intro';
 import { creatorVideos } from '../config/creatorVideos';
-import { CreatorVideoButton } from './CreatorVideoButton';
+import { CreatorVideoSplitOrb } from './CreatorVideoSplitOrb';
 import { CreatorVideoOverlay } from './CreatorVideoOverlay';
 
 interface DeveloperPageProps {
@@ -198,12 +198,12 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: [0.19, 1, 0.22, 1] }}
           >
-            <CreatorVideoButton
-              character="ironman"
-              tooltip="Mark III · Suit-Up"
-              label="Iron Man · 1111"
-              configured={creatorVideos.ironman.type !== 'none'}
-              onClick={() => setActiveVideo('ironman')}
+            <CreatorVideoSplitOrb
+              ironmanSource={creatorVideos.ironman}
+              doomSource={creatorVideos.doom}
+              ironmanPoster="/hero-ironman-command.jpg"
+              doomPoster="/doom-spark-bg.jpg"
+              onSelect={(character) => setActiveVideo(character)}
               className="order-2 lg:order-1"
             />
             <div className="group/card relative order-1 w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] transition-shadow duration-500 hover:border-amber-200/30 hover:shadow-[0_0_70px_-12px_rgba(251,191,36,0.30)] sm:px-12 sm:py-16 lg:order-2">
@@ -237,14 +237,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
                 <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Retour au site
               </button>
             </div>
-            <CreatorVideoButton
-              character="doom"
-              tooltip="Dr. Doom · Acte II"
-              label="Dr. Doom · 2222"
-              configured={creatorVideos.doom.type !== 'none'}
-              onClick={() => setActiveVideo('doom')}
-              className="order-3 lg:order-3"
-            />
           </motion.main>
           {activeVideo && (
             <CreatorVideoOverlay
