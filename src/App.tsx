@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { BuildBadge } from './components/BuildBadge';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
 import type {
@@ -1701,6 +1702,7 @@ export const App: React.FC = () => {
         onProfileUpdated={setUserProfile}
         onNotify={notify}
       />
+      <BuildBadge />
     </div>
   );
 };

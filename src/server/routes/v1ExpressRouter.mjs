@@ -231,6 +231,30 @@ export function createV1ExpressRouter(options = {}) {
     });
   });
 
+  // Canary (Phase 0) : expose build identity for proof-of-deploy (R1 /api/version).
+  router.get('/version', (_req, res) => {
+    const sha =
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+      process.env.GIT_SHA ||
+      (process.env.VERCEL ? 'vercel-unknown' : 'local');
+    const branch =
+      process.env.VERCEL_GIT_COMMIT_REF ||
+      process.env.VERCEL_GIT_PULL_REQUEST_REF ||
+      'local';
+    const environment =
+      process.env.VERCEL_ENV || (process.env.NODE_ENV === 'production' ? 'production' : 'development');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      service: 'si-studio-web',
+      sha,
+      shortSha: typeof sha === 'string' ? sha.slice(0, 7) : sha,
+      branch,
+      environment,
+      buildDate: new Date().toISOString(),
+    });
+  });
+
   router.get('/pyspark/health', async (_req, res) => {
     const configuredOrigin = (process.env.PYSPARK_ENGINE_URL || '').trim();
     if (!configuredOrigin) {

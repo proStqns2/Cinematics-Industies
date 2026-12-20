@@ -9,6 +9,7 @@
     }
   },
   "rewrites": [
+    { "source": "/api/version", "destination": "/api/v1/index.mjs" },
     { "source": "/api/sysml-copilot", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1/(.*)", "destination": "/api/v1/index.mjs" },
