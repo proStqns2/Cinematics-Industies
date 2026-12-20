@@ -39,7 +39,7 @@ function HomeHeroView(props: HomeHeroProps) {
 function HomeHeroLegacy({ onNavigate, onStartBlankBuilder, onOpenSparkMode, onOpenArduinoStudio }: HomeHeroProps) {
   return (
     <section aria-labelledby="home-hero-title" className="relative isolate min-h-[88vh] overflow-hidden border-b border-white/10">
-      <img src="/images/hero-ironman-command.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" />
+      <img src="/home-bg.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" />
       <div aria-hidden="true" className="home-hero-scrim pointer-events-none absolute inset-0 -z-10" />
       <div className="mx-auto flex min-h-[88vh] w-full max-w-7xl flex-col justify-between gap-12 px-5 pb-6 pt-12 sm:px-8 sm:pb-8 sm:pt-16 lg:px-10 lg:pt-20">
         <div className="flex flex-1 items-center py-8">
