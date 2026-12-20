@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pageBackground } from '../../shared/pageBackground';
 import {
   AlertTriangle,
   Bot,
@@ -1114,7 +1115,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   const workerDiag = getCadWorkerDiagnostics();
 
   return (
-    <div className="space-y-3.5 text-slate-100">
+    <div className="space-y-3.5 text-slate-100" style={pageBackground('/backgrounds/bg-si-cad.webp')}>
       {/* ═══ TOP INDUSTRIAL CAD RIBBON (SolidWorks / Fusion 360 / CATIA Style) ═══ */}
       <div className="rounded-2xl border border-amber-300/35 bg-[var(--si-v5-bg-main)]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">

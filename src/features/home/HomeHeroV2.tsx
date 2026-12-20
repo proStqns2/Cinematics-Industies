@@ -31,12 +31,12 @@ export function HomeHeroV2({ onNavigate, onStartBlankBuilder }: HomeHeroV2Props)
       {/* Assombrissement directionnel (texte à gauche) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(4,9,15,0.82)_0%,rgba(4,9,15,0.55)_38%,rgba(4,9,15,0.12)_72%,rgba(4,9,15,0.28)_100%)]"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(4,9,15,0.12)_0%,rgba(4,9,15,0.05)_38%,transparent_72%,rgba(4,9,15,0.14)_100%)]"
       />
       {/* Vignettage doux pour ancrer les bords */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(120%_120%_at_50%_0%,transparent_55%,rgba(4,9,15,0.55)_100%)]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(120%_120%_at_50%_0%,transparent_62%,rgba(4,9,15,0.18)_100%)]"
       />
       <div className="relative mx-auto w-full max-w-7xl px-5 py-9 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
         <div className="grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">

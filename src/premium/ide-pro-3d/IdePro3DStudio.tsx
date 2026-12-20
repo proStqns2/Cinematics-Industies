@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pageBackground } from '../../shared/pageBackground';
 import type * as THREE from 'three';
 import {
   AlertCircle,
@@ -581,7 +582,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   }, []);
 
   return (
-    <div className="space-y-3.5 text-slate-100">
+    <div className="space-y-3.5 text-slate-100" style={pageBackground('/backgrounds/bg-ide-pro-3d.png')}>
       {/* ═══ TOP IDE PRO 3D TOOLBAR ═══ */}
       <div className="rounded-2xl border border-cyan-400/35 bg-[#05110e]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2.5">

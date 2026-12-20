@@ -29,6 +29,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { pageBackground } from '../shared/pageBackground';
 import {
   Bot,
   ChevronDown,
@@ -1471,7 +1472,7 @@ export const SysMLWorkspaceHub: React.FC<SysMLWorkspaceHubProps> = ({
   const showThreePane = isDiagramTab(view);
 
   return (
-    <div className="sysml-workbench-shell sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100">
+    <div className="sysml-workbench-shell sysml-lucid-canvas relative flex h-full w-full flex-col overflow-hidden bg-[#040812] text-slate-100" style={pageBackground('/backgrounds/bg-sysml.jpg')}>
       <WorkspaceCommandHeader
         kind="sysml"
         Icon={Shapes}

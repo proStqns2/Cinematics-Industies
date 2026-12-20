@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { pageBackground } from '../shared/pageBackground';
 import {
   ArrowLeft,
   Box,
@@ -118,7 +119,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
 
   return (
     <ProWorkstationShell workstation="cad">
-      <div className="am-shell relative min-h-full w-full overflow-x-hidden text-slate-100" data-active-engine={tab}>
+      <div className="am-shell relative min-h-full w-full overflow-x-hidden text-slate-100" data-active-engine={tab} style={pageBackground('/backgrounds/bg-advanced-modeling.png')}>
       {/* Subtle architectural deep-tech radial halo */}
       <div aria-hidden="true" className="am-atmosphere" />
 

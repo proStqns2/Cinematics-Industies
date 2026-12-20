@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pageBackground } from '../../shared/pageBackground';
 import { addEdge, Background, Controls, ReactFlow, useEdgesState, type Connection, type Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Activity, Boxes, Check, ChevronDown, CircleDot, Download, FlaskConical, Play, RotateCcw, Sigma, Terminal } from 'lucide-react';
@@ -86,7 +87,7 @@ export function SiSimLabStudio({ onNotify }: { onNotify?: (message: string) => v
   const cancel = () => runId.current && stopSimLabWorkerRun(runId.current);
   const resultSeries = result ? getSeries(result) : [];
 
-  return <section className="min-h-[650px] overflow-hidden rounded-2xl border border-cyan-300/15 bg-[#030812] text-slate-100 shadow-[0_20px_90px_-35px_rgba(0,200,255,.2)]">
+  return <section className="relative min-h-[650px] overflow-hidden rounded-2xl border border-cyan-300/15 bg-[#030812] text-slate-100 shadow-[0_20px_90px_-35px_rgba(0,200,255,.2)]" style={pageBackground('/backgrounds/bg-simlab.png')}>
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-[#0b1724] to-[#101020] px-5 py-4">
       <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Sigma /></span><div><div className="font-mono text-[10px] font-bold tracking-[.22em] text-cyan-300">PREMIUM · SCIENTIFIC COMPUTING</div><h1 className="text-xl font-bold">SI-SimLab <span className="text-sm font-medium text-slate-500">/ Numerical Studio</span></h1></div></div>
       <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-2 font-mono text-[10px]"><span className={`h-2 w-2 rounded-full ${worker.state === 'ready' ? 'bg-emerald-400' : worker.state === 'error' ? 'bg-rose-400' : 'animate-pulse bg-amber-300'}`} />{worker.state === 'ready' ? 'COMLINK WORKER READY' : worker.state === 'error' ? 'WORKER ERROR' : 'WORKER STARTING'}</div>
