@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Activity, ArrowRight, Boxes, Box, GitFork, Network, Sparkles } from 'lucide-react';
+import { Activity, ArrowRight } from 'lucide-react';
+import { LAB_REGISTRY } from '../../labs/labRegistry';
 import type { MechaProject, JointType, WorkshopId } from '../../types/mecha';
 import type { SparkStudioMode } from '../../components/workshops/CinematicsSparkWorkshop';
 import { HomeHero } from './HomeHero';
@@ -15,13 +16,6 @@ interface HomePageProps {
   onOpenArduinoStudio: () => void;
 }
 
-const WORKSHOPS = [
-  { id: 'iso', title: 'Cinématique ISO 3952', eyebrow: 'MÉCANIQUE · ISO', text: 'Traceur normalisé, 20 liaisons, torseurs et solveurs de mobilité m et hyperstaticité h.', proof: '20 liaisons · 6 topologies paramétriques', action: 'Ouvrir l’atelier ISO', Icon: GitFork, run: (props: HomePageProps) => props.onStartBlankBuilder() },
-  { id: 'spark', title: 'SI-Spark Studio IA', eyebrow: 'SYNTHÈSE MULTIMODALE', text: 'Du texte et du croquis vers des schémas ISO 3952, des modèles SysML et des architectures système.', proof: 'Entrée texte ou croquis · mode Forge', action: 'Lancer SI-Spark', Icon: Sparkles, run: (props: HomePageProps) => props.onOpenSparkMode('forge') },
-  { id: 'sysml', title: 'SysML Studio + Copilot', eyebrow: 'INGÉNIERIE SYSTÈME', text: 'Sept vues REQ, BDD, IBD, STM, SEQ, UC et ACT avec matrice de traçabilité.', proof: '7 vues · matrice de traçabilité', action: 'Ouvrir SysML', Icon: Boxes, run: (props: HomePageProps) => props.onNavigate('sysml-home') },
-  { id: 'design', title: 'System Design 2D & 3D', eyebrow: 'ARCHITECTURE', text: 'Topologies distribuées sur canevas React Flow et inspection spatiale WebGL avec Three.js.', proof: 'Canevas 2D · inspection 3D', action: 'Concevoir', Icon: Network, run: (props: HomePageProps) => props.onNavigate('system-design') },
-  { id: 'cad-arduino', title: 'Modélisation paramétrique 3D', eyebrow: 'ADVANCED MODELING · PRO', text: 'Conception de solides CSG, inspection spatiale Three.js et flux direct vers l’IDE Pro 3D.', proof: 'Solides CSG · aperçu 3D', action: 'Ouvrir SI-CAD', Icon: Box, run: (props: HomePageProps) => props.onNavigate('si-cad') },
-] as const;
 
 function HomePageView(props: HomePageProps) {
   const { onNavigate, onOpenProject, onStartBlankBuilder, onOpenSparkMode, onOpenArduinoStudio } = props;
@@ -42,7 +36,7 @@ function HomePageView(props: HomePageProps) {
           <div className="mx-auto max-w-7xl">
             <SectionHeader headingId="home-workshops-title" eyebrow="LES ATELIERS DE CRÉATION" title="Un espace précis pour chaque discipline" description="Cinq ateliers spécialisés, connectés par le même environnement de travail." />
             <div className="grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
-              {WORKSHOPS.map(({ id, title, eyebrow, text, proof, action, Icon, run }, index) => (
+              {LAB_REGISTRY.map(({ id, title, eyebrow, text, proof, action, Icon, run }, index) => (
                 <SurfaceCard key={id} className={`group flex min-h-64 flex-col justify-between motion-reduce:transition-none ${index < 2 ? 'md:col-span-3' : 'md:col-span-2'}`}>
                   <div>
                     <div className="flex items-start justify-between gap-4">
