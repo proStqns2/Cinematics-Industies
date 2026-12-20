@@ -47,7 +47,11 @@
     "test:e2e": "playwright test",
     "test:e2e:chromium": "playwright test --project=chromium",
     "test:e2e:webkit": "playwright test --project=webkit",
-    "test:lighthouse": "lhci autorun"
+    "test:lighthouse": "lhci autorun",
+    "test:vitest": "vitest run",
+    "lint:biome": "biome check .",
+    "lint:biome:fix": "biome check --write .",
+    "deps:check": "depcruise src --config .dependency-cruiser.cjs --output-type err"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -124,6 +128,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^1.9.4",
     "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.1.4",
@@ -131,11 +136,13 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "dependency-cruiser": "^16.10.4",
     "gltf-validator": "^2.0.0-dev.3.10",
     "nx": "^24.1.1",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
+    "vitest": "^2.1.9",
     "wrangler": "4.171.0"
   },
   "allowScripts": {
