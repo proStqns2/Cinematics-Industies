@@ -117,3 +117,29 @@ Variables lues dynamiquement (`VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, 
 - **D4** — Branches : autoriser l'archivage (non suppression) de `New-vs`, `dev`, `arena/6c2816b2` et la suppression des 2 branches à tip vide après validation ?
 
 **Après validation, je passe à la Phase 1 (filet de sécurité).** Aucun code au-delà du canari n'est modifié tant que D1–D4 ne sont pas tranchés.
+
+---
+
+## ADDENDUM — décisions PO appliquées + corrections (post-validation)
+
+### D4 Branches : FAIT
+- `arena/a0b52540-cinematics-industries` et `arena/cfd94e20-cinematics-industries` (tips vides, 0 fichier) **supprimées de origin**.
+- **Récupérable** : tags de sauvegarde poussés sur origin → `backup/arena-a0b52540` (25ce4d9), `backup/arena-cfd94e20` (261d34f).
+- Branches anciennes (`New-vs`, `dev`, `arena/6c2816b2`) : **archivées (laissées en place, non supprimées)**. `arena/49fa6515` conservée (source baseline).
+
+### D3 Mounting : CORRECTION IMPORTANTE (à ne PAS supprimer tel quel)
+Investigation plus poussée : le `buildCommand` de `vercel.json` contient `if [ -f ../../package.json ]` → le **projet Vercel est enraciné dans `services/hf-ai-engine`**, et `outputDirectory: dist` résout donc en `services/hf-ai-engine/dist`. Le script `prepare-vercel-static-output.mjs` copie `dist/` (racine dépôt) → `services/hf-ai-engine/dist` **précisément parce que** le déploiement attend la sortie là. **Supprimer ce script CASSERAIT le déploiement prod.**
+- Correction de l'hypothèse du §0.2 : le miroir n'est PAS redondant tant que le Root Directory Vercel = `services/hf-ai-engine`.
+- **Correctif propre (R5, réservé PO)** : changer le Root Directory Vercel → **racine dépôt** (via dashboard, car le token connector est `limited` et ne permet pas `update_project` fiable), alors `outputDirectory: dist` pointe sur la racine et la copie devient inutile. À faire en Phase 2 après validation.
+- **Aucune modification de `vercel.json`/script pour l'instant** (respect R5).
+
+### D2 Vercel live inventory : ENCORE BLOQUÉ (R10)
+Le ré-auth n'a pas accordé le scope projet : `get_authenticated_user` → `limited: true`, `list_teams` → `[]`, `list_projects` → **ACCESS DENIED**. L'inventaire live reste dérivé du dépôt. Pour débloquer : reconnecter l'app Vercel avec le scope **projet + déploiement**, ou fournir une capture dashboard.
+
+### Phase 1 démarrée — filet de sécurité (premier livrable)
+- **`scripts/smoke-test.mjs`** + `npm run test:smoke` : test de fumée post-déploiement (niveau HTTP, sans navigateur). Démarre le vrai backend Express 5 (même code que la fonction Vercel, `SERVE_STATIC=1`), vérifie : `/` 200 + assets référencés 200, `/api/health` 200, `/api/version` + `/api/v1/version` 200 avec `{ok,sha}`, et qu'une route `/api/v1/*` inconnue **n'est pas** 200. Sort en erreur si échec (bloque un déploiement cassé en CI).
+- **Bugs réels détectés et corrigés par le smoke test** (dans `src/server/expressServer.mjs`) :
+  1. Alias `/api/version` manquant côté serveur autonome → ajouté (comme `/api/health`).
+  2. Le fallback SPA avalait les routes `/api/*` inconnues (200 au lieu de 404) → exclusion de `/api` du fallback.
+- Le smoke test **passe** (11/11) sur le `dist` bâti.
+- **Non déployé en prod** : en attente de validation Phase 1 (R8). Poussé sur la branche de travail (preview) uniquement.

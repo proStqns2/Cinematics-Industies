@@ -57,13 +57,20 @@ export function createExpressApp(options = {}) {
     req.url = '/sysml-copilot';
     v1(req, res, next);
   });
+  // Canary (Phase 0) alias so /api/version works in the standalone server too.
+  app.get('/api/version', (req, res, next) => {
+    req.url = '/version';
+    v1(req, res, next);
+  });
 
   // Optional built Vite SPA static serving when SERVE_STATIC=1
   if (options.serveStatic) {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
       app.use(express.static(distDir));
-      app.get('/{*splat}', (_req, res) => {
+      app.get('/{*splat}', (req, res, next) => {
+        // Never let the SPA fallback mask unknown /api routes — let them 404.
+        if (req.path.startsWith('/api/')) return next();
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
