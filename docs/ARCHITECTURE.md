@@ -69,7 +69,8 @@ Règle de couche (dependency-cruiser) : `tokens ← ui ← features` ; aucune fe
 - `tests/e2e/canary-build.spec.ts` prouve le badge `build <SHA>` en navigateur (CI).
 
 ## 5. Phase 3 — Tests/E2E (P3, démarrée 2026-12-20)
-- **Route canaries** (`tests/e2e/routes.spec.ts`, nouveau) : 6 deep-links (home, /sysml-advanced, /si-cad, /settings, /si-systems, /si-simlab) × 2 navigateurs. Chaque canary prouve : SPA monte (#root non vide), pas d'overlay React "Application error", URL préservée (routeur résout le deep-link, pas de redirect silencieux). **Backend-indépendant** (CI = `npm run preview` statique, sans proxy /api) → vert sans backend.
+- **Route canaries** (`tests/e2e/routes.spec.ts`, nouveau) : 6 deep-links (home, /sysml-advanced, /si-cad, /settings, /si-systems, /si-simlab) × 2 navigateurs. Chaque canary prouve : SPA monte (#root non vide), pas d'overlay React "Application error", **heading h1/h2/h3 non vide** (la vue atelier a monté, pas un shell vide), URL préservée (routeur résout le deep-link, pas de redirect silencieux). **Backend-indépendant** (CI = `npm run preview` statique, sans proxy /api) → vert sans backend.
+- **Accessibilité (axe)** (`tests/e2e/a11y.spec.ts`, nouveau) : scan axe (wcag2a/aa/21a/21aa) sur les 6 routes clés, 0 violation critical/serious requis. Miroir ciblé par route du check a11y existant (studio-smoke). Nécessite navigateur (CI) + `@axe-core/playwright` (devDep).
 - **canary-build.spec.ts** rendu tolérant backend : affirme le badge visible labellisé `build` (vert avec OU sans backend) ; la résolution SHA reste une preuve supplémentaire quand un backend est joignable (preview déployé).
 - `verify.yml` : `npm run test:e2e` (webServer vite preview) déjà en place → les canaries tournent en CI.
 - Note R10 : l'E2E réel (navigateur) ne tourne que dans CI/préview (sandbox = pas de navigateur). Non déployé prod (attente vérif preview).

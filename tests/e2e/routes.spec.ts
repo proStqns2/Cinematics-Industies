@@ -48,6 +48,10 @@ test.describe('route canaries (P3)', () => {
       // No React error overlay ("Application error: a client-side exception has occurred").
       await expect(page.getByText(/application error/i)).toHaveCount(0);
 
+      // The workshop view mounted a real heading (not an empty shell). Every
+      // route component renders at least one h1/h2/h3 title.
+      await expect(page.locator('h1, h2, h3').first()).not.toBeEmpty({ timeout: 5_000 });
+
       // The router preserved the deep-linked path (no silent redirect to home).
       if (route.path !== '/') {
         await expect(page).toHaveURL(new RegExp(`/${route.path.replace('/', '\\/')}`));
