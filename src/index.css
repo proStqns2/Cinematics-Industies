@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 @import "./extensions/design-system/siTokens.css";
+@import "./extensions/design-system/siBase.css";
 @import "./extensions/design-system/siButtons.css";
 @import "./extensions/design-system/engineering-workspaces.css";
 @import "./extensions/design-system/modeling-workbenches.css";
