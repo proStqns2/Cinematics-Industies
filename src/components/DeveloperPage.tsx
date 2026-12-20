@@ -3,6 +3,9 @@ import { ArrowLeft, Sparkles, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DeveloperAtmosphere } from './DeveloperAtmosphere';
 import { getIntroVideoSources } from '../config/intro';
+import { creatorVideos } from '../config/creatorVideos';
+import { CreatorVideoButton } from './CreatorVideoButton';
+import { CreatorVideoOverlay } from './CreatorVideoOverlay';
 
 interface DeveloperPageProps {
   onClose: () => void;
@@ -43,6 +46,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const usedLegacyFallback = useRef(false);
   const touchStartY = useRef<number | null>(null);
   const introIsVisible = introPhase !== 'revealed';
+  const [activeVideo, setActiveVideo] = useState<'ironman' | 'doom' | null>(null);
 
   useEffect(() => {
     if (introPhase !== 'playing') return;
@@ -189,12 +193,20 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
           <button type="button" onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="absolute left-5 top-5 z-20 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-xs text-white/75 backdrop-blur-md hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300" aria-label="Rejouer l’introduction">Rejouer l’intro</button>
           <motion.main
-            className="relative z-10 flex min-h-[100dvh] items-center justify-center px-5 py-24 text-center sm:px-8"
+            className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center gap-7 px-5 py-24 text-center sm:px-8 lg:flex-row lg:gap-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: [0.19, 1, 0.22, 1] }}
           >
-            <div className="relative w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] sm:px-12 sm:py-16">
+            <CreatorVideoButton
+              character="ironman"
+              tooltip="Mark III · Suit-Up"
+              label="Iron Man · 1111"
+              configured={creatorVideos.ironman.type !== 'none'}
+              onClick={() => setActiveVideo('ironman')}
+              className="order-2 lg:order-1"
+            />
+            <div className="group/card relative order-1 w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] transition-shadow duration-500 hover:border-amber-200/30 hover:shadow-[0_0_70px_-12px_rgba(251,191,36,0.30)] sm:px-12 sm:py-16 lg:order-2">
               <div className="pointer-events-none absolute inset-x-[18%] top-0 h-px bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" aria-hidden="true" />
               <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-teal-300/10 blur-[90px]" aria-hidden="true" />
               <div className="pointer-events-none absolute -bottom-32 -right-24 h-72 w-72 rounded-full bg-amber-300/10 blur-[100px]" aria-hidden="true" />
@@ -225,7 +237,22 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
                 <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Retour au site
               </button>
             </div>
+            <CreatorVideoButton
+              character="doom"
+              tooltip="Dr. Doom · Acte II"
+              label="Dr. Doom · 2222"
+              configured={creatorVideos.doom.type !== 'none'}
+              onClick={() => setActiveVideo('doom')}
+              className="order-3 lg:order-3"
+            />
           </motion.main>
+          {activeVideo && (
+            <CreatorVideoOverlay
+              character={activeVideo}
+              source={activeVideo === 'ironman' ? creatorVideos.ironman : creatorVideos.doom}
+              onClose={() => setActiveVideo(null)}
+            />
+          )}
         </>
       )}
 
