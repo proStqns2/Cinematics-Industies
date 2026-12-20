@@ -14,9 +14,11 @@ export function HomeHeroV2({ onNavigate, onStartBlankBuilder }: HomeHeroV2Props)
     <section
       aria-labelledby="home-hero-title"
       data-feature-flag="home-hero-v2"
-      className="relative isolate overflow-hidden border-b border-white/10 bg-[#07101a] text-slate-100"
+      className="relative isolate flex min-h-[100svh] flex-col justify-center overflow-hidden border-b border-white/10 bg-[#07101a] text-slate-100"
     >
-      {/* Fond plein écran (image fournie par l'utilisateur) — positionnement cover/center + voile de lisibilité. */}
+      {/* Fond plein écran (image fournie par l'utilisateur) — cover/center, pleinement visible.
+          Voile : assombrissement UNIQUEMENT derrière le texte (gauche) + léger vignettage,
+          afin que l'image reste nette et intégralement visible à droite. */}
       <img
         src="/home-bg.jpg"
         alt=""
@@ -24,12 +26,19 @@ export function HomeHeroV2({ onNavigate, onStartBlankBuilder }: HomeHeroV2Props)
         fetchPriority="high"
         decoding="async"
         className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+        style={{ filter: 'saturate(1.06) contrast(1.04) brightness(1.04)' }}
       />
+      {/* Assombrissement directionnel (texte à gauche) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(4,9,15,0.72)_0%,rgba(4,9,15,0.55)_45%,rgba(4,9,15,0.9)_100%)]"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(4,9,15,0.82)_0%,rgba(4,9,15,0.55)_38%,rgba(4,9,15,0.12)_72%,rgba(4,9,15,0.28)_100%)]"
       />
-      <div className="relative mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
+      {/* Vignettage doux pour ancrer les bords */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(120%_120%_at_50%_0%,transparent_55%,rgba(4,9,15,0.55)_100%)]"
+      />
+      <div className="relative mx-auto w-full max-w-7xl px-5 py-9 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
         <div className="grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[.06] px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-100">

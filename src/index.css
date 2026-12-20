@@ -294,8 +294,8 @@ input[type="range"].hud-slider::-moz-range-thumb {
 
 .home-hero-scrim {
   background:
-    linear-gradient(90deg, rgba(5, 10, 18, 0.95) 0%, rgba(5, 10, 18, 0.84) 36%, rgba(5, 10, 18, 0.18) 68%, rgba(5, 10, 18, 0.42) 100%),
-    linear-gradient(180deg, rgba(5, 10, 18, 0.50) 0%, rgba(5, 10, 18, 0) 35%, rgba(5, 10, 18, 0.70) 85%, #050A12 100%);
+    linear-gradient(100deg, rgba(5, 10, 18, 0.82) 0%, rgba(5, 10, 18, 0.55) 38%, rgba(5, 10, 18, 0.12) 70%, rgba(5, 10, 18, 0.30) 100%),
+    radial-gradient(120% 120% at 50% 0%, transparent 55%, rgba(5, 10, 18, 0.55) 100%);
 }
 
 
