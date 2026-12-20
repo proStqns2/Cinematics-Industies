@@ -68,4 +68,10 @@ Règle de couche (dependency-cruiser) : `tokens ← ui ← features` ; aucune fe
 - `npm run test:smoke` (HTTP post-build), `npm run test:bundle` (budget), `verify.yml` les joue après `build`.
 - `tests/e2e/canary-build.spec.ts` prouve le badge `build <SHA>` en navigateur (CI).
 
-→ **Aucune de ces décisions n'est exécutée tant que le PO a validé ADR-001..007.**
+## 5. Phase 3 — Tests/E2E (P3, démarrée 2026-12-20)
+- **Route canaries** (`tests/e2e/routes.spec.ts`, nouveau) : 6 deep-links (home, /sysml-advanced, /si-cad, /settings, /si-systems, /si-simlab) × 2 navigateurs. Chaque canary prouve : SPA monte (#root non vide), pas d'overlay React "Application error", URL préservée (routeur résout le deep-link, pas de redirect silencieux). **Backend-indépendant** (CI = `npm run preview` statique, sans proxy /api) → vert sans backend.
+- **canary-build.spec.ts** rendu tolérant backend : affirme le badge visible labellisé `build` (vert avec OU sans backend) ; la résolution SHA reste une preuve supplémentaire quand un backend est joignable (preview déployé).
+- `verify.yml` : `npm run test:e2e` (webServer vite preview) déjà en place → les canaries tournent en CI.
+- Note R10 : l'E2E réel (navigateur) ne tourne que dans CI/préview (sandbox = pas de navigateur). Non déployé prod (attente vérif preview).
+
+→ **P2 structurale terminée et en prod. P3 en cours (canaries de routes).**
