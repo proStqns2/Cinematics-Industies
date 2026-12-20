@@ -1,0 +1,51 @@
+/* ============================================================================
+ * SI-STUDIO — PONT DE TOKENS TAILWIND v4  ↔  SI-v5 (Vague « Design & UI »)
+ * Expose les tokens SI-v5 (siTokens.css) comme thème Tailwind de première classe.
+ * Génère les utilitaires : bg-si-surface, text-si-cyan, border-si-border,
+ * rounded-si-lg, shadow-si-card, … — une SEULE source de vérité typographique.
+ * Développement de RYAD YAZIDI.
+ * ========================================================================== */
+@theme inline {
+  /* Surfaces */
+  --color-si-bg-main: var(--si-v5-bg-main);
+  --color-si-bg-secondary: var(--si-v5-bg-secondary);
+  --color-si-surface: var(--si-v5-surface);
+  --color-si-surface-elevated: var(--si-v5-surface-elevated);
+  --color-si-border: var(--si-v5-border);
+  --color-si-border-strong: var(--si-v5-border-strong);
+
+  /* Typographie */
+  --color-si-text: var(--si-v5-text-primary);
+  --color-si-text-secondary: var(--si-v5-text-secondary);
+  --color-si-text-muted: var(--si-v5-text-muted);
+
+  /* Accents sémantiques */
+  --color-si-cyan: var(--si-v5-cyan);
+  --color-si-cyan-soft: var(--si-v5-cyan-soft);
+  --color-si-orange: var(--si-v5-orange);
+  --color-si-orange-soft: var(--si-v5-orange-soft);
+  --color-si-ember: var(--si-v5-ember);
+  --color-si-success: var(--si-v5-success);
+  --color-si-success-soft: var(--si-v5-success-soft);
+  --color-si-warning: var(--si-v5-warning);
+  --color-si-warning-soft: var(--si-v5-warning-soft);
+  --color-si-error: var(--si-v5-error);
+  --color-si-error-soft: var(--si-v5-error-soft);
+  --color-si-accent: var(--si-v5-accent);
+  --color-si-accent-soft: var(--si-v5-accent-soft);
+
+  /* Rayons */
+  --radius-si-sm: var(--si-v5-radius-sm);
+  --radius-si-md: var(--si-v5-radius-md);
+  --radius-si-lg: var(--si-v5-radius-lg);
+  --radius-si-xl: var(--si-v5-radius-xl);
+
+  /* Élévation */
+  --shadow-si-card: var(--si-shadow-card);
+  --shadow-si-elevated: var(--si-shadow-elevated);
+
+  /* Animation de précision */
+  --ease-si-precision: var(--si-ease-precision);
+  --duration-si-fast: var(--si-duration-fast);
+  --duration-si-normal: var(--si-duration-normal);
+}
