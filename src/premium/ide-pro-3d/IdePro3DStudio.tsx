@@ -10,6 +10,7 @@ import {
   Download,
   FileCode2,
   Loader2,
+  Network,
   Play,
   RotateCcw,
   Send,
@@ -57,6 +58,11 @@ import {
   type TemporalWorkflowCheckpoint,
 } from '../shared/effectPipeline';
 import { buildTransientProviderHeaders } from '../../engine/freeLlmGateway';
+import {
+  SystemDesignVisualStudio,
+  createEmptySystemDesignBlueprint,
+} from '../../components/system-design/SystemDesignVisualStudio';
+import type { SystemDesignBlueprint } from '../../types/systemDesign';
 
 interface IdePro3DStudioProps {
   geminiConfig: GeminiConfig;
@@ -86,7 +92,7 @@ const CSHARP_API_SNIPPETS: Array<{ id: string; label: string; tag: string; snipp
   },
 ];
 
-type BottomTab = 'console' | 'workflows' | 'params' | 'copilot';
+type BottomTab = 'console' | 'workflows' | 'params' | 'copilot' | 'systemdesign';
 
 const FILE_ORDER: IdeFileName[] = [
   'Generator.cs',
@@ -155,6 +161,14 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomTab>('console');
+  const [sdBlueprint, setSdBlueprint] = useState<SystemDesignBlueprint>(() =>
+    createEmptySystemDesignBlueprint('IDE PRO · Architecture Système')
+  );
+  const handleSdBlueprintChange = useCallback(
+    (updater: (prev: SystemDesignBlueprint) => SystemDesignBlueprint) =>
+      setSdBlueprint(updater),
+    []
+  );
 
   // Logs & Effect/Temporal Workflow Runs
   const [logs, setLogs] = useState<IdeConsoleLog[]>([]);
@@ -888,6 +902,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                 ['params', `Curseurs [Param] (${paramDefs.length})`, Sliders],
                 ['workflows', `Effect / Temporal (${workflowRuns.length})`, Workflow],
                 ['copilot', 'Copilote IA C# / Three.js', Bot],
+                ['systemdesign', 'Architecture / System Design', Network],
               ] as const
             ).map(([id, lbl, Icon]) => (
               <button
@@ -916,7 +931,13 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
           )}
         </div>
 
-        <div className="max-h-52 min-h-[140px] overflow-y-auto p-3">
+        <div
+          className={`p-3 ${
+            bottomTab === 'systemdesign'
+              ? 'h-[540px] overflow-hidden'
+              : 'max-h-52 min-h-[140px] overflow-y-auto'
+          }`}
+        >
           {bottomTab === 'console' && (
             <div className="space-y-1 font-mono text-[10.5px]">
               {logs.length === 0 ? (
@@ -1113,6 +1134,15 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {bottomTab === 'systemdesign' && (
+            <SystemDesignVisualStudio
+              blueprint={sdBlueprint}
+              onChangeBlueprint={handleSdBlueprintChange}
+              onNotify={onNotify}
+              compact
+            />
           )}
         </div>
       </div>
