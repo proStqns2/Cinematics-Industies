@@ -38,6 +38,7 @@
     "test:ops": "node --experimental-strip-types --test tests/ops-kernel.test.mjs",
     "test:gltf-validator": "node --test tests/gltf-validator.test.mjs",
     "test:smoke": "node scripts/smoke-test.mjs",
+    "test:bundle": "node scripts/bundle-report.mjs",
     "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops && npm run test:gltf-validator",
     "test:e2e": "playwright test",
     "test:e2e:chromium": "playwright test --project=chromium",

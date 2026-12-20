@@ -20,6 +20,10 @@ jobs:
       - run: npm ci
       - run: npm run test:all
       - run: npm run build
+      - name: Post-build smoke test (served SPA + API canary)
+        run: npm run test:smoke
+      - name: Bundle budget guard
+        run: npm run test:bundle
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - name: Select the Playwright Chromium binary for Lighthouse
