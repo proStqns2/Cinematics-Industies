@@ -1,0 +1,61 @@
+# ARCHITECTURE — Phase 2 (monorepo, frameworks/langages, filets de couche)
+
+> Decision record. Chaque choix structurant passe par RFC → grille notée → spike → ADR → pilote flaggé.
+> État mesuré le 2026-12-20 (branche `arena/6d97561c`, main `e59ee72` + nettoyage miroir dist).
+
+## 0. État mesuré (R3 — preuves)
+- **Taille** : 123 998 lignes TS/TSX dans `src`. **14 fichiers > 1500 lignes** ; top : `src/engine/pysparkRuntime.ts` (2889), `src/premium/si-cad/SiCadStudio.tsx` (2771), `src/components/workshops/SystemDesignWorkshop.tsx` (2257), `src/sysml/SysMLWorkspaceHub.tsx` (2205), `src/engines/sysml/SysMLUnifiedCanvas.tsx` (2065), `src/components/workshops/KinematicWorkshop.tsx` (1910), `src/App.tsx` (1710).
+- **Duplication de dossiers** : `src/engine/` **ET** `src/engines/` coexistent (à fusionner en une seule racine moteur).
+- **Routage** : fait main via `window.history.pushState` dans `App.tsx` (lignes ~1005–1012) ; 4 URL réelles seulement ; pas de SPA fallback propre, pas de type-safety des routes.
+- **Server** : 2 implémentations Express 5 (`standalone.mjs`, `expressServer.mjs`) + la fonction Vercel `api/v1/index.mjs` (qui monte `expressServer`). À unifier.
+- **Bundle** (post-build) : initial JS 683 KB gz, initial CSS 58 KB gz. Chunks lazy lourds : `rapier` 1607 KB gz, `physics.worker` 1608 KB gz, `elk` 450 KB gz, `CinematicsSparkWorkshop` 272 KB gz, `three` 160 KB gz. → cibles de code-splitting Phase 2/6.
+- **Mounting Vercel** : Root Directory repassé à la **racine dépôt** (action PO) ; copie `dist → services/hf-ai-engine/dist` supprimée (plus nécessaire). `services/hf-ai-engine` = service Python FastAPI autonome.
+
+## 1. Cible monorepo (proposée)
+```
+apps/web/                 # l'app Vite/React actuelle (point d'entrée unique)
+packages/
+  tokens/                # design tokens source unique (CSS vars + W3C DT)
+  ui/                    # primitives accessibles (Radix/React Aria)
+  motion/                # animations (CSS natif + 1 lib)
+  icons/                 # un jeu d'icônes
+  viz/                   # graphe/SysML canvas (UNE lib)
+  domain-kinematics/     # moteur TS pur déterministe (Worker/WASM)
+  domain-sysml/          # moteur SysML (vue dérivée unique)
+  cad-kernel/            # noyau géométrique (WASM réel ou repli TS)
+  spark-core/            # moteur SI-Spark (lib paramétrique + routeur LLM serveur)
+  config/                # schémas/zod, feature flags
+services/
+  api/                   # backend Express 5 unique (issu de expressServer)
+  collab-worker/         # worker Cloudflare Yjs
+  python-science/        # fusion des 3 services Python (1 FastAPI)
+tools/                   # scripts (smoke, bundle, build)
+docs/                    # ADR, architecture, rapports de phase
+```
+Règle de couche (dependency-cruiser) : `tokens ← ui ← features` ; aucune feature n'importe une feature ; serveur n'expose que schémas/types ; lourd uniquement via `import()`.
+
+## 2. Décisions ouvertes (à trancher PO — R9)
+| # | Sujet | Recommandation | Alternative |
+|---|---|---|---|
+| ADR-001 | **Routage** | TanStack Router (type-safe, lazy par route, SEO-friendly) | React Router v6 (familier) |
+| ADR-002 | **Package manager** | garder **npm** (zéro rupture, verrouillé) | pnpm (plus rapide, liens stricts) |
+| ADR-003 | **Orchestrateur monorepo** | npm workspaces + `turbo` (cache/build) | garder Nx (si gain mesuré) |
+| ADR-004 | **Éditeur code (IDE Pro 3D)** | Monaco (VS Code source, transpileur C#→Three.js) | CodeMirror 6 (plus léger) |
+| ADR-005 | **Graphe/SysML** | UNE lib (XYFlow pour canvas interactif, ELK layout) | garder Cytoscape + D3 (à consolider) |
+| ADR-006 | **Physique** | Rapier (WASM, perf) pour 3D ; Matter.js seulement si 2D simple | Matter.js seul |
+| ADR-007 | **IA** | UNE couche fournisseur serveur + routeur modèles (zod strict) | garder Gemini direct + LangChain |
+
+## 3. Plan d'exécution (strangler, R2)
+1. **Ce tour** : nettoyage miroir dist (fait) ; ce doc ADR ; poser les feature flags.
+2. **P2-a** : scaffolder les `packages/*` + `apps/web` (sans déplacer le code applicatif) ; npm workspaces + dependency-cruiser (build-vert, zéro rupture runtime).
+3. **P2-b** : fusion `src/engine` + `src/engines` → `packages/domain-*`.
+4. **P2-c** : routage — poser TanStack Router (ou React Router) avec 1 route réelle d'abord (`/`), transférer les 4 routes existantes, garder pushState comme repli.
+5. **P2-d** : découpe des fichiers > 800 lignes en modules < 400 lignes testés (commencer par `App.tsx` → route registry + workbench shell).
+6. **P2-e** : unifier le serveur (une implémentation Express 5) ; supprimer `standalone.mjs` en double.
+7. **P2-f** : consolider les frameworks par rôle (ADR-005/006/007) avec spikes mesurés.
+
+## 4. Garde-fous déjà en place (Phase 1)
+- `npm run test:smoke` (HTTP post-build), `npm run test:bundle` (budget), `verify.yml` les joue après `build`.
+- `tests/e2e/canary-build.spec.ts` prouve le badge `build <SHA>` en navigateur (CI).
+
+→ **Aucune de ces décisions n'est exécutée tant que le PO a validé ADR-001..007.**
