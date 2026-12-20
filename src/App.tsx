@@ -74,6 +74,7 @@ import {
 } from './engine/supabaseWorkspace';
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
+import GuidanceProvider from './guidance/guidance';
 import { DeveloperPage } from './components/DeveloperPage';
 import { prewarmIntroVideo } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
@@ -1151,6 +1152,7 @@ export const App: React.FC = () => {
     !isSysmlWorkspace;
 
   return (
+    <GuidanceProvider onNavigate={(ws: string) => handleSelectWorkshop(ws as WorkshopId)}>
     <div className="si-app-shell flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#050810] text-slate-100" data-engineering-environment={visualWorkspace}>
       <SparkTransitionOverlay transition={sparkTransition} onDismiss={dismissTransition} />
       {/* HORIZONTAL TOP NAVIGATION BAR (SI-STUDIO · Développement de RYAD YAZIDI) */}
@@ -1719,6 +1721,7 @@ export const App: React.FC = () => {
       <SystemStatusBanner />
       <BuildBadge />
     </div>
+    </GuidanceProvider>
   );
 };
 

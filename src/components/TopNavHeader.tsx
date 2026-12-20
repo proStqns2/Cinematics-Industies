@@ -564,6 +564,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 : 'border-slate-700/90 bg-[#0d1420]/90 text-slate-200 hover:border-cyan-400/55 hover:text-white'
             }`}
             title="Ouvrir Copilote & Auditeur IA (Agent 4)"
+            data-guidance="copilot"
           >
             <MessageSquareCode className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden text-[11px] 2xl:inline">Copilot</span>

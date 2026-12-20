@@ -26,7 +26,9 @@ import type {
 } from '../types/mecha';
 import { HealthGauge } from './HealthGauge';
 
-export type CopilotDrawerTab = 'audit' | 'qc' | 'adversarial' | 'chat';
+import { useGuidance, GUIDANCE_GOALS } from '../guidance/guidance';
+
+export type CopilotDrawerTab = 'audit' | 'qc' | 'adversarial' | 'chat' | 'guide';
 
 interface CopilotDrawerProps {
   open: boolean;
@@ -82,6 +84,7 @@ export const CopilotDrawer: React.FC<CopilotDrawerProps> = ({
     }
   }, [messages, activeTab]);
 
+  const { guideTo, navigate } = useGuidance();
   if (!open) return null;
 
   const openFlags = ambiguities.filter((a) => !a.resolved);
@@ -122,13 +125,14 @@ export const CopilotDrawer: React.FC<CopilotDrawerProps> = ({
       </div>
 
       {/* 4 Compact Progressive Sub-tabs */}
-      <div className="px-2.5 pt-2 pb-2 border-b border-slate-800/70 grid grid-cols-4 gap-1">
+      <div className="px-2.5 pt-2 pb-2 border-b border-slate-800/70 grid grid-cols-5 gap-1">
         {(
           [
             { id: 'audit', label: `Santé${openFlags.length ? ` (${openFlags.length})` : ''}` },
             { id: 'qc', label: `QC${qcAlertCount ? ` (${qcAlertCount})` : ' ✓'}` },
             { id: 'adversarial', label: '2e Avis' },
             { id: 'chat', label: `Chat${messages.length ? ` (${messages.length})` : ''}` },
+            { id: 'guide', label: 'Guide' },
           ] as const
         ).map((t) => (
           <button
@@ -595,6 +599,30 @@ export const CopilotDrawer: React.FC<CopilotDrawerProps> = ({
       )}
 
       {/* TAB 4: INTERACTIVE NATURAL-LANGUAGE COPILOT CHAT */}
+      {activeTab === 'guide' && (
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          <p className="text-[11px] leading-relaxed text-slate-400">
+            Choisissez un objectif : le copilote vous emmène au bon endroit et le met en évidence.
+          </p>
+          <div className="grid grid-cols-1 gap-2">
+            {GUIDANCE_GOALS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => {
+                  if (g.navigateTo) navigate?.(g.navigateTo);
+                  guideTo(g.id);
+                }}
+                className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 text-left transition-colors hover:border-[#00F5D4]/50 hover:bg-[#00F5D4]/10"
+              >
+                <span className="block text-xs font-semibold text-slate-100">{g.label}</span>
+                <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">{g.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {activeTab === 'chat' && (
         <div ref={feedRef} className="flex-1 overflow-y-auto p-3 space-y-2.5">
           <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">

@@ -37,7 +37,7 @@ function HomePageView(props: HomePageProps) {
             <SectionHeader headingId="home-workshops-title" eyebrow="LES ATELIERS DE CRÉATION" title="Un espace précis pour chaque discipline" description="Cinq ateliers spécialisés, connectés par le même environnement de travail." />
             <div className="grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
               {LAB_REGISTRY.map(({ id, title, eyebrow, text, proof, action, Icon, run }, index) => (
-                <SurfaceCard key={id} className={`group flex min-h-64 flex-col justify-between motion-reduce:transition-none ${index < 2 ? 'md:col-span-3' : 'md:col-span-2'}`}>
+                <SurfaceCard key={id} data-guidance={id} className={`group flex min-h-64 flex-col justify-between motion-reduce:transition-none ${index < 2 ? 'md:col-span-3' : 'md:col-span-2'}`}>
                   <div>
                     <div className="flex items-start justify-between gap-4">
                       <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-200"><Icon size={20} aria-hidden="true" /></span>
