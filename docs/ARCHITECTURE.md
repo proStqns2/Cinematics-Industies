@@ -45,6 +45,16 @@ Règle de couche (dependency-cruiser) : `tokens ← ui ← features` ; aucune fe
 | ADR-006 | **Physique** | Rapier (WASM, perf) pour 3D ; Matter.js seulement si 2D simple | Matter.js seul |
 | ADR-007 | **IA** | UNE couche fournisseur serveur + routeur modèles (zod strict) | garder Gemini direct + LangChain |
 
+### Décisions PO (2026-12-20) — validées
+- **ADR-001 Routage** → **TanStack Router** (type-safe, lazy par route)
+- **ADR-002 Package manager** → **npm** (zéro rupture, verrouillé)
+- **ADR-003 Orchestrateur monorepo** → **npm workspaces + turbo**
+- **ADR-004 Éditeur IDE Pro 3D** → **Monaco** (source VS Code, transpileur C#→Three.js)
+- **ADR-005 Graphe/SysML** → **XYFlow + ELK** (UNE stack canvas+layout)
+- **ADR-006 Physique** → **Rapier** (WASM)
+- **ADR-007 IA** → en attente de décision (recommandation : couche serveur unique + zod)
+
+
 ## 3. Plan d'exécution (strangler, R2)
 1. **Ce tour** : nettoyage miroir dist (fait) ; ce doc ADR ; poser les feature flags.
 2. **P2-a** : scaffolder les `packages/*` + `apps/web` (sans déplacer le code applicatif) ; npm workspaces + dependency-cruiser (build-vert, zéro rupture runtime).

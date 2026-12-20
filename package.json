@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "description": "MECHA-CORE // SysML Studio — Atelier multimodal d'analyse cinématique ISO 3952 et d'ingénierie système SysML v1.6 orchestré par Gemini",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
