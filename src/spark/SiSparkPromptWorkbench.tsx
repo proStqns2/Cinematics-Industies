@@ -4,7 +4,7 @@ import type { GeminiConfig, MechaProject } from '../types/mecha';
 import type { SystemDesignBlueprint } from '../types/systemDesign';
 import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
 import { buildTailoredLocalSystemDesign, readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
-import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
+import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engine/ai/qwenSparkEngine';
 import { normalizeSparkResponse, type RawSparkResponse } from '../engine/sparkGenerator';
 import { auditSiSparkProject } from './siSparkDeterministicAudit';
 import { runAgentPipeline } from './agentExecutionPipeline';
