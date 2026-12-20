@@ -18,6 +18,7 @@ export type WorkshopId =
   | 'system-design'
   | 'workspace'
   | 'export'
+  | 'freecad'
   | 'settings';
 
 export type JointType =

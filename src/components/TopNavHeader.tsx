@@ -75,6 +75,7 @@ const PROJECT_ITEMS: Array<{
 }> = [
   { id: 'workspace', code: 'LIVE', label: 'Multi-Work Cloud', desc: 'Workspaces Supabase & collab temps réel', Icon: FolderKanban },
   { id: 'export', code: 'PDF', label: 'Dossier & Exports', desc: 'Rapport technique, SVG, JSON, STEP', Icon: FileDown },
+  { id: 'freecad', code: 'CAD', label: 'FreeCAD Tech', desc: 'Primitives paramétriques (Box, Cylindre, Sphère, Cône, Tore, Prisme, Coin)', Icon: Box },
 ];
 
 type OpenMenu = 'kin' | 'sysml' | 'proj' | 'modeling' | null;

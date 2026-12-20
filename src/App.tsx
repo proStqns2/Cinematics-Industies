@@ -148,6 +148,12 @@ const ExportDossierWorkshop = lazy(() =>
   }))
 );
 
+const FreeCadTechWorkshop = lazy(() =>
+  import('./components/workshops/FreeCadTechWorkshop').then((m) => ({
+    default: m.FreeCadTechWorkshop,
+  }))
+);
+
 function nowStamp(): string {
   const d = new Date();
   return d.toTimeString().slice(0, 8);
@@ -1356,6 +1362,12 @@ export const App: React.FC = () => {
                 onOpenKinematics={() => setActiveWorkshop('kinematics')}
                 onNotify={notify}
               />
+            </div>
+          )}
+
+          {activeWorkshop === 'freecad' && (
+            <div className="si-system-design-bg h-full overflow-y-auto px-3 py-3 lg:px-5 lg:py-4">
+              <FreeCadTechWorkshop />
             </div>
           )}
 

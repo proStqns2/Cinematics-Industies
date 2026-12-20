@@ -253,6 +253,17 @@ export const WORKSHOP_TRANSITION_META: Record<WorkshopId, PageTransitionMeta> = 
     isSpark: false,
     workshopId: 'settings',
   },
+  freecad: {
+    code: '11 // FREECAD TECH',
+    eyebrow: 'SI-CAD · MOTEUR GÉOMÉTRIQUE INSPIRÉ DE FREECAD (Part::Box, Cylindre, Sphère, Cône, Tore, Prisme, Coin)',
+    titleLead: 'FREECAD ',
+    titleAccent: 'TECH',
+    subtitle: 'Primitives paramétriques canoniques FreeCAD rendues en WebGL Three.js',
+    accentHex: '#53B7E8',
+    secondaryHex: '#E99843',
+    isSpark: false,
+    workshopId: 'freecad',
+  },
 };
 
 function prefersReducedMotion(): boolean {
