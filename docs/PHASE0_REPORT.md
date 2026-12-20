@@ -55,9 +55,17 @@
 5. **Budgets de performance (Phase 6)** : chunks > 1100 KB toujours émis
    (`cad-kernel` 4,3 MB, `index` 1,87 MB, `xyflow` 1,68 MB, `three` 1,31 MB).
    Non conforme aux budgets du plan ; non corrigé (à traiter en Phase 2/6).
-6. **Déploiement du commit `4d62241`** : au moment du rapport, le canari sert
-   toujours `7919af7` → build Vercel de `4d62241` en cours OU en échec. Non vérifié
-   (token Vercel limité : pas d'accès aux logs de build).
+6. **Déploiement des commits `4d62241` (registre) et `825f436` (rapport)** : le canari
+   sert toujours `7919af7`. Cause racine confirmée via le *commit status* GitHub
+   (Vercel renvoie ses statues au dépôt) :
+   `Vercel – cinematics-industries: failure — Deployment rate limited — retry in 24 hours.`
+   ➜ **Ce n'est PAS une erreur de code** (build local de ces commits = vert). Le projet
+   Vercel est sous quota/rate-limit ; les déploiements sont bloqués jusqu'à levée de la
+   limite. Les changements sont commités sur `main` (HEAD `825f436`) et se déploieront
+   automatiquement dès que la limite saute. Aucune action code requise.
+   ⚠️ Projet `hf-ai-engine` (séparé, enraciné dans `services/hf-ai-engine`) : échec de
+   déploiement préexistant, sans rapport avec ces changements (complexité de montage
+   déjà signalée dans le MASTER PLAN §3). N'affecte pas le site principal.
 
 ## 6. Points bloqués + alternatives (R9 / R10)
 - **Noyaux lourds (CAD paramétrique, Blender/Godot, serveur VS Code, kernels Python)**
@@ -80,3 +88,12 @@
 - Choisir la trajectoire pour les items bloqués §6 (A vs B) — décision utilisateur
   car implique périmètre moteur.
 - Autoriser ensuite Phase 1 (filet CI/smoke/perf) puis Phase 2 (architecture).
+
+## 8. Blocage déploiement Vercel (R10)
+- Symptôme : canari en production figé sur SHA `7919af7` malgré 2 pushes suivants.
+- Diagnostic : status GitHub du commit = `Deployment rate limited — retry in 24 hours`
+  sur le projet `cinematics-industries`.
+- Impact : les commits `4d62241` + `825f436` ne sont pas encore en production.
+- Action : attendre la levée de la limite Vercel (compte) ; aucune correction code.
+  Possibilité utilisateur : forcer un redeploy depuis le dashboard Vercel une fois la
+  limite levée. Le HEAD `main` le plus récent sera alors servi.
