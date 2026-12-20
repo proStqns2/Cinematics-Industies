@@ -1,0 +1,98 @@
+/* ============================================================================
+ * IDE Pro 3D — Docks redimensionnables + Gizmo de transformation (style Blender)
+ * UI/UX uniquement : aucune dépendance moteur lourde.
+ * ========================================================================== */
+
+/* --- Splitters de dock (poignées de redimensionnement) --- */
+.resizable-dock-splitter-x,
+.resizable-dock-splitter-y {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  transition: background 120ms ease;
+  touch-action: none;
+}
+.resizable-dock-splitter-x {
+  width: 10px;
+  cursor: col-resize;
+}
+.resizable-dock-splitter-y {
+  height: 10px;
+  cursor: row-resize;
+}
+.resizable-dock-splitter-x::before,
+.resizable-dock-splitter-y::before {
+  content: '';
+  position: absolute;
+  background: rgba(0, 240, 255, 0.18);
+  border-radius: 999px;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+.resizable-dock-splitter-x::before {
+  width: 2px;
+  height: 46%;
+}
+.resizable-dock-splitter-y::before {
+  height: 2px;
+  width: 46%;
+}
+.resizable-dock-splitter-x:hover::before,
+.resizable-dock-splitter-x:active::before {
+  background: rgba(0, 240, 255, 0.7);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+}
+.resizable-dock-splitter-y:hover::before,
+.resizable-dock-splitter-y:active::before {
+  background: rgba(0, 240, 255, 0.7);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+}
+.resizable-dock-grip {
+  position: relative;
+  z-index: 1;
+  width: 4px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.resizable-dock-splitter-y .resizable-dock-grip {
+  width: 26px;
+  height: 4px;
+}
+.resizable-dock-splitter-x:hover .resizable-dock-grip,
+.resizable-dock-splitter-y:hover .resizable-dock-grip {
+  background: rgba(0, 240, 255, 0.85);
+}
+
+/* --- Overlay du gizmo de transformation 3D --- */
+.ide-gizmo-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+.ide-gizmo-widget {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  user-select: none;
+}
+.ide-gizmo-handle {
+  pointer-events: auto;
+  cursor: grab;
+}
+.ide-gizmo-handle:active {
+  cursor: grabbing;
+}
+.ide-gizmo-axis-line {
+  pointer-events: none;
+}
+.ide-gizmo-toolbar {
+  pointer-events: auto;
+}

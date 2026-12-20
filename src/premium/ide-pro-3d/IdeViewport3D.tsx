@@ -195,6 +195,7 @@ export interface ResolvedIdeSolid {
   geometry: THREE.BufferGeometry;
   position: [number, number, number];
   rotationDeg: [number, number, number];
+  scale?: [number, number, number];
   color: string;
   metalness: number;
   roughness: number;
@@ -240,6 +241,7 @@ export function resolveIdeSolidsWithCsg(commands: IdePrimitiveCommand[]): Resolv
             geometry: res.geometry,
             position: res.centerOffset,
             rotationDeg: [0, 0, 0],
+            scale: [1, 1, 1],
             color: cmd.color || sA.color,
             metalness: sA.metalness,
             roughness: sA.roughness,
@@ -257,6 +259,7 @@ export function resolveIdeSolidsWithCsg(commands: IdePrimitiveCommand[]): Resolv
       geometry: buildIdePrimitiveGeometry(cmd),
       position: [...cmd.position],
       rotationDeg: [...cmd.rotationDeg],
+      scale: [...(cmd.scale ?? [1, 1, 1])],
       color: cmd.color,
       metalness: cmd.metalness,
       roughness: cmd.roughness,
@@ -283,6 +286,7 @@ export function buildIdeExportGroup(commands: IdePrimitiveCommand[]): THREE.Grou
       THREE.MathUtils.degToRad(s.rotationDeg[1]),
       THREE.MathUtils.degToRad(s.rotationDeg[2])
     );
+    mesh.scale.set(s.scale?.[0] ?? 1, s.scale?.[1] ?? 1, s.scale?.[2] ?? 1);
     group.add(mesh);
   }
   return group;
@@ -519,6 +523,7 @@ export const IdeViewport3D: React.FC<IdeViewport3DProps> = ({
         THREE.MathUtils.degToRad(cmd.rotationDeg[1]),
         THREE.MathUtils.degToRad(cmd.rotationDeg[2])
       );
+      mesh.scale.set(cmd.scale?.[0] ?? 1, cmd.scale?.[1] ?? 1, cmd.scale?.[2] ?? 1);
       group.add(mesh);
 
       if (showBboxes) {

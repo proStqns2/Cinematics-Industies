@@ -47,6 +47,7 @@ export interface IdePrimitiveCommand {
   kind: IdePrimitiveKind;
   position: [number, number, number];
   rotationDeg: [number, number, number];
+  scale?: [number, number, number];
   color: string;
   metalness: number;
   targetName?: string;
