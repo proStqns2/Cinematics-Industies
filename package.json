@@ -11,7 +11,7 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "node --max-old-space-size=2800 ./node_modules/typescript/bin/tsc -b && node --max-old-space-size=2800 ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "server": "node src/server/standalone.mjs",
+    "server": "node src/server/expressServer.mjs",
     "api:express": "node src/server/expressServer.mjs",
     "qwen:code": "npx --yes @qwen-code/qwen-code",
     "test:express": "node --test tests/v6-express-and-solvers.test.mjs",
