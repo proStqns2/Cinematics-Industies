@@ -747,3 +747,58 @@ input[type="range"].hud-slider::-moz-range-thumb {
     display: block !important;
   }
 }
+
+/* ============================================================================
+ * SI-STUDIO — coque applicative ambiante « laboratoire » (Vague 5)
+ * Dégradés radiaux teintés par les tokens SI-v5 (source unique de vérité).
+ * Le <div className="si-app-shell"> racine (src/App.tsx) porte cette classe.
+ * Développement de RYAD YAZIDI.
+ * ========================================================================== */
+.si-app-shell {
+  position: relative;
+  isolation: isolate;
+}
+.si-app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 620px at 15% -8%, var(--si-v5-cyan-soft), transparent 60%),
+    radial-gradient(900px 520px at 100% 4%, var(--si-v5-orange-soft), transparent 55%),
+    radial-gradient(820px 720px at 48% 116%, color-mix(in srgb, var(--si-v5-cyan) 8%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--si-v5-bg-main) 0%, #060b14 100%);
+}
+.si-app-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 60px 60px;
+  -webkit-mask-image: radial-gradient(circle at 50% 38%, #000 0%, transparent 82%);
+  mask-image: radial-gradient(circle at 50% 38%, #000 0%, transparent 82%);
+}
+.si-app-shell > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes siGridDrift {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 60px 60px, 60px 60px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .si-app-shell::after {
+    animation: siGridDrift 40s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-app-shell::after {
+    animation: none !important;
+  }
+}
