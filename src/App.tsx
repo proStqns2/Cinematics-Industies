@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { BuildBadge } from './components/BuildBadge';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
@@ -256,6 +257,9 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
+  // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
+  // Repli pushState conservé via le listener `popstate` plus bas (R9).
+  const navigate = useNavigate();
   useEffect(() => {
     if (activeWorkshop !== 'home' || developerPageOpen) return;
     return prewarmIntroVideo();
@@ -1003,13 +1007,13 @@ export const App: React.FC = () => {
       triggerPageTransition(next, activeWorkshop);
       setActiveWorkshop(next);
       if (next === 'sysml-advanced' && window.location.pathname !== '/sysml-advanced') {
-        window.history.pushState({ workspace: next }, '', '/sysml-advanced');
+        navigate({ to: '/sysml-advanced' });
       } else if (next === 'si-cad' && window.location.pathname !== '/si-cad') {
-        window.history.pushState({ workspace: next }, '', '/si-cad');
+        navigate({ to: '/si-cad' });
       } else if (next === 'settings' && window.location.pathname !== '/settings') {
-        window.history.pushState({ workspace: next }, '', '/settings');
+        navigate({ to: '/settings' });
       } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings') {
-        window.history.pushState({ workspace: next }, '', '/');
+        navigate({ to: '/' });
       }
     },
     [activeWorkshop, triggerPageTransition]
@@ -1018,7 +1022,7 @@ export const App: React.FC = () => {
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
       const nextPath = tab === 'simlab' ? '/si-systems' : '/';
-      if (window.location.pathname !== nextPath) window.history.pushState({ workspace: 'modeling', tab }, '', nextPath);
+      if (window.location.pathname !== nextPath) navigate({ to: nextPath });
       restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
       triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
@@ -1035,13 +1039,13 @@ export const App: React.FC = () => {
         return;
       }
       if (mode === 'sicad') {
-        if (window.location.pathname !== '/si-cad') window.history.pushState({ workspace: 'si-cad' }, '', '/si-cad');
+        if (window.location.pathname !== '/si-cad') navigate({ to: '/si-cad' });
         triggerPageTransition('si-cad', activeWorkshop);
         restoreStudioTheme(false, 'si-cad');
         setActiveWorkshop('si-cad');
         return;
       }
-      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'spark' }, '', '/');
+      if (window.location.pathname !== '/') navigate({ to: '/' });
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);

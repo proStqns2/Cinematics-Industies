@@ -59,7 +59,7 @@ Règle de couche (dependency-cruiser) : `tokens ← ui ← features` ; aucune fe
 1. **Ce tour** : nettoyage miroir dist (fait) ; ce doc ADR ; poser les feature flags.
 2. **P2-a** : scaffolder les `packages/*` + `apps/web` (sans déplacer le code applicatif) ; npm workspaces + dependency-cruiser (build-vert, zéro rupture runtime).
 3. **P2-b** : fusion `src/engine` + `src/engines` → `packages/domain-*`.
-4. **P2-c** : routage — poser TanStack Router (ou React Router) avec 1 route réelle d'abord (`/`), transférer les 4 routes existantes, garder pushState comme repli.
+4. **P2-c** : routage — **PILOTE IMPLÉMENTÉ** (2026-12-20). `src/router/router.tsx` : registre typé TanStack Router (routes `/`, `/sysml-advanced`, `/si-cad`, `/settings`, `/si-systems`, `/si-simlab`) + `Register`. `main.tsx` monte `<RouterProvider>`. `App.tsx` : 6 `pushState` → `navigate({to})` (7 appels typés), `popstate` conservé comme repli (R9). Lazy des 4 vues déjà en place (`React.lazy` lignes 135-145). Build vert, smoke 11/11, bundle OK. **Non déployé prod (R8/R10 : pas de vérif visuelle possible dans le sandbox).**
 5. **P2-d** : découpe des fichiers > 800 lignes en modules < 400 lignes testés (commencer par `App.tsx` → route registry + workbench shell).
 6. **P2-e** : unifier le serveur (une implémentation Express 5) ; supprimer `standalone.mjs` en double.
 7. **P2-f** : consolider les frameworks par rôle (ADR-005/006/007) avec spikes mesurés.
