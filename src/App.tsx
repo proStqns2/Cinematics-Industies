@@ -78,6 +78,7 @@ import { DeveloperPage } from './components/DeveloperPage';
 import { SparkIntroGate } from './components/spark/SparkIntroGate';
 import { prewarmIntroVideo } from './config/intro';
 import { PageTitleIntro } from './components/PageTitleIntro';
+import { VersionBadge } from './components/VersionBadge';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -1188,6 +1189,7 @@ export const App: React.FC = () => {
         onOpenDeveloperPage={() => setDeveloperPageOpen(true)}
       />
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
+      <VersionBadge />
       {activeWorkshop === 'spark' && <SparkIntroGate />}
 
       {pageTitleIntro && (
