@@ -12,25 +12,32 @@ import { GUIDE_ANCHORS, getWiredAnchors } from '../src/engine/guideAnchors.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+const SOURCE_BY_ANCHOR = {
+  'guide-lamp-doom': 'src/components/TopNavHeader.tsx',
+  'guide-spark-generate': 'src/spark/SiSparkPromptWorkbench.tsx',
+  'guide-cinematique-add-link': 'src/components/kinematics/ParametricModelerPanel.tsx',
+  'guide-sicad-export': 'src/apps/si-cad/SICadApp.tsx',
+  'guide-sysml-add': 'src/components/system-design/SystemDesignCanvas.tsx',
+  'guide-ide-run': 'src/premium/ide-pro-3d/IdePro3DStudio.tsx',
+};
+
 test('les ancres « câblé » correspondent à un data-guide-id réel dans le DOM', () => {
-  const sources = {
-    'guide-lamp-doom': readFileSync(`${root}src/components/TopNavHeader.tsx`, 'utf8'),
-    'guide-spark-generate': readFileSync(`${root}src/spark/SiSparkPromptWorkbench.tsx`, 'utf8'),
-  };
   for (const anchor of getWiredAnchors()) {
-    const src = sources[anchor.id];
-    assert.ok(src, `source manquante pour l'ancre ${anchor.id}`);
+    const rel = SOURCE_BY_ANCHOR[anchor.id];
+    assert.ok(rel, `fichier source non référencé pour l'ancre ${anchor.id}`);
+    const src = readFileSync(`${root}${rel}`, 'utf8');
     assert.ok(
       src.includes(`data-guide-id="${anchor.id}"`),
-      `L'ancre ${anchor.id} (${anchor.label}) n'est pas posée dans le composant.`,
+      `L'ancre ${anchor.id} (${anchor.label}) n'est pas posée dans ${rel}.`,
     );
   }
 });
 
-test('aucune ancre fictive : toute entrée « câblé » est présente dans le registre', () => {
+test('aucune ancre fictive : toute entrée « câblé » est présente dans le registre et le DOM', () => {
   const wired = getWiredAnchors();
-  assert.ok(wired.length >= 2, 'au moins 2 ancres câblées attendues');
+  assert.ok(wired.length >= 6, 'au moins 6 ancres câblées attendues');
   for (const a of wired) {
     assert.ok(GUIDE_ANCHORS.includes(a), 'ancre câblée absente du registre');
+    assert.ok(SOURCE_BY_ANCHOR[a.id], 'ancre câblée sans fichier source de preuve');
   }
 });

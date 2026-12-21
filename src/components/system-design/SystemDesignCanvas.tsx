@@ -292,7 +292,7 @@ export const SystemDesignCanvas: React.FC<SystemDesignCanvasProps> = ({
                 ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
                 : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-cyan-400/40 hover:text-white'
             }`}
-          >
+           data-guide-id="guide-sysml-add">
             <Plus className="h-3.5 w-3.5" />
             Ajouter un bloc
           </button>

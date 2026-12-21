@@ -497,6 +497,7 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           <div className="space-y-1.5 md:col-span-5">
             <button
               type="button"
+              data-guide-id="guide-cinematique-add-link"
               onClick={addJointQuick}
               className="flex w-full items-center justify-center gap-1 rounded-xl bg-[#00F5D4] px-3 py-1.5 text-[11px] font-bold text-slate-950 hover:brightness-110"
             >

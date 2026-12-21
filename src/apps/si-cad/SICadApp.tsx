@@ -787,7 +787,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
             <button onClick={saveNative}><FileDown size={14} /> Native .sicad.json</button>
             <button onClick={exportStl}><Download size={14} /> STL binary mesh</button>
             <button onClick={exportObjFile}><Download size={14} /> OBJ mesh</button>
-            <button onClick={exportGlb}><Download size={14} /> GLB scene</button>
+            <button data-guide-id="guide-sicad-export" onClick={exportGlb}><Download size={14} /> GLB scene</button>
             <button onClick={() => void exportServerFormat('step_ap214')}><Download size={14} /> STEP AP214</button>
             <button onClick={() => void exportServerFormat('cadquery_py')}><FileDown size={14} /> CadQuery .py</button>
             <button onClick={exportBomCsv}><FileDown size={14} /> BOM · CSV</button>

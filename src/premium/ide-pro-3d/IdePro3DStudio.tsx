@@ -550,6 +550,7 @@ export const IdePro3DStudio: React.FC<IdePro3DStudioProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
             <button
               type="button"
+              data-guide-id="guide-ide-run"
               onClick={() => void runBuild(files['Generator.cs'].content, paramValues, 'manual')}
               disabled={building}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/65 bg-gradient-to-r from-[#0e6b4a] to-[#179668] px-3 py-1.5 font-bold text-white shadow hover:brightness-110 cursor-pointer"
