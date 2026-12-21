@@ -5,6 +5,7 @@ import {
   GitCommitHorizontal,
   Ruler,
   SlidersHorizontal,
+  Terminal,
   Plus,
   Trash2,
   Copy,
@@ -34,6 +35,7 @@ import {
 import { JOINT_CATALOG, createJoint } from '../../utils/mechanicalCalc';
 import { MECHANISM_LIBRARY } from '../../engine/mechanismLibrary';
 import { mechanismToMechaProject } from '../../engine/mechanismToProject';
+import { KinematicTerminal } from './KinematicTerminal';
 
 const SAVED_LIBRARY_KEY = 'ci_user_custom_mechanisms_v1';
 
@@ -101,7 +103,7 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
   onClose,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'wizard' | 'solids' | 'joints' | 'links' | 'params' | 'library'>('solids');
+  const [tab, setTab] = useState<'wizard' | 'solids' | 'joints' | 'links' | 'params' | 'library' | 'terminal'>('solids');
   const [wizard, setWizard] = useState<WizardBuildParams>(DEFAULT_WIZARD_PARAMS);
   const [newParamName, setNewParamName] = useState('');
   const [newParamVal, setNewParamVal] = useState(50);
@@ -275,6 +277,7 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           { id: 'links' as const, label: `Barres / Formes (${project.kinematics.segments.length})`, Icon: Ruler },
           { id: 'params' as const, label: 'Moteur & Cotes', Icon: SlidersHorizontal },
           { id: 'library' as const, label: `Mes Modèles (${savedModels.length})`, Icon: FolderOpen },
+          { id: 'terminal' as const, label: 'Terminal', Icon: Terminal },
         ].map((t) => (
           <button
             key={t.id}
@@ -1125,6 +1128,12 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           )}
         </div>
       )}
+
+      {/* TAB 7: KINEMATIC TERMINAL BRIDGE (§3.3 UI) */}
+      {tab === 'terminal' && (
+        <KinematicTerminal onLoadModel={(p) => onUpdateProject(() => p)} />
+      )}
+
     </div>
   );
 };
