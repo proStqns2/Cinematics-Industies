@@ -21,5 +21,6 @@ export function resolveWorkspaceFromPath(pathname: string): ResolvedWorkspace {
     return { workshop: 'modeling', modelingTab: 'simlab' };
   }
   if (path === '/settings') return { workshop: 'settings' };
+  if (path === '/spark') return { workshop: 'spark' };
   return { workshop: 'home' };
 }

@@ -1019,7 +1019,9 @@ export const App: React.FC = () => {
         navigate({ to: '/si-cad' });
       } else if (next === 'settings' && window.location.pathname !== '/settings') {
         navigate({ to: '/settings' });
-      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings') {
+      } else if (next === 'spark' && window.location.pathname !== '/spark') {
+        navigate({ to: '/spark' });
+      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings' || activeWorkshop === 'spark') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings' && next !== 'spark') {
         navigate({ to: '/' });
       }
     },
@@ -1052,7 +1054,7 @@ export const App: React.FC = () => {
         setActiveWorkshop('si-cad');
         return;
       }
-      if (window.location.pathname !== '/') navigate({ to: '/' });
+      if (window.location.pathname !== '/spark') navigate({ to: '/spark' });
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);
