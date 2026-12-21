@@ -557,8 +557,88 @@ function buildSketchRevolveGeometry(profile: SketchProfile2D | undefined): THREE
   return geo;
 }
 
+// === Primitives FreeCAD (src/Mod/Part/App/PartFeatures.cpp) ===================
+const FC_DEG = Math.PI / 180;
+
+export function buildFcBox(width: number, height: number, depth: number): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(Math.max(1, width), Math.max(1, height), Math.max(1, depth));
+}
+
+export function buildFcCylinder(radius: number, height: number, angleDeg = 360): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(
+    Math.max(0.5, radius),
+    Math.max(0.5, radius),
+    Math.max(1, height),
+    64,
+    1,
+    false,
+    0,
+    Math.max(1, Math.min(360, angleDeg)) * FC_DEG
+  );
+}
+
+export function buildFcSphere(radius: number, angleDeg = 360): THREE.BufferGeometry {
+  return new THREE.SphereGeometry(
+    Math.max(0.5, radius),
+    64,
+    48,
+    0,
+    Math.max(1, Math.min(360, angleDeg)) * FC_DEG
+  );
+}
+
+export function buildFcCone(
+  radius1: number,
+  radius2: number,
+  height: number,
+  angleDeg = 360
+): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(
+    Math.max(0, radius2),
+    Math.max(0.5, radius1),
+    Math.max(1, height),
+    64,
+    1,
+    false,
+    0,
+    Math.max(1, Math.min(360, angleDeg)) * FC_DEG
+  );
+}
+
+export function buildFcTorus(radius1: number, radius2: number, angleDeg = 360): THREE.BufferGeometry {
+  const g = new THREE.TorusGeometry(
+    Math.max(2, radius1),
+    Math.max(0.5, radius2),
+    32,
+    96,
+    Math.max(1, Math.min(360, angleDeg)) * FC_DEG
+  );
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+
+export function buildFcPrism(sides: number, circumradius: number, height: number): THREE.BufferGeometry {
+  const n = Math.max(3, Math.round(sides));
+  return new THREE.CylinderGeometry(
+    Math.max(1, circumradius),
+    Math.max(1, circumradius),
+    Math.max(1, height),
+    n
+  );
+}
+
+export function buildFcWedge(width: number, height: number, depth: number): THREE.BufferGeometry {
+  // Coin triangulaire (prisme à base triangulaire droite) — approximation du Wedge FreeCAD.
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(Math.max(1, width), 0);
+  shape.lineTo(0, Math.max(1, height));
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, { depth: Math.max(1, depth), bevelEnabled: false });
+}
+
 export function buildSingleCadGeometry(part: CadFeaturePart): THREE.BufferGeometry {
-  const { width, height, depth, radius, innerRadius, teeth, moduleMm, chamferMm, boltCount } =
+  const { width, height, depth, radius, innerRadius, teeth, moduleMm, chamferMm, boltCount, radius2 = 0, angleDeg = 360 } =
     part.dimensions;
   switch (part.kind) {
     case 'cylinder_shaft':
@@ -584,6 +664,20 @@ export function buildSingleCadGeometry(part: CadFeaturePart): THREE.BufferGeomet
         Math.max(2, height),
         42
       );
+    case 'fc_box':
+      return buildFcBox(width, height, depth);
+    case 'fc_cylinder':
+      return buildFcCylinder(radius, height, angleDeg);
+    case 'fc_sphere':
+      return buildFcSphere(radius, angleDeg);
+    case 'fc_cone':
+      return buildFcCone(radius, radius2, height, angleDeg);
+    case 'fc_torus':
+      return buildFcTorus(radius, radius2 || Math.max(1, radius * 0.4), angleDeg);
+    case 'fc_prism':
+      return buildFcPrism(teeth || 6, radius, height);
+    case 'fc_wedge':
+      return buildFcWedge(width, height, depth);
     case 'bracket_l':
       return buildBracketLGeometry(width, height, depth);
     case 'chamfer_block':

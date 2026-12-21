@@ -24,6 +24,11 @@ import {
   savePreferredProvider,
   type FreeLlmProviderInfo,
 } from '../../engine/freeLlmGateway';
+import {
+  AI_RESOURCES,
+  AI_RESOURCE_CAPABILITIES,
+  groupResourcesByCapability,
+} from '../../config/aiResources';
 
 interface FreeLlmRouterPanelProps {
   onNotify: (msg: string) => void;
@@ -153,6 +158,8 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
   const localTokenCount = Object.entries(tokens).filter(
     ([k, v]) => k !== 'freellmapiBaseUrl' && v.trim().length > 0
   ).length;
+
+  const groupedResources = groupResourcesByCapability();
 
   return (
     <div className="space-y-4">
@@ -412,6 +419,40 @@ export const FreeLlmRouterPanel: React.FC<FreeLlmRouterPanelProps> = ({ onNotify
             </div>
           );
         })}
+      </div>
+
+      {/* AI Resources catalog */}
+      <div className="doom-metal-panel rounded-2xl p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="doom-mono text-[10px] uppercase tracking-wider text-[#68737E]">
+            Ressources IA disponibles · {AI_RESOURCES.length} modèles · {AI_RESOURCE_CAPABILITIES.length} capacités
+          </div>
+        </div>
+        <div className="space-y-3">
+          {AI_RESOURCE_CAPABILITIES.map((cap) => {
+            const items = groupedResources[cap.id] || [];
+            if (items.length === 0) return null;
+            return (
+              <div key={cap.id}>
+                <div className="mb-1.5 text-[11px] font-semibold text-[#E6EDF3]">{cap.label}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {items.map((r) => (
+                    <span
+                      key={`${r.provider}/${r.id}`}
+                      className="doom-mono inline-flex items-center gap-1 rounded border border-[#303943] bg-[#080A0D] px-2 py-0.5 text-[9px] text-[#AEB7C0]"
+                      title={`${r.provider} · ${r.id}${r.contextWindowK ? ` · ${r.contextWindowK}k ctx` : ''}`}
+                    >
+                      {r.label}
+                      {r.free && <span className="text-[#20B879]">·free</span>}
+                      {r.supportsVision && <span className="text-[#2ee59d]">·👁</span>}
+                      {r.capability.includes('reasoning') && <span className="text-[#C9AD72]">·Σ</span>}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

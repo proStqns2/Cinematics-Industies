@@ -5,6 +5,7 @@ import {
   GitCommitHorizontal,
   Ruler,
   SlidersHorizontal,
+  Terminal,
   Plus,
   Trash2,
   Copy,
@@ -32,6 +33,9 @@ import {
   type WizardBuildParams,
 } from '../../engine/customMechanismSolver';
 import { JOINT_CATALOG, createJoint } from '../../utils/mechanicalCalc';
+import { MECHANISM_LIBRARY } from '../../engine/mechanismLibrary';
+import { mechanismToMechaProject } from '../../engine/mechanismToProject';
+import { KinematicTerminal } from './KinematicTerminal';
 
 const SAVED_LIBRARY_KEY = 'ci_user_custom_mechanisms_v1';
 
@@ -99,7 +103,7 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
   onClose,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'wizard' | 'solids' | 'joints' | 'links' | 'params' | 'library'>('solids');
+  const [tab, setTab] = useState<'wizard' | 'solids' | 'joints' | 'links' | 'params' | 'library' | 'terminal'>('solids');
   const [wizard, setWizard] = useState<WizardBuildParams>(DEFAULT_WIZARD_PARAMS);
   const [newParamName, setNewParamName] = useState('');
   const [newParamVal, setNewParamVal] = useState(50);
@@ -273,6 +277,7 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           { id: 'links' as const, label: `Barres / Formes (${project.kinematics.segments.length})`, Icon: Ruler },
           { id: 'params' as const, label: 'Moteur & Cotes', Icon: SlidersHorizontal },
           { id: 'library' as const, label: `Mes Modèles (${savedModels.length})`, Icon: FolderOpen },
+          { id: 'terminal' as const, label: 'Terminal', Icon: Terminal },
         ].map((t) => (
           <button
             key={t.id}
@@ -497,11 +502,32 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           <div className="space-y-1.5 md:col-span-5">
             <button
               type="button"
+              data-guide-id="guide-cinematique-add-link"
               onClick={addJointQuick}
               className="flex w-full items-center justify-center gap-1 rounded-xl bg-[#00F5D4] px-3 py-1.5 text-[11px] font-bold text-slate-950 hover:brightness-110"
             >
               <Plus className="h-3.5 w-3.5" /> Ajouter une liaison ISO 3952
             </button>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2">
+              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                <Boxes className="h-3 w-3" /> Bibliothèque (déterministe, sans clé API)
+              </div>
+              <div className="grid grid-cols-1 gap-1">
+                {Object.entries(MECHANISM_LIBRARY).map(([key, make]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      onUpdateProject(() => mechanismToMechaProject(make()));
+                      onNotify(`Mécanisme « ${make().name} » chargé depuis la bibliothèque.`);
+                    }}
+                    className="rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-left text-[11px] text-slate-200 hover:border-[#00F5D4]"
+                  >
+                    <span className="font-mono font-bold text-[#00F5D4]">{make().name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="max-h-[200px] space-y-1 overflow-y-auto pr-0.5">
               {project.joints.map((j) => {
                 const isDriven = project.kinematics.inputParam.drivenJointId === j.id;
@@ -1102,6 +1128,12 @@ export const ParametricModelerPanel: React.FC<ParametricModelerPanelProps> = ({
           )}
         </div>
       )}
+
+      {/* TAB 7: KINEMATIC TERMINAL BRIDGE (§3.3 UI) */}
+      {tab === 'terminal' && (
+        <KinematicTerminal onLoadModel={(p) => onUpdateProject(() => p)} />
+      )}
+
     </div>
   );
 };

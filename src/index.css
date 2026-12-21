@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 @import "./extensions/design-system/siTokens.css";
+@import "./extensions/design-system/siTheme.css";
+@import "./extensions/design-system/siBase.css";
 @import "./extensions/design-system/siButtons.css";
 @import "./extensions/design-system/engineering-workspaces.css";
 @import "./extensions/design-system/modeling-workbenches.css";
@@ -35,22 +37,27 @@
 
 @layer base {
   :root {
-    --bg-void: #050A12;
-    --surface-card: #09111E;
-    --surface-elevated: #0C1526;
-    --border-subtle: rgba(148, 163, 184, 0.12);
-    --accent-cyan: #38BDF8;
-    --accent-cyan-bright: #22D3EE;
-    --accent-gold: #F59E0B;
-    --bg-carbon: #070B14;
-    --bg-panel: #0B1120;
-    --bg-elevated: #10182B;
-    --accent-emerald: #10B981;
-    --accent-amber: #F59E0B;
-    --accent-magenta: #F43F5E;
-    --accent-blue: #3B82F6;
-    --border-micro: rgba(148, 163, 184, 0.14);
-    --border-cyan: rgba(0, 245, 212, 0.32);
+    /* ── Réconciliation Vague 7 ────────────────────────────────────────────────
+       SI-v5 (src/extensions/design-system/siTokens.css) est la SOURCE UNIQUE DE
+       VÉRITÉ du design system. Les noms historiques ci-dessous demeurent comme
+       couche de compatibilité (consommateurs existants : pages d'accueil…) et se
+       résolvent désormais vers les tokens SI-v5 — un seul jeu de couleurs. ─────── */
+    --bg-void: var(--si-v5-bg-main);
+    --bg-carbon: var(--si-v5-bg-main);
+    --surface-card: var(--si-v5-surface);
+    --surface-elevated: var(--si-v5-surface-elevated);
+    --bg-panel: var(--si-v5-bg-secondary);
+    --bg-elevated: var(--si-v5-surface-elevated);
+    --border-subtle: var(--si-v5-border);
+    --border-micro: var(--si-v5-border);
+    --border-cyan: color-mix(in srgb, var(--si-v5-cyan) 32%, transparent);
+    --accent-cyan: var(--si-v5-cyan);
+    --accent-cyan-bright: var(--si-v5-cyan);
+    --accent-gold: var(--si-v5-orange);
+    --accent-amber: var(--si-v5-orange);
+    --accent-emerald: var(--si-v5-success);
+    --accent-magenta: var(--si-v5-error);
+    --accent-blue: var(--si-v5-cyan);
   }
 
   * {
@@ -287,8 +294,8 @@ input[type="range"].hud-slider::-moz-range-thumb {
 
 .home-hero-scrim {
   background:
-    linear-gradient(90deg, rgba(5, 10, 18, 0.95) 0%, rgba(5, 10, 18, 0.84) 36%, rgba(5, 10, 18, 0.18) 68%, rgba(5, 10, 18, 0.42) 100%),
-    linear-gradient(180deg, rgba(5, 10, 18, 0.50) 0%, rgba(5, 10, 18, 0) 35%, rgba(5, 10, 18, 0.70) 85%, #050A12 100%);
+    linear-gradient(100deg, rgba(5, 10, 18, 0.82) 0%, rgba(5, 10, 18, 0.55) 38%, rgba(5, 10, 18, 0.12) 70%, rgba(5, 10, 18, 0.30) 100%),
+    radial-gradient(120% 120% at 50% 0%, transparent 55%, rgba(5, 10, 18, 0.55) 100%);
 }
 
 
@@ -744,5 +751,60 @@ input[type="range"].hud-slider::-moz-range-thumb {
   }
   .print-only {
     display: block !important;
+  }
+}
+
+/* ============================================================================
+ * SI-STUDIO — coque applicative ambiante « laboratoire » (Vague 5)
+ * Dégradés radiaux teintés par les tokens SI-v5 (source unique de vérité).
+ * Le <div className="si-app-shell"> racine (src/App.tsx) porte cette classe.
+ * Développement de RYAD YAZIDI.
+ * ========================================================================== */
+.si-app-shell {
+  position: relative;
+  isolation: isolate;
+}
+.si-app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 620px at 15% -8%, var(--si-v5-cyan-soft), transparent 60%),
+    radial-gradient(900px 520px at 100% 4%, var(--si-v5-orange-soft), transparent 55%),
+    radial-gradient(820px 720px at 48% 116%, color-mix(in srgb, var(--si-v5-cyan) 8%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--si-v5-bg-main) 0%, #060b14 100%);
+}
+.si-app-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 60px 60px;
+  -webkit-mask-image: radial-gradient(circle at 50% 38%, #000 0%, transparent 82%);
+  mask-image: radial-gradient(circle at 50% 38%, #000 0%, transparent 82%);
+}
+.si-app-shell > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes siGridDrift {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 60px 60px, 60px 60px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .si-app-shell::after {
+    animation: siGridDrift 40s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-app-shell::after {
+    animation: none !important;
   }
 }

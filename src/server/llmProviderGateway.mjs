@@ -17,7 +17,11 @@ const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB hard cap
 const DEFAULT_TIMEOUT_MS = 22_000;
 
 export const GEMINI_MODEL_CASCADE = [
+  'gemini-2.5-pro',
   'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-1.5-pro',
+  'gemini-1.5-flash',
   'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite',
   'gemini-4-argon',
@@ -260,6 +264,34 @@ export const FREE_LLM_PROVIDERS = [
     supportsJson: true,
     supportsVision: false,
     priority: 14,
+  },
+  {
+    id: 'xai',
+    name: 'xAI Grok',
+    protocol: 'openai-compat',
+    envKey: 'XAI_API_KEY',
+    baseUrl: 'https://api.x.ai/v1',
+    defaultModel: 'grok-3',
+    fallbackModels: ['grok-3', 'grok-3-mini', 'grok-2'],
+    freeQuotaNote: 'BYOK · facturation selon le compte xAI',
+    signupUrl: 'https://console.x.ai/',
+    supportsJson: true,
+    supportsVision: true,
+    priority: 15,
+  },
+  {
+    id: 'perplexity',
+    name: 'Perplexity Sonar',
+    protocol: 'openai-compat',
+    envKey: 'PERPLEXITY_API_KEY',
+    baseUrl: 'https://api.perplexity.ai',
+    defaultModel: 'sonar',
+    fallbackModels: ['sonar', 'sonar-pro'],
+    freeQuotaNote: 'Recherche web temps réel · clé BYOK',
+    signupUrl: 'https://www.perplexity.ai/settings/api',
+    supportsJson: true,
+    supportsVision: false,
+    priority: 16,
   },
 ];
 

@@ -3,6 +3,10 @@ import { ArrowLeft, Sparkles, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DeveloperAtmosphere } from './DeveloperAtmosphere';
 import { getIntroVideoSources } from '../config/intro';
+import { creatorVideos } from '../config/creatorVideos';
+import { CreatorVideoSplitOrb } from './CreatorVideoSplitOrb';
+import { CreatorVideoOverlay } from './CreatorVideoOverlay';
+import { SiButton } from '../extensions/design-system/SiPrimitives';
 
 interface DeveloperPageProps {
   onClose: () => void;
@@ -37,12 +41,23 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const [isMuted, setIsMuted] = useState(() => { try { return window.localStorage.getItem('si-intro-muted') !== 'false'; } catch { return true; } });
   const [lastVideoFrame, setLastVideoFrame] = useState<string | null>(null);
   const [videoProgress, setVideoProgress] = useState(0);
+  const [atmosphereEnabled, setAtmosphereEnabled] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('ci-atmosphere-enabled') !== 'false'; } catch { return true; }
+  });
+  const toggleAtmosphere = () => {
+    setAtmosphereEnabled((v) => {
+      const nv = !v;
+      try { window.localStorage.setItem('ci-atmosphere-enabled', String(nv)); } catch { /* ignore */ }
+      return nv;
+    });
+  };
   const sources = getIntroVideoSources();
   const [introPoster, setIntroPoster] = useState(sources.fallbackPoster);
   const [introVideoSource, setIntroVideoSource] = useState(sources.primary);
   const usedLegacyFallback = useRef(false);
   const touchStartY = useRef<number | null>(null);
   const introIsVisible = introPhase !== 'revealed';
+  const [activeVideo, setActiveVideo] = useState<'ironman' | 'doom' | null>(null);
 
   useEffect(() => {
     if (introPhase !== 'playing') return;
@@ -172,29 +187,58 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       <div className="absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_52%_52%,transparent_28%,rgba(0,0,0,0.28)_100%)]" aria-hidden="true" />
       {introPhase === 'revealed' && (
         <div className="absolute inset-0 z-[2] mix-blend-screen" aria-hidden="true">
-          <DeveloperAtmosphere />
+          <DeveloperAtmosphere enabled={atmosphereEnabled} />
         </div>
       )}
 
       {introPhase === 'revealed' && (
         <>
-          <button
-            type="button"
+          <SiButton
+            variant="cathedral"
+            size="md"
+            icon={<X className="h-4 w-4" strokeWidth={1.6} />}
+            className="absolute right-5 top-5 z-20 rounded-full px-4 py-2 text-sm shadow-lg shadow-black/20 backdrop-blur-md"
             onClick={onClose}
-            className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#07100f]/45 px-4 py-2 text-sm text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/60 hover:bg-[#07100f]/75 focus:outline-none focus:ring-2 focus:ring-amber-300"
             aria-label="Fermer la page développeur"
           >
-            <X className="h-4 w-4" strokeWidth={1.6} /> Fermer
-          </button>
+            Fermer
+          </SiButton>
 
-          <button type="button" onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="absolute left-5 top-5 z-20 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-xs text-white/75 backdrop-blur-md hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300" aria-label="Rejouer l’introduction">Rejouer l’intro</button>
+          <SiButton
+            variant="ghost"
+            size="sm"
+            className="absolute left-5 top-5 z-20 rounded-full bg-black/35 px-4 py-2 text-white/75 backdrop-blur-md hover:text-white"
+            onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }}
+            aria-label="Rejouer l’introduction"
+          >
+            Rejouer l’intro
+          </SiButton>
+          <SiButton
+            variant="ghost"
+            size="sm"
+            className="absolute left-5 top-[3.4rem] z-20 rounded-full bg-black/35 px-4 py-2 text-white/75 backdrop-blur-md hover:text-white"
+            onClick={toggleAtmosphere}
+            aria-pressed={atmosphereEnabled}
+            aria-label={atmosphereEnabled ? "Désactiver le fond animé de la cathédrale" : "Activer le fond animé de la cathédrale"}
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
+            {atmosphereEnabled ? 'Fond animé : activé' : 'Fond animé : désactivé'}
+          </SiButton>
           <motion.main
-            className="relative z-10 flex min-h-[100dvh] items-center justify-center px-5 py-24 text-center sm:px-8"
+            className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center gap-7 px-5 py-24 text-center sm:px-8 lg:flex-row lg:gap-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 26, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: [0.19, 1, 0.22, 1] }}
           >
-            <div className="relative w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] sm:px-12 sm:py-16">
+            <CreatorVideoSplitOrb
+              ironmanSource={creatorVideos.ironman}
+              doomSource={creatorVideos.doom}
+              ironmanPoster="/images/creator-ironman-1111-poster.jpg"
+              doomPoster="/images/creator-doom-2222-poster.jpg"
+              onSelect={(character) => setActiveVideo(character)}
+              className="order-2 lg:order-1"
+            />
+            <div className="group/card relative order-1 w-full max-w-4xl overflow-hidden rounded-[2rem] border border-white/15 bg-[#06100f]/20 px-6 py-12 shadow-[0_30px_110px_-45px_rgba(0,0,0,0.85)] backdrop-blur-[3px] transition-shadow duration-500 hover:border-amber-200/30 hover:shadow-[0_0_70px_-12px_rgba(251,191,36,0.30)] sm:px-12 sm:py-16 lg:order-2">
               <div className="pointer-events-none absolute inset-x-[18%] top-0 h-px bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" aria-hidden="true" />
               <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-teal-300/10 blur-[90px]" aria-hidden="true" />
               <div className="pointer-events-none absolute -bottom-32 -right-24 h-72 w-72 rounded-full bg-amber-300/10 blur-[100px]" aria-hidden="true" />
@@ -217,15 +261,24 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
               <p className="relative mx-auto mt-4 max-w-xl text-sm leading-7 text-white/90 [text-shadow:0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-base sm:leading-8">
                 Créateur et développeur de SI-STUDIO, je conçois des outils numériques pour la cinématique et l’ingénierie des systèmes.
               </p>
-              <button
-                type="button"
+              <SiButton
+                variant="cathedral"
+                size="md"
+                icon={<ArrowLeft className="h-4 w-4" strokeWidth={1.6} />}
+                className="relative mt-8 rounded-full px-5 py-2.5 text-sm font-medium shadow-lg shadow-black/20 backdrop-blur-md sm:mt-10"
                 onClick={onClose}
-                className="relative mt-8 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.07] px-5 py-2.5 text-sm font-medium text-white/90 shadow-lg shadow-black/20 backdrop-blur-md transition duration-300 hover:border-amber-200/70 hover:bg-amber-100/10 hover:text-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-300 sm:mt-10"
               >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Retour au site
-              </button>
+                Retour au site
+              </SiButton>
             </div>
           </motion.main>
+          {activeVideo && (
+            <CreatorVideoOverlay
+              character={activeVideo}
+              source={activeVideo === 'ironman' ? creatorVideos.ironman : creatorVideos.doom}
+              onClose={() => setActiveVideo(null)}
+            />
+          )}
         </>
       )}
 

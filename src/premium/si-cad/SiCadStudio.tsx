@@ -1116,7 +1116,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
   return (
     <div className="space-y-3.5 text-slate-100">
       {/* ═══ TOP INDUSTRIAL CAD RIBBON (SolidWorks / Fusion 360 / CATIA Style) ═══ */}
-      <div className="rounded-2xl border border-amber-300/35 bg-[#05110e]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+      <div className="rounded-2xl border border-amber-300/35 bg-[var(--si-v5-bg-main)]/88 p-3.5 shadow-[0_16px_48px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-amber-200">
@@ -1149,7 +1149,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                 <span>Ajouter pièce</span>
               </button>
               {addMenuOpen && (
-                <div className="absolute left-0 top-10 z-40 grid w-72 grid-cols-2 gap-1 rounded-2xl border border-emerald-400/35 bg-[#061410]/96 p-2 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-0 top-10 z-40 grid w-72 grid-cols-2 gap-1 rounded-2xl border border-emerald-400/35 bg-[var(--si-v5-bg-main)]/96 p-2 shadow-2xl backdrop-blur-2xl">
                   {CAD_PART_CATALOG.map((item) => (
                     <button
                       key={item.kind}
@@ -1213,7 +1213,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
                 <span>Exporter ▾</span>
               </button>
               {exportMenuOpen && (
-                <div className="absolute right-0 top-10 z-40 w-56 space-y-1 rounded-2xl border border-amber-300/40 bg-[#061410]/96 p-2 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute right-0 top-10 z-40 w-56 space-y-1 rounded-2xl border border-amber-300/40 bg-[var(--si-v5-bg-main)]/96 p-2 shadow-2xl backdrop-blur-2xl">
                   <button
                     type="button"
                     onClick={() => void handleClientExport('glb')}
@@ -1423,7 +1423,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
 
               {/* Real CSG Boolean Popover */}
               {csgPanelOpen && (
-                <div className="absolute left-0 top-9 z-40 w-72 space-y-2.5 rounded-2xl border border-violet-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-0 top-9 z-40 w-72 space-y-2.5 rounded-2xl border border-violet-400/45 bg-[var(--si-v5-bg-main)]/96 p-3 shadow-2xl backdrop-blur-2xl">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-200">
                     <span>Booléen CSG (three-bvh-csg)</span>
                     <button type="button" onClick={() => setCsgPanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
@@ -1493,7 +1493,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
 
               {/* ISO Metric Hole Wizard Popover */}
               {holePanelOpen && (
-                <div className="absolute left-20 top-9 z-40 w-64 space-y-2.5 rounded-2xl border border-amber-400/45 bg-[#050812]/96 p-3 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute left-20 top-9 z-40 w-64 space-y-2.5 rounded-2xl border border-amber-400/45 bg-[var(--si-v5-bg-main)]/96 p-3 shadow-2xl backdrop-blur-2xl">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-200">
                     <span>Assistant Perçage ISO</span>
                     <button type="button" onClick={() => setHolePanelOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
@@ -1631,7 +1631,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
       {/* ═══ 3-COLUMN INDUSTRIAL WORKSPACE ═══ */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
         {/* LEFT: FEATURE TREE + MATES + PARAMETRIC VARIABLES */}
-        <aside className="flex flex-col gap-3 rounded-2xl border border-emerald-400/20 bg-[#05110e]/85 p-3 backdrop-blur-xl lg:col-span-3">
+        <aside className="flex flex-col gap-3 rounded-2xl border border-emerald-400/20 bg-[var(--si-v5-bg-main)]/85 p-3 backdrop-blur-xl lg:col-span-3">
           {/* Feature Tree */}
           <div>
             <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -2070,7 +2070,7 @@ export const SiCadStudio: React.FC<SiCadStudioProps> = ({
         </div>
 
         {/* RIGHT: INSPECTOR (PROPERTIES | MASS & AUDIT | MULTIMODAL AI COPILOT) */}
-        <aside className="flex flex-col overflow-hidden rounded-2xl border border-emerald-400/20 bg-[#05110e]/85 backdrop-blur-xl lg:col-span-3">
+        <aside className="flex flex-col overflow-hidden rounded-2xl border border-emerald-400/20 bg-[var(--si-v5-bg-main)]/85 backdrop-blur-xl lg:col-span-3">
           <div className="grid grid-cols-3 border-b border-white/10 bg-black/40 p-1 font-mono text-[9.5px]">
             {(
               [

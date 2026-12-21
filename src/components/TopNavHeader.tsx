@@ -9,6 +9,7 @@ import {
 import type { TelemetryLog, WorkshopId } from '../types/mecha';
 import type { OnlineCollaborator, UserProfile } from '../engine/supabaseWorkspace';
 import { NotificationCenter } from '../extensions/design-system/NotificationCenter';
+import { GuideSpotlightButton } from './GuideSpotlight';
 
 export interface BackendHealthSnapshot {
   status: 'checking' | 'online' | 'offline';
@@ -200,13 +201,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </button>
         <button
           type="button"
+          data-guide-id="guide-lamp-doom"
           onClick={onOpenDeveloperPage}
-          aria-label="Qui a développé ce site ?"
-          title="Qui a développé ce site ?"
-          className="hidden h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70 sm:inline-flex"
+          aria-label="Ouvrir l’intro Docteur Doom et la page créateur (vidéos 111 / 222)"
+          title="Intro Docteur Doom · page créateur (vidéos 111 / 222)"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70"
         >
           <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
         </button>
+        <GuideSpotlightButton />
         </div>
 
         {/* ═══ ZONE 2: ORGANIZED HORIZONTAL NAVIGATION ═══ */}

@@ -11,10 +11,11 @@ interface Ember {
 }
 
 /** A lightweight, DPR-aware canvas layer for the developer page's living aura. */
-export const DeveloperAtmosphere: React.FC = () => {
+export const DeveloperAtmosphere: React.FC<{ enabled?: boolean }> = ({ enabled = true }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d', { alpha: true, desynchronized: true });
     if (!canvas || !context) return;
@@ -164,5 +165,6 @@ export const DeveloperAtmosphere: React.FC = () => {
     };
   }, []);
 
+  if (!enabled) return null;
   return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />;
 };

@@ -12,6 +12,7 @@ import {
 import type { GeminiConfig, MechaProject } from '../types/mecha';
 import { LatticeLoader } from '../components/ui/LatticeLoader';
 import { ProWorkstationShell } from '../shared/ui/ProWorkstationShell';
+import './advanced-modeling-dock.css';
 import { idePartsToNativeCadScene } from '../core/simlab/ideCadExport';
 import type { CadFeaturePart } from './si-cad/siCadSchema';
 
@@ -105,24 +106,27 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
 
   if (tab === 'arduino') {
     return (
-      <main lang="ar" dir="rtl" aria-label="Arduino Studio" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05080c] px-6 text-center text-white">
+      <main aria-label="Arduino Studio" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05080c] px-6 text-center text-white">
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(16,185,129,.09),transparent_52%)]" />
-        <h1 className="relative z-10 font-display text-4xl font-semibold tracking-wide text-emerald-50 drop-shadow-[0_0_22px_rgba(16,185,129,.22)] sm:text-5xl">قيد الصيانة</h1>
+        <div className="relative z-10">
+          <h1 className="font-display text-4xl font-semibold tracking-wide text-emerald-50 drop-shadow-[0_0_22px_rgba(16,185,129,.22)] sm:text-5xl">قيد الصيانة</h1>
+          <p className="mt-3 font-mono text-xs text-emerald-200/70">Arduino Studio · en maintenance</p>
+        </div>
       </main>
     );
   }
 
   return (
     <ProWorkstationShell workstation="cad">
-      <div className="advanced-modeling-shell relative min-h-full w-full overflow-x-hidden bg-[#030508] text-slate-100" data-active-engine={tab}>
+      <div className="am-shell relative min-h-full w-full overflow-x-hidden text-slate-100" data-active-engine={tab}>
       {/* Subtle architectural deep-tech radial halo */}
-      <div aria-hidden="true" className="advanced-modeling-atmosphere pointer-events-none fixed inset-0 z-0" />
+      <div aria-hidden="true" className="am-atmosphere" />
 
       {/* Toggleable bricelab.dev wireframe drafting grid */}
       {wireframeGrid && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 opacity-[0.18]"
+          className="pointer-events-none fixed inset-0 z-0 opacity-[0.16]"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
@@ -131,9 +135,9 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
         />
       )}
 
-      <div className="advanced-modeling-frame relative z-10 mx-auto w-full max-w-[1900px] space-y-3 px-3 py-3 sm:px-5 lg:px-6">
+      <div className="am-frame">
         {/* Product identity, active document, and engine navigation */}
-        <header className="am-command-bar rounded-2xl border border-white/[0.08] bg-[#060912]/88 px-4 py-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+        <header className="am-command-bar am-topbar rounded-2xl border border-white/[0.08] bg-[#060912]/88 px-4 py-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Brand & Breadcrumb */}
             <div className="flex flex-wrap items-center gap-3">
@@ -254,7 +258,7 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
           </div>
 
           {/* Discrete capability micro-bar */}
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 font-mono text-[9.5px] text-slate-500">
+          <div className="am-microbar mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 font-mono text-[9.5px] text-slate-500">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1 text-slate-300">
                 <ShieldCheck className="h-3 w-3 text-[#00F0FF]" />
@@ -272,7 +276,12 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
         </header>
 
         {/* ═══ ACTIVE ENGINE CANVAS ═══ */}
-        <main className="am-canvas-stage" aria-label={tab === 'simlab' ? 'Atelier SI-Systems' : tab === 'sicad' ? 'Atelier SI-CAD' : tab === 'ide3d' ? 'Atelier IDE Pro 3D' : 'Atelier Arduino Studio'}>
+        <main className="am-canvas-stage am-stage" aria-label={tab === 'simlab' ? 'Atelier SI-Systems' : tab === 'sicad' ? 'Atelier SI-CAD' : tab === 'ide3d' ? 'Atelier IDE Pro 3D' : 'Atelier Arduino Studio'}>
+          <div className="am-stage-frame">
+            <span className="am-hud am-hud-tl" aria-hidden="true" />
+            <span className="am-hud am-hud-tr" aria-hidden="true" />
+            <span className="am-hud am-hud-bl" aria-hidden="true" />
+            <span className="am-hud am-hud-br" aria-hidden="true" />
           <Suspense
             fallback={
               <div className="flex min-h-[540px] flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-[#050811]/90 p-10 text-[#00F0FF]">
@@ -307,6 +316,26 @@ export const AdvancedModelingWorkshop: React.FC<AdvancedModelingWorkshopProps> =
               />
             )}
           </Suspense>
+          </div>
+          <footer className="am-statusbar">
+            <span className="am-status-group">
+              <span className="am-status-dot" aria-hidden="true" />
+              <span>
+                {tab === 'simlab'
+                  ? 'SI-SYSTEMS'
+                  : tab === 'sicad'
+                    ? 'SI-CAD'
+                    : tab === 'ide3d'
+                      ? 'IDE PRO 3D'
+                      : 'ARDUINO'}
+              </span>
+              <span className="text-slate-600">·</span>
+              <span>{status ? 'API v1 OK' : 'Local'}</span>
+            </span>
+            <span className="am-status-group">
+              <span className="text-slate-500">SI-STUDIO · Développement de RYAD YAZIDI</span>
+            </span>
+          </footer>
         </main>
       </div>
       </div>

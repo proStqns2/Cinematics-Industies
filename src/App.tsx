@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { resolveWorkspaceFromPath } from './router/workspaceRouting';
+import { BuildBadge } from './components/BuildBadge';
+import { SystemStatusBanner } from './components/SystemStatusBanner';
 import { CloudUpload, Plus, X, Loader2 } from 'lucide-react';
 import { liveCollabService } from './services/liveCollabService';
 import type {
@@ -59,7 +63,11 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { DeveloperPage } from './components/DeveloperPage';
+import { SparkIntroGate } from './components/spark/SparkIntroGate';
 import { prewarmIntroVideo } from './config/intro';
+import { PageTitleIntro } from './components/PageTitleIntro';
+import { VersionBadge } from './components/VersionBadge';
+import { ApiStatusPill } from './components/ApiStatusPill';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -137,6 +145,12 @@ const SystemDesignWorkshop = lazy(() =>
 const ExportDossierWorkshop = lazy(() =>
   import('./components/workshops/ExportDossierWorkshop').then((m) => ({
     default: m.ExportDossierWorkshop,
+  }))
+);
+
+const FreeCadTechWorkshop = lazy(() =>
+  import('./components/workshops/FreeCadTechWorkshop').then((m) => ({
+    default: m.FreeCadTechWorkshop,
   }))
 );
 
@@ -219,23 +233,35 @@ export const App: React.FC = () => {
   // Standalone addresses are supported for the main PRO apps and the site settings page.
   const [activeWorkshop, setActiveWorkshop] = useState<WorkshopId>(() => {
     if (typeof window === 'undefined') return 'home';
-    const path = window.location.pathname.replace(/\/$/, '') || '/';
-    if (path === '/sysml-advanced') return 'sysml-advanced';
-    if (path === '/si-cad') return 'si-cad';
-    if (path === '/si-systems' || path === '/si-simlab') return 'modeling';
-    if (path === '/settings') return 'settings';
-    return 'home';
+    return resolveWorkspaceFromPath(window.location.pathname).workshop;
   });
   useEffect(() => {
     const syncWorkspaceFromPath = () => {
-      const path = window.location.pathname.replace(/\/$/, '') || '/';
-      if (path === '/si-systems' || path === '/si-simlab') { setModelingTab('simlab'); setModelingTabToken((token) => token + 1); setActiveWorkshop('modeling'); return; }
-      setActiveWorkshop(path === '/sysml-advanced' ? 'sysml-advanced' : path === '/si-cad' ? 'si-cad' : path === '/settings' ? 'settings' : 'home');
+      const resolved = resolveWorkspaceFromPath(window.location.pathname);
+      if (resolved.workshop === 'modeling' && resolved.modelingTab) {
+        setModelingTab(resolved.modelingTab);
+        setModelingTabToken((token) => token + 1);
+      }
+      setActiveWorkshop(resolved.workshop);
     };
     window.addEventListener('popstate', syncWorkspaceFromPath);
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
+
+  // ── Intro plein écran par page (titre + animation technique), jouée une fois par page/session ──
+  const [pageTitleIntro, setPageTitleIntro] = useState<{ id: string; key: number } | null>(null);
+  useEffect(() => {
+    if (activeWorkshop === 'home' || activeWorkshop === 'settings') return;
+    try {
+      if (window.sessionStorage.getItem(`page-intro-${activeWorkshop}`) === '1') return;
+    } catch { /* sessionStorage indisponible : on laisse jouer */ }
+    setPageTitleIntro({ id: activeWorkshop, key: Date.now() });
+    try { window.sessionStorage.setItem(`page-intro-${activeWorkshop}`, '1'); } catch { /* ignore */ }
+  }, [activeWorkshop]);
+  // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
+  // Repli pushState conservé via le listener `popstate` plus bas (R9).
+  const navigate = useNavigate();
   useEffect(() => {
     if (activeWorkshop !== 'home' || developerPageOpen) return;
     return prewarmIntroVideo();
@@ -989,13 +1015,15 @@ export const App: React.FC = () => {
       triggerPageTransition(next, activeWorkshop);
       setActiveWorkshop(next);
       if (next === 'sysml-advanced' && window.location.pathname !== '/sysml-advanced') {
-        window.history.pushState({ workspace: next }, '', '/sysml-advanced');
+        navigate({ to: '/sysml-advanced' });
       } else if (next === 'si-cad' && window.location.pathname !== '/si-cad') {
-        window.history.pushState({ workspace: next }, '', '/si-cad');
+        navigate({ to: '/si-cad' });
       } else if (next === 'settings' && window.location.pathname !== '/settings') {
-        window.history.pushState({ workspace: next }, '', '/settings');
-      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings') {
-        window.history.pushState({ workspace: next }, '', '/');
+        navigate({ to: '/settings' });
+      } else if (next === 'spark' && window.location.pathname !== '/spark') {
+        navigate({ to: '/spark' });
+      } else if ((activeWorkshop === 'sysml-advanced' || activeWorkshop === 'si-cad' || activeWorkshop === 'settings' || activeWorkshop === 'spark') && next !== 'sysml-advanced' && next !== 'si-cad' && next !== 'settings' && next !== 'spark') {
+        navigate({ to: '/' });
       }
     },
     [activeWorkshop, triggerPageTransition]
@@ -1004,7 +1032,7 @@ export const App: React.FC = () => {
   const handleOpenAdvancedModeling = useCallback(
     (tab: AdvancedModelingTab = 'sicad') => {
       const nextPath = tab === 'simlab' ? '/si-systems' : '/';
-      if (window.location.pathname !== nextPath) window.history.pushState({ workspace: 'modeling', tab }, '', nextPath);
+      if (window.location.pathname !== nextPath) navigate({ to: nextPath });
       restoreStudioTheme(false, tab === 'sicad' ? 'si-cad' : 'modeling');
       triggerPageTransition(tab === 'sicad' ? 'si-cad' : 'modeling', activeWorkshop);
       setModelingTab(tab);
@@ -1021,13 +1049,13 @@ export const App: React.FC = () => {
         return;
       }
       if (mode === 'sicad') {
-        if (window.location.pathname !== '/si-cad') window.history.pushState({ workspace: 'si-cad' }, '', '/si-cad');
+        if (window.location.pathname !== '/si-cad') navigate({ to: '/si-cad' });
         triggerPageTransition('si-cad', activeWorkshop);
         restoreStudioTheme(false, 'si-cad');
         setActiveWorkshop('si-cad');
         return;
       }
-      if (window.location.pathname !== '/') window.history.pushState({ workspace: 'spark' }, '', '/');
+      if (window.location.pathname !== '/spark') navigate({ to: '/spark' });
       triggerPageTransition('spark', activeWorkshop);
       setSparkInitialMode(mode);
       setSparkModeToken((n) => n + 1);
@@ -1149,6 +1177,17 @@ export const App: React.FC = () => {
         onOpenDeveloperPage={() => setDeveloperPageOpen(true)}
       />
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
+      <VersionBadge />
+      <ApiStatusPill />
+      {activeWorkshop === 'spark' && <SparkIntroGate />}
+
+      {pageTitleIntro && (
+        <PageTitleIntro
+          workshopId={pageTitleIntro.id}
+          dismissKey={pageTitleIntro.key}
+          onDone={() => setPageTitleIntro(null)}
+        />
+      )}
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
       <Suspense fallback={null}>
@@ -1585,6 +1624,10 @@ export const App: React.FC = () => {
               />
             </div>
           )}
+
+          {activeWorkshop === 'freecad-tech' && (
+            <FreeCadTechWorkshop />
+          )}
             </Suspense>
           </WorkshopErrorBoundary>
 
@@ -1688,6 +1731,8 @@ export const App: React.FC = () => {
         onProfileUpdated={setUserProfile}
         onNotify={notify}
       />
+      <SystemStatusBanner />
+      <BuildBadge />
     </div>
   );
 };

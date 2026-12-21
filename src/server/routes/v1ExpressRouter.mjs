@@ -22,6 +22,28 @@ import { createPremiumCadIdeRouter } from './premiumCadIdeRouter.mjs';
 import { createProjectsRouter } from './projectsRouter.mjs';
 import { forwardHfWorker, hfWorkerStatus, verifyHuggingFaceToken } from '../hfWorkerGateway.mjs';
 
+/**
+ * Catalogue miroir (métadonnées stables) des 12 agents SI-SPARK.
+ * Source unique de vérité côté client : src/spark/siSparkAgents.ts (SI_SPARK_AGENTS).
+ * Ici on n'expose que les champs non sensibles (id, nom, rôle, capacités) pour
+ * l'endpoint /api/v1/spark/agents, et on valide agentId contre cette liste.
+ */
+const SPARK_AGENTS = [
+  { id: 'cinematique', name: "Agent Cinématique ISO 3952", category: 'core', role: "Structuration des classes d'équivalence Sᵢ, repères galiléens, mouvements et schématisation normalisée ISO 3952.", capabilities: ["Classes d'équivalence Sᵢ", 'Repères orthonormés Rᵢ', 'Symboles ISO 3952', 'Paramétrage entrée/sortie'] },
+  { id: 'liaisons', name: 'Agent Liaisons & Hyperstatisme', category: 'core', role: "Audit du graphe des liaisons, torseurs cinématique/statique, cycles BFS (γ), mobilité (m) et hyperstatisme (h).", capabilities: ['Nombre cyclomatique γ', 'Torseurs {V} & {T}', 'Mobilités mᵤ + mᵢ', 'Hyperstatisme 3D & plan'] },
+  { id: 'auditeur', name: 'Auditeur SysML (REQ)', category: 'core', role: 'Vérification de la complétude, mesurabilité, testabilité et traçabilité des exigences.', capabilities: ['Audit SMART des REQ', 'Couverture <<satisfy>>', 'Liens <<deriveReqt>>', 'Validation stricte'] },
+  { id: 'architecte', name: 'Architecte SysML (BDD / IBD)', category: 'core', role: 'Structuration des blocs BDD, ports typés et flux Énergie / Matière / Information (IBD).', capabilities: ['Hiérarchie BDD', 'Chaînes Énergie & Info', 'Ports FlowPort/ProxyPort', 'Passerelle ISO 3952'] },
+  { id: 'visionnaire', name: 'Visionnaire Multimédia', category: 'core', role: "Analyse structurée d'images CAO, pages PDF techniques et keyframes vidéo avant modélisation.", capabilities: ['Extraction keyframes', 'Différence inter-images', 'Calibration échelle', 'Préparation PDF'] },
+  { id: 'simulateur', name: 'Simulateur Cinématique & Dynamique', category: 'core', role: "Paramétrage des lois d'entrée/sortie, calcul des vitesses/accélérations et vérifications dynamiques.", capabilities: ['Balayage (θ, ω, α)', 'Critère de Grashof', 'Newton-Raphson', 'Scénarios 3D'] },
+  { id: 'orchestre', name: "Chef d'Orchestre Gemini (Manager)", category: 'core', role: 'Routage intelligent, décomposition de tâches multi-agents, fusion de rapports et contrôle qualité global.', capabilities: ['Planification DAG', 'Fusion structurée', 'Contrôle qualité', 'Arbitrage'] },
+  { id: 'singularites', name: 'Détecteur de Butées, Interférences & Singularités', category: 'advanced', role: "Signale les configurations critiques, points morts, angles de transmission extrêmes et pertes de rang jacobien.", capabilities: ['Points morts & |det(J)|', 'Angle de transmission μ', 'Interférences 3D', 'Butées mécaniques'] },
+  { id: 'tipe', name: "Synthèse TIPE / Rapport d'Ingénieur", category: 'advanced', role: 'Compile problématique, hypothèses, calculs et bilan critique en Markdown/LaTeX.', capabilities: ['Dossier TIPE / CPGE', 'Formules LaTeX', 'Écarts modèle/réel', 'Export Markdown'] },
+  { id: 'optimiseur', name: "Optimiseur d'Architecture", category: 'advanced', role: 'Propose des variantes de liaisons ou de découpage selon sobriété, coût et isostatisme (h → 0).', capabilities: ['Réduction hyperstatisme', 'Sobriété', 'Variantes de liaisons', 'Compromis rigidité/jeu'] },
+  { id: 'collisions', name: 'Détecteur Collisions & Interférences', category: 'advanced', role: 'Analyse les enveloppes géométriques, proximités entre centres de liaisons et jeux fonctionnels minimaux.', capabilities: ['Proximité liaisons', 'Enveloppes balayées', 'Jeux fonctionnels ISO', 'Auto-intersection'] },
+  { id: 'tuteur', name: 'Tuteur Ingénierie SI & Résolveur', category: 'advanced', role: 'Accompagne pas-à-pas en Sciences de l’Ingénieur : graphe, torseurs, mobilité, PFS, fermeture géométrique.', capabilities: ['Méthodologie CPGE', 'Formule h & m', 'Correction PFS', 'Questions de soutenance'] },
+];
+const SPARK_AGENT_IDS = new Set(SPARK_AGENTS.map((a) => a.id));
+
 const LlmRouteSchema = z.object({
   systemInstruction: z.string().max(12000).default(''),
   userPrompt: z.string().trim().min(1).max(20000),
@@ -232,6 +254,30 @@ export function createV1ExpressRouter(options = {}) {
       activeCollabRooms: roomStreams.size,
       storedProjects: projects.size,
       timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Canary (Phase 0) : expose build identity for proof-of-deploy (R1 /api/version).
+  router.get('/version', (_req, res) => {
+    const sha =
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+      process.env.GIT_SHA ||
+      (process.env.VERCEL ? 'vercel-unknown' : 'local');
+    const branch =
+      process.env.VERCEL_GIT_COMMIT_REF ||
+      process.env.VERCEL_GIT_PULL_REQUEST_REF ||
+      'local';
+    const environment =
+      process.env.VERCEL_ENV || (process.env.NODE_ENV === 'production' ? 'production' : 'development');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      service: 'si-studio-web',
+      sha,
+      shortSha: typeof sha === 'string' ? sha.slice(0, 7) : sha,
+      branch,
+      environment,
+      buildDate: new Date().toISOString(),
     });
   });
 
@@ -597,6 +643,75 @@ export function createV1ExpressRouter(options = {}) {
       latencyMs: result.latencyMs,
       failovers: result.failovers,
     });
+  });
+
+  /* ── V8 SI-SPARK AGENTS — catalogue + exécution réelle (multi-provider) ── */
+  router.get('/spark/agents', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return res.json({ ok: true, count: SPARK_AGENTS.length, agents: SPARK_AGENTS });
+  });
+
+  const SparkExecuteSchema = z.object({
+    agentId: z.string().max(40).refine((v) => SPARK_AGENT_IDS.has(v), { message: 'agentId inconnu' }),
+    userPrompt: z.string().trim().min(1).max(20000),
+    preferredProvider: z.string().max(40).default('auto'),
+    preferredModel: z.string().max(120).default(''),
+    expectJson: z.boolean().default(true),
+    temperature: z.number().min(0).max(2).optional(),
+  });
+
+  router.post('/spark/execute', aiRateLimit, async (req, res) => {
+    const parsed = SparkExecuteSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Payload /spark/execute invalide.', issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+    }
+    const agent = SPARK_AGENTS.find((a) => a.id === parsed.data.agentId);
+    if (!agent) return res.status(400).json({ ok: false, error: 'agentId introuvable.' });
+    const transientKeys = readTransientByokHeaders(req);
+    const systemInstruction =
+      `${agent.role}\n\n` +
+      `Tu es l'agent SI-SPARK « ${agent.name} » de SI-Studio (ingénierie mécanique, normes ISO 3952 / SysML). ` +
+      `Réponds en français, avec rigueur et structure.` +
+      (parsed.data.expectJson
+        ? ' Renvoie STRICTEMENT un objet JSON (sans bloc de code) contenant au minimum { "summary": string, "findings": string[], "recommendations": string[] }.'
+        : '');
+    const requestAbort = new AbortController();
+    const abortWhenClientLeaves = () => requestAbort.abort(new Error('Requête client annulée.'));
+    req.once('aborted', abortWhenClientLeaves);
+    res.once('close', () => { if (!res.writableEnded) abortWhenClientLeaves(); });
+    try {
+      const result = await routeLlmCompletion({
+        systemInstruction,
+        userPrompt: parsed.data.userPrompt,
+        expectJson: parsed.data.expectJson,
+        preferredProvider: parsed.data.preferredProvider,
+        preferredModel: parsed.data.preferredModel,
+        temperature: parsed.data.temperature,
+        signal: requestAbort.signal,
+        transientKeys,
+        env: process.env,
+        customFetchImpl: options.customCopilotFetchImpl || null,
+      });
+      if (!result.ok) {
+        const code = result.reason === 'no_provider_configured' ? 503 : 502;
+        return res.status(code).json({ ok: false, reason: result.reason, error: result.error, attempts: result.attempts });
+      }
+      return res.json({
+        ok: true,
+        agentId: agent.id,
+        agentName: agent.name,
+        text: result.text,
+        provider: result.provider,
+        providerName: result.providerName,
+        model: result.model,
+        keySource: result.keySource,
+        latencyMs: result.latencyMs,
+        failovers: result.failovers,
+      });
+    } finally {
+      req.removeListener('aborted', abortWhenClientLeaves);
+      res.removeListener('close', abortWhenClientLeaves);
+    }
   });
 
   /* ── V8 SYSML COPILOT — POWERED BY GEMINI (server-side protected) ─────── */

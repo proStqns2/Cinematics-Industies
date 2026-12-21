@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Download, Layers3, Plus, Save } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { Box, Download, Layers3, Plus, Save, Trash2 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { SystemDesignBlueprint } from '../../types/systemDesign';
 import { createEmptySystemDesignBlueprint, SystemDesignVisualStudio } from '../system-design/SystemDesignVisualStudio';
@@ -34,6 +36,7 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
   const [blueprint, setBlueprint] = useState<SystemDesignBlueprint>(readWorkspace);
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [saveLabel, setSaveLabel] = useState('Enregistré sur cet appareil');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     const onExternalBlueprint = (event: Event) => {
@@ -62,10 +65,9 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
   }, [blueprint]);
 
   const createNew = () => {
-    if ((blueprint.nodes.length > 0 || blueprint.edges.length > 0) && !window.confirm('Créer un nouveau canvas ? Le canvas actuel sera remplacé. Exportez-le avant si vous souhaitez le garder.')) return;
-    const next = createEmptySystemDesignBlueprint();
-    setBlueprint(next);
+    setBlueprint(createEmptySystemDesignBlueprint());
     setView('2d');
+    setConfirmOpen(false);
     onToast?.('Canvas vierge créé.', 'success');
   };
 
@@ -81,6 +83,8 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
     window.setTimeout(() => URL.revokeObjectURL(url), 500);
     onToast?.('Architecture exportée au format JSON.', 'success');
   };
+
+  const hasContent = blueprint.nodes.length > 0 || blueprint.edges.length > 0;
 
   return (
     <main className="sd-simple-workspace flex min-h-full flex-col gap-3 text-white" aria-label="System Design workspace">
@@ -107,22 +111,60 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
             <button type="button" onClick={() => setView('2d')} aria-pressed={view === '2d'} className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs transition ${view === '2d' ? 'bg-white text-[#191a1d]' : 'text-white/60 hover:text-white'}`}><Layers3 size={13} /> 2D</button>
             <button type="button" onClick={() => setView('3d')} aria-pressed={view === '3d'} disabled={blueprint.nodes.length === 0} title={blueprint.nodes.length === 0 ? 'Ajoutez un bloc pour générer sa vue 3D' : 'Afficher la projection 3D du système construit'} className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs transition ${view === '3d' ? 'bg-white text-[#191a1d]' : 'text-white/60 hover:text-white'} disabled:cursor-not-allowed disabled:opacity-35`}><Box size={13} /> 3D</button>
           </div>
-          <button type="button" onClick={createNew} className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[.04] px-3 py-2 text-xs font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white">
-            <Plus size={14} /> Nouveau
-          </button>
+          <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+            <Dialog.Trigger asChild>
+              <button type="button" className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[.04] px-3 py-2 text-xs font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white">
+                <Plus size={14} /> Nouveau
+              </button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm" />
+              <Dialog.Content className="fixed left-1/2 top-1/2 z-[61] w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-[#15171b] p-5 shadow-2xl">
+                <Dialog.Title className="flex items-center gap-2 text-base font-semibold text-white">
+                  <Trash2 size={16} className="text-rose-300" /> Nouveau canvas ?
+                </Dialog.Title>
+                <Dialog.Description className="mt-2 text-sm text-white/55">
+                  Le canvas actuel sera remplacé. Exportez-le avant si vous souhaitez le conserver.
+                </Dialog.Description>
+                <div className="mt-5 flex justify-end gap-2">
+                  <Dialog.Close asChild>
+                    <button type="button" className="rounded-lg border border-white/15 bg-white/[.04] px-3.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/[.09]">Annuler</button>
+                  </Dialog.Close>
+                  <button type="button" onClick={createNew} className="rounded-lg bg-rose-500/90 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500">Remplacer</button>
+                </div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
           <button type="button" onClick={exportBlueprint} disabled={blueprint.nodes.length === 0} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#17181b] transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35">
             <Download size={14} /> Exporter
           </button>
         </div>
       </header>
 
-      <section className="min-h-0 flex-1" aria-label={view === '2d' ? 'Canvas d’architecture 2D' : 'Projection 3D de l’architecture'}>
-        {view === '2d' ? (
-          <SystemDesignVisualStudio blueprint={blueprint} minimal onChangeBlueprint={setBlueprint} onNotify={(message) => onToast?.(message, 'info')} />
-        ) : (
-          <SystemDesignLive3D blueprint={blueprint} theme="studio" heightClass="h-[calc(100vh-142px)] min-h-[520px]" minimal />
-        )}
-      </section>
+      <PanelGroup direction="vertical" className="min-h-0 flex-1" autoSaveId="sd-canvas-split">
+        <Panel defaultSize={78} minSize={40} className="min-h-0">
+          <section className="h-full min-h-0" aria-label={view === '2d' ? 'Canvas d’architecture 2D' : 'Projection 3D de l’architecture'}>
+            {view === '2d' ? (
+              <SystemDesignVisualStudio blueprint={blueprint} minimal onChangeBlueprint={setBlueprint} onNotify={(message) => onToast?.(message, 'info')} />
+            ) : (
+              <SystemDesignLive3D blueprint={blueprint} theme="studio" heightClass="h-full min-h-[520px]" minimal />
+            )}
+          </section>
+        </Panel>
+        <PanelResizeHandle className="group relative my-1 h-2 cursor-row-resize">
+          <div className="absolute left-1/2 top-1/2 h-0.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/15 transition group-hover:bg-cyan-300/60" />
+        </PanelResizeHandle>
+        <Panel defaultSize={22} minSize={10} collapsible className="min-h-0">
+          <aside className="h-full overflow-y-auto rounded-xl border border-white/[.08] bg-[#15171b] p-3.5 font-mono text-[11px] text-white/70" aria-label="Inspecteur de l’architecture">
+            <div className="mb-2 text-[10px] uppercase tracking-[0.18em] text-white/40">Inspecteur</div>
+            <dl className="space-y-1.5">
+              <div className="flex items-center justify-between"><dt className="text-white/45">Blocs</dt><dd className="text-cyan-200">{blueprint.nodes.length}</dd></div>
+              <div className="flex items-center justify-between"><dt className="text-white/45">Connexions</dt><dd className="text-cyan-200">{blueprint.edges.length}</dd></div>
+              <div className="flex items-center justify-between"><dt className="text-white/45">État</dt><dd className={hasContent ? 'text-emerald-300/80' : 'text-white/40'}>{hasContent ? 'Composé' : 'Vide'}</dd></div>
+            </dl>
+          </aside>
+        </Panel>
+      </PanelGroup>
     </main>
   );
 };

@@ -71,8 +71,8 @@ import {
 import {
   exportProjectToSysMLv2,
   parseSysMLv2Text,
-} from '../engines/sysml/sysmlV2Engine';
-import { SysMLParametricCanvas } from '../engines/sysml/SysMLParametricCanvas';
+} from '../engine/sysml/sysmlV2Engine';
+import { SysMLParametricCanvas } from '../engine/sysml/SysMLParametricCanvas';
 import {
   exportUnifiedSysml,
   syncIsoMechanismIntoSysml,
@@ -113,7 +113,7 @@ import {
   autoLayoutIbdParts,
   autoLayoutRequirements,
   autoLayoutWithElk,
-} from '../engines/sysml/sysmlLayoutEngine';
+} from '../engine/sysml/sysmlLayoutEngine';
 import {
   PALETTE_NODES,
   SYSML_DIAGRAM_META,
@@ -121,7 +121,7 @@ import {
   type PalettePortTool,
   type SysmlDiagramTab,
   type SysmlStudioView,
-} from '../engines/sysml/sysmlPaletteCatalog';
+} from '../engine/sysml/sysmlPaletteCatalog';
 import {
   createBlankSysMLWorkspaceData,
   exportDiagramPng4K,
@@ -130,18 +130,18 @@ import {
   useSysMLStore,
   type SysMLBddExtraNode,
   type SysMLProjectWorkspaceData,
-} from '../engines/sysml/useSysMLStore';
+} from '../engine/sysml/useSysMLStore';
 import type { SeqMessageKind } from './sysmlExtendedTypes';
-import { SysMLLeftPalette } from '../engines/sysml/SysMLLeftPalette';
+import { SysMLLeftPalette } from '../engine/sysml/SysMLLeftPalette';
 import {
   SysMLStudioCanvas,
   type FlowDiagramTab,
   type SysMLStudioCanvasHandle,
-} from '../engines/sysml/SysMLStudioCanvas';
-import { SysMLSeqCanvas } from '../engines/sysml/SysMLSeqCanvas';
-import { SysMLRightInspector } from '../engines/sysml/SysMLRightInspector';
-import { SysMLTraceMatrix } from '../engines/sysml/SysMLTraceMatrix';
-import { SysMLLabOverview } from '../engines/sysml/SysMLLabOverview';
+} from '../engine/sysml/SysMLStudioCanvas';
+import { SysMLSeqCanvas } from '../engine/sysml/SysMLSeqCanvas';
+import { SysMLRightInspector } from '../engine/sysml/SysMLRightInspector';
+import { SysMLTraceMatrix } from '../engine/sysml/SysMLTraceMatrix';
+import { SysMLLabOverview } from '../engine/sysml/SysMLLabOverview';
 import { WorkspaceCommandHeader } from '../extensions/design-system/WorkspaceCommandHeader';
 
 const SysMLGuidedStudioPanel = lazy(() =>

@@ -14,6 +14,9 @@ export default function handler(req, res) {
   if (typeof req.url === 'string') {
     if (req.url.startsWith('/api/ai/health')) {
       req.url = req.url.replace(/^\/api\/ai\/health/, '/api/v1/ai/health');
+    } else if (req.url.startsWith('/api/version')) {
+      // Canary (Phase 0) : /api/version alias of /api/v1/version (R1 proof-of-deploy).
+      req.url = '/api/v1/version';
     } else if (req.url.startsWith('/api/sysml-copilot')) {
       req.url = req.url.replace(/^\/api\/sysml-copilot/, '/api/v1/sysml-copilot');
     } else if (!req.url.startsWith('/api/v1')) {

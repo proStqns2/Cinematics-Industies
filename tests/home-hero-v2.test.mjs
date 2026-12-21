@@ -6,10 +6,12 @@ import test from 'node:test';
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('home hero v2 stays behind its opt-in feature flag with a legacy rollback path', () => {
+test('home hero v2 is the default landing with a legacy rollback path', () => {
   const hero = read('src/features/home/HomeHero.tsx');
-  assert.match(hero, /VITE_HOME_HERO_V2 === 'true'/);
-  assert.match(hero, /import\.meta\.env\.DEV[\s\S]*homeHero.*v2/);
+  // Redesigned landing (HomeHeroV2) is the default since 123c295f; opt OUT via
+  // VITE_HOME_HERO_V2=false, or force a variant in dev with ?homeHero=v2|legacy.
+  assert.match(hero, /VITE_HOME_HERO_V2 !== 'false'/);
+  assert.match(hero, /import\.meta\.env\.DEV[\s\S]*homeHero/);
   assert.match(hero, /<HomeHeroLegacy/);
   assert.match(hero, /<HomeHeroV2/);
 });

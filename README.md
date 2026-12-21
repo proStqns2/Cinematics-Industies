@@ -272,3 +272,24 @@ npm run build
 - **Code source uniquement** (`.ts`, `.tsx`, `.mjs`, `.py`, `.rs`, `.sql`, `.css`, `.html`, hors `node_modules`/`dist`/lockfiles) : **82 671 lignes** réparties sur **153 fichiers** (vs 69 937 avant la réforme V6, soit **+12 734 lignes fonctionnelles réelles**, sans remplissage ni commentaires factices).
 - **Bundle principal Vite** : `index-*.js` optimisé à **609 kB** (en baisse de 24 % par rapport aux 800 kB V5 grâce au chunking fonctionnel et au lazy loading des ateliers).
 - **Tests Express 5 & solveurs** : **12 / 12 validés** (`npm run test:express`), `tsc -b --noEmit` à **0 erreur**, Nx `syntax-check` **4 / 4 validés**.
+
+---
+
+## Configuration des clés API (Règle 2 — routes serverless, zéro clé en client)
+
+SI‑STUDIO n'expose **aucune clé API dans le code client ni dans le dépôt**. Toutes les clés sont lues
+côté serveur via `process.env.*` par les routes serverless Vercel :
+
+| Route | Variable(s) d'environnement | Usage |
+| --- | --- | --- |
+| `POST /api/gemini` · `GET /api/gemini` (test de clé) | `GEMINI_API_KEY`, `GEMINI_MODEL` | Génération SI‑Spark, SysML Copilot, Doom Spark |
+| `POST /api/hf-text-to-3d` · `GET /api/hf-text-to-3d` | `HF_TOKEN`, `HF_GPU_WORKER_URL`, `HF_GPU_WORKER_TOKEN`, `HF_3D_MODEL` | Texte → 3D Hugging Face |
+| `POST /api/arena` · `GET /api/arena` | `ARENA_API_KEY`, `ARENA_API_BASE` | Proxy Arena API |
+
+**Réglage (Vercel) :** Project Settings → Environment Variables → ajouter `GEMINI_API_KEY`
+(valeur = la clé fournie, format `AQ.…` = AI Studio / Vertex AI Express, acceptée par `generativelanguage.googleapis.com`).
+Les routes renvoient le **statut HTTP exact** (401 / 403 / 429 …) ; l'UI affiche « Tester la clé »
+par service et ne simule jamais de résultat. Le fallback local (moteur d'architecture) reste actif
+si aucune clé n'est configurée.
+
+> Ne commitez jamais `.env`. Copiez `.env.example` → `.env` pour le dev local uniquement.

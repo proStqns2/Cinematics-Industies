@@ -1,0 +1,98 @@
+/* ============================================================================
+ * SI-STUDIO — BASE DE REFONTE (Vague 1)
+ * Rend les tokens SI-v5 la source unique de vérité pour toute l'application
+ * et expose des utilitaires d'adoption opt-in (.si-*) que chaque page peut
+ * appliquer sans casser ses styles existants.
+ * Développement de RYAD YAZIDI.
+ * ========================================================================== */
+
+@layer base {
+  /* Anneau de focus cohérent et accessible sur toute l'app */
+  :focus-visible {
+    outline: 2px solid var(--si-v5-cyan);
+    outline-offset: 2px;
+  }
+
+  /* Sélection de texte alignée sur l'accent */
+  ::selection {
+    background: var(--si-v5-cyan-soft);
+    color: var(--si-v5-text-primary);
+  }
+
+  /* Scrollbars d'ingénierie teintées avec les tokens */
+  ::-webkit-scrollbar-track {
+    background: var(--si-v5-bg-secondary);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--si-v5-border-strong);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--si-v5-text-muted);
+  }
+}
+
+@layer components {
+  /* Surfaces sémantiques */
+  .si-surface {
+    background: var(--si-v5-surface);
+    color: var(--si-v5-text-primary);
+  }
+  .si-surface-elevated {
+    background: var(--si-v5-surface-elevated);
+    color: var(--si-v5-text-primary);
+  }
+
+  /* Textes */
+  .si-text {
+    color: var(--si-v5-text-primary);
+  }
+  .si-text-secondary {
+    color: var(--si-v5-text-secondary);
+  }
+  .si-text-muted {
+    color: var(--si-v5-text-muted);
+  }
+
+  /* Bordures & rayons */
+  .si-border-subtle {
+    border: 1px solid var(--si-v5-border);
+  }
+  .si-border-strong {
+    border: 1px solid var(--si-v5-border-strong);
+  }
+  .si-radius {
+    border-radius: 0.75rem;
+  }
+  .si-radius-lg {
+    border-radius: 1.25rem;
+  }
+
+  /* Anneau focus utilitaire */
+  .si-focus-ring:focus-visible {
+    outline: 2px solid var(--si-v5-cyan);
+    outline-offset: 2px;
+  }
+
+  /* Ombre douce */
+  .si-shadow-soft {
+    box-shadow: 0 12px 44px -22px rgba(0, 0, 0, 0.72);
+  }
+
+  /* Panneau cohérent prêt à l'emploi (cartes, modales neutres) */
+  .si-panel {
+    background: var(--si-v5-surface);
+    border: 1px solid var(--si-v5-border);
+    border-radius: 1rem;
+    color: var(--si-v5-text-primary);
+  }
+
+  /* Accent utilitaire */
+  .si-accent {
+    color: var(--si-v5-accent);
+  }
+  .si-accent-bg {
+    background: var(--si-v5-accent);
+    color: var(--si-v5-bg-main);
+  }
+}

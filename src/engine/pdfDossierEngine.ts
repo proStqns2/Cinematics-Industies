@@ -9,7 +9,7 @@
 import type { HealthMetrics, MechanicalAnalysis, MechaProject } from '../types/mecha';
 import { JOINT_CATALOG } from '../utils/mechanicalCalc';
 import { runSysMLQualityAudit } from './sysmlAuditor';
-import { exportProjectToSysMLv2, evaluateParametricConstraints } from '../engines/sysml/sysmlV2Engine';
+import { exportProjectToSysMLv2, evaluateParametricConstraints } from './sysml/sysmlV2Engine';
 import { DEFAULT_PARAMETRIC_CONSTRAINTS } from '../resources/sysml-templates';
 
 export interface PdfDossierOptions {

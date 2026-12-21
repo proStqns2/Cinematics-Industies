@@ -25,8 +25,15 @@ const WORKSHOPS = [
 
 function HomePageView(props: HomePageProps) {
   const { onNavigate, onOpenProject, onStartBlankBuilder, onOpenSparkMode, onOpenArduinoStudio } = props;
-  const enhancedLanding = import.meta.env.VITE_HOME_HERO_V2 === 'true'
-    || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('homeHero') === 'v2');
+  // Align the "Preuve produit" badge with the redesigned hero default.
+  const homeHeroOverride =
+    import.meta.env.DEV ? new URLSearchParams(window.location.search).get('homeHero') : null;
+  const enhancedLanding =
+    homeHeroOverride === 'legacy'
+      ? false
+      : homeHeroOverride === 'v2'
+        ? true
+        : import.meta.env.VITE_HOME_HERO_V2 !== 'false';
   return (
     <div className="min-h-full bg-[var(--bg-void)] text-slate-100">
       <HomeHero onNavigate={onNavigate} onStartBlankBuilder={onStartBlankBuilder} onOpenSparkMode={onOpenSparkMode} onOpenArduinoStudio={onOpenArduinoStudio} />

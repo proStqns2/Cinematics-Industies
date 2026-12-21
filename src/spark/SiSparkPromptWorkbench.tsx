@@ -4,7 +4,7 @@ import type { GeminiConfig, MechaProject } from '../types/mecha';
 import type { SystemDesignBlueprint } from '../types/systemDesign';
 import type { TelemetryEmitter } from '../engine/geminiOrchestrator';
 import { buildTailoredLocalSystemDesign, readImageFile, runSparkMission1Mechanical, runSparkMission2SystemDesign, renderEngineeringBlueprintSvg, type UploadedImageInput } from '../engine/sparkMultimodalEngine';
-import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engines/ai/qwenSparkEngine';
+import { generateQwenSparkEnvelope, type SparkEnvelope, type SparkQwenModel, type SparkQwenProvider, type SparkTarget } from '../engine/ai/qwenSparkEngine';
 import { normalizeSparkResponse, type RawSparkResponse } from '../engine/sparkGenerator';
 import { auditSiSparkProject } from './siSparkDeterministicAudit';
 import { runAgentPipeline } from './agentExecutionPipeline';
@@ -453,6 +453,9 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               <span className="mr-auto inline-flex items-center gap-2 text-[11px] font-medium text-white/50">
                 <Sparkles size={14} className="text-emerald-300" />
                 SI-Spark · Atelier de conception
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/25 bg-emerald-400/[.06] px-2 py-0.5 text-[9px] text-emerald-200/80" title="SI-Spark utilise la clé serveur Vercel (GEMINI_API_KEY / ARENA_API_KEY). Aucune clé navigateur requise — la génération fonctionne directement.">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#2BFF88] shadow-[0_0_8px_#2BFF88]" /> clé serveur
+                </span>
               </span>
               <select aria-label="Fournisseur IA" value={provider} onChange={(e) => {
                 const nextProvider = e.target.value as SparkQwenProvider;
@@ -524,7 +527,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                     ? providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) configuré(s) · non testé` : 'Aucune clé distante · local disponible'
                     : providerStatus ? 'Statut serveur indisponible · local disponible' : 'Vérification du statut…'}
               </span>
-              <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label={error ? 'Réessayer la génération' : 'Envoyer la consigne'} title={error ? 'Réessayer SI-Spark · Entrée' : 'Lancer SI-Spark · Entrée'} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
+              <button data-guide-id="guide-spark-generate" disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label={error ? 'Réessayer la génération' : 'Envoyer la consigne'} title={error ? 'Réessayer SI-Spark · Entrée' : 'Lancer SI-Spark · Entrée'} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
               </button>
             </div>

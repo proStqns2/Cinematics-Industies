@@ -18,7 +18,8 @@ export type WorkshopId =
   | 'system-design'
   | 'workspace'
   | 'export'
-  | 'settings';
+  | 'settings'
+  | 'freecad-tech';
 
 export type JointType =
   | 'encastrement'

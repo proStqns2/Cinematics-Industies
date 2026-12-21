@@ -59,6 +59,10 @@ export function createExpressApp(options = {}) {
   });
   app.post('/api/ai/health', (req, res, next) => {
     req.url = '/ai/health';
+  });
+  // Canary (Phase 0) alias so /api/version works in the standalone server too.
+  app.get('/api/version', (req, res, next) => {
+    req.url = '/version';
     v1(req, res, next);
   });
 
@@ -67,7 +71,9 @@ export function createExpressApp(options = {}) {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
       app.use(express.static(distDir));
-      app.get('/{*splat}', (_req, res) => {
+      app.get('/{*splat}', (req, res, next) => {
+        // Never let the SPA fallback mask unknown /api routes — let them 404.
+        if (req.path.startsWith('/api/')) return next();
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
