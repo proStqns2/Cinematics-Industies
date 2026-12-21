@@ -41,6 +41,16 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const [isMuted, setIsMuted] = useState(() => { try { return window.localStorage.getItem('si-intro-muted') !== 'false'; } catch { return true; } });
   const [lastVideoFrame, setLastVideoFrame] = useState<string | null>(null);
   const [videoProgress, setVideoProgress] = useState(0);
+  const [atmosphereEnabled, setAtmosphereEnabled] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('ci-atmosphere-enabled') !== 'false'; } catch { return true; }
+  });
+  const toggleAtmosphere = () => {
+    setAtmosphereEnabled((v) => {
+      const nv = !v;
+      try { window.localStorage.setItem('ci-atmosphere-enabled', String(nv)); } catch { /* ignore */ }
+      return nv;
+    });
+  };
   const sources = getIntroVideoSources();
   const [introPoster, setIntroPoster] = useState(sources.fallbackPoster);
   const [introVideoSource, setIntroVideoSource] = useState(sources.primary);
@@ -177,7 +187,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       <div className="absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_52%_52%,transparent_28%,rgba(0,0,0,0.28)_100%)]" aria-hidden="true" />
       {introPhase === 'revealed' && (
         <div className="absolute inset-0 z-[2] mix-blend-screen" aria-hidden="true">
-          <DeveloperAtmosphere />
+          <DeveloperAtmosphere enabled={atmosphereEnabled} />
         </div>
       )}
 
@@ -202,6 +212,17 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             aria-label="Rejouer l’introduction"
           >
             Rejouer l’intro
+          </SiButton>
+          <SiButton
+            variant="ghost"
+            size="sm"
+            className="absolute left-5 top-[3.4rem] z-20 rounded-full bg-black/35 px-4 py-2 text-white/75 backdrop-blur-md hover:text-white"
+            onClick={toggleAtmosphere}
+            aria-pressed={atmosphereEnabled}
+            aria-label={atmosphereEnabled ? "Désactiver le fond animé de la cathédrale" : "Activer le fond animé de la cathédrale"}
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
+            {atmosphereEnabled ? 'Fond animé : activé' : 'Fond animé : désactivé'}
           </SiButton>
           <motion.main
             className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center gap-7 px-5 py-24 text-center sm:px-8 lg:flex-row lg:gap-12"
