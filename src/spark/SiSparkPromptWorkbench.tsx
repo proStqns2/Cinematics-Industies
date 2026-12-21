@@ -453,6 +453,9 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
               <span className="mr-auto inline-flex items-center gap-2 text-[11px] font-medium text-white/50">
                 <Sparkles size={14} className="text-emerald-300" />
                 SI-Spark · Atelier de conception
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/25 bg-emerald-400/[.06] px-2 py-0.5 text-[9px] text-emerald-200/80" title="SI-Spark utilise la clé serveur Vercel (GEMINI_API_KEY / ARENA_API_KEY). Aucune clé navigateur requise — la génération fonctionne directement.">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#2BFF88] shadow-[0_0_8px_#2BFF88]" /> clé serveur
+                </span>
               </span>
               <select aria-label="Fournisseur IA" value={provider} onChange={(e) => {
                 const nextProvider = e.target.value as SparkQwenProvider;
