@@ -77,6 +77,7 @@ import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHea
 import { DeveloperPage } from './components/DeveloperPage';
 import { SparkIntroGate } from './components/spark/SparkIntroGate';
 import { prewarmIntroVideo } from './config/intro';
+import { PageTitleIntro } from './components/PageTitleIntro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
 import { WorkspaceCommandPalette } from './extensions/design-system/WorkspaceCommandPalette';
@@ -264,6 +265,17 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', syncWorkspaceFromPath);
   }, []);
   const [developerPageOpen, setDeveloperPageOpen] = useState(false);
+
+  // ── Intro plein écran par page (titre + animation technique), jouée une fois par page/session ──
+  const [pageTitleIntro, setPageTitleIntro] = useState<{ id: string; key: number } | null>(null);
+  useEffect(() => {
+    if (activeWorkshop === 'home' || activeWorkshop === 'settings') return;
+    try {
+      if (window.sessionStorage.getItem(`page-intro-${activeWorkshop}`) === '1') return;
+    } catch { /* sessionStorage indisponible : on laisse jouer */ }
+    setPageTitleIntro({ id: activeWorkshop, key: Date.now() });
+    try { window.sessionStorage.setItem(`page-intro-${activeWorkshop}`, '1'); } catch { /* ignore */ }
+  }, [activeWorkshop]);
   // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
   // Repli pushState conservé via le listener `popstate` plus bas (R9).
   const navigate = useNavigate();
@@ -1177,6 +1189,14 @@ export const App: React.FC = () => {
       />
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
       {activeWorkshop === 'spark' && <SparkIntroGate />}
+
+      {pageTitleIntro && (
+        <PageTitleIntro
+          workshopId={pageTitleIntro.id}
+          dismissKey={pageTitleIntro.key}
+          onDone={() => setPageTitleIntro(null)}
+        />
+      )}
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
       <Suspense fallback={null}>

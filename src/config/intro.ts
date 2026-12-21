@@ -16,9 +16,11 @@ export function getIntroVideoSources(): IntroVideoSources {
   // Use assets that are actually present in this checkout. Version the URL with a
   // query token until the separately-mastered intro.v1.* uploads exist; this avoids
   // a guaranteed 404 on the startup path while retaining immutable CDN caching.
+  // Vidéo d'introduction réelle « Docteur Doom » (dr doom vidio.mp4) — primaire.
+  const doom = '/videos/doom-intro.mp4?v=2';
   return compact
-    ? { primary: '/videos/MMM-mobile.mp4?v=1', fallback: '/videos/MMM.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' }
-    : { primary: '/videos/MMM.mp4?v=1', fallback: '/videos/MMM-mobile.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' };
+    ? { primary: doom, fallback: '/videos/MMM-mobile.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' }
+    : { primary: doom, fallback: '/videos/MMM.mp4?v=1', poster: '/videos/MMM-poster.jpg?v=1', fallbackPoster: '/videos/MMM-poster.jpg' };
 }
 
 /** Warm the browser HTTP cache only when the page is idle; skip data-saving connections. */

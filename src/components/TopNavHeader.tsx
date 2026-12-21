@@ -201,9 +201,9 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         <button
           type="button"
           onClick={onOpenDeveloperPage}
-          aria-label="Qui a développé ce site ?"
-          title="Qui a développé ce site ?"
-          className="hidden h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70 sm:inline-flex"
+          aria-label="Ouvrir l’intro Docteur Doom et la page créateur (vidéos 111 / 222)"
+          title="Intro Docteur Doom · page créateur (vidéos 111 / 222)"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-200/80 transition hover:bg-amber-300/10 hover:text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-300/70"
         >
           <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.35} />
         </button>
