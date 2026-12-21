@@ -200,6 +200,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </button>
         <button
           type="button"
+          data-guide-id="guide-lamp-doom"
           onClick={onOpenDeveloperPage}
           aria-label="Ouvrir l’intro Docteur Doom et la page créateur (vidéos 111 / 222)"
           title="Intro Docteur Doom · page créateur (vidéos 111 / 222)"

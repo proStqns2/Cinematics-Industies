@@ -527,7 +527,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
                     ? providerStatus.configuredCount ? `${providerStatus.configuredCount} fournisseur(s) configuré(s) · non testé` : 'Aucune clé distante · local disponible'
                     : providerStatus ? 'Statut serveur indisponible · local disponible' : 'Vérification du statut…'}
               </span>
-              <button disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label={error ? 'Réessayer la génération' : 'Envoyer la consigne'} title={error ? 'Réessayer SI-Spark · Entrée' : 'Lancer SI-Spark · Entrée'} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
+              <button data-guide-id="guide-spark-generate" disabled={busy || (!prompt.trim() && !image)} type="submit" aria-label={error ? 'Réessayer la génération' : 'Envoyer la consigne'} title={error ? 'Réessayer SI-Spark · Entrée' : 'Lancer SI-Spark · Entrée'} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#191a1d] shadow-[0_3px_14px_rgba(0,0,0,.25)] transition hover:scale-[1.04] hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-35">
                 {busy ? <LoaderCircle className="animate-spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.3} />}
               </button>
             </div>
