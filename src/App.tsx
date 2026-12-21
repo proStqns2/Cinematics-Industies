@@ -75,6 +75,7 @@ import {
 
 import { TopNavHeader, type BackendHealthSnapshot } from './components/TopNavHeader';
 import { DeveloperPage } from './components/DeveloperPage';
+import { SparkIntroGate } from './components/spark/SparkIntroGate';
 import { prewarmIntroVideo } from './config/intro';
 import { SiteSettingsPage } from './components/settings/SiteSettingsPage';
 import { HomeRuntimeContext } from './features/home/HomeRuntimeContext';
@@ -1173,6 +1174,7 @@ export const App: React.FC = () => {
         onOpenDeveloperPage={() => setDeveloperPageOpen(true)}
       />
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
+      {activeWorkshop === 'spark' && <SparkIntroGate />}
 
       {/* BARRE DE PRÉSENCE & VERROUS LIVE OPTIONNELLE (visible uniquement si Mode Live ON) */}
       <Suspense fallback={null}>
