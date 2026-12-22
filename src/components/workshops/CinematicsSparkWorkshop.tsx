@@ -26,6 +26,7 @@ import {
   Terminal,
   Router,
 } from 'lucide-react';
+import { Workflow as WorkflowIcon } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { TelemetryEmitter } from '../../engine/geminiOrchestrator';
 import {
@@ -81,6 +82,7 @@ import type { LiveAndWorkersController } from '../../hooks/useLiveAndWorkers';
 
 export type SparkStudioMode =
   | 'forge'
+  | 'analyse'
   | 'sicad'
   | 'ide3d'
   | 'home'
@@ -98,6 +100,9 @@ const LazySiCadStudio = React.lazy(() =>
 );
 const LazyIdePro3DStudio = React.lazy(() =>
   import('../../premium/ide-pro-3d/IdePro3DStudio').then((m) => ({ default: m.IdePro3DStudio }))
+);
+const LazyKinematicAnalysisPipeline = React.lazy(() =>
+  import('../../spark/KinematicAnalysisPipeline').then((m) => ({ default: m.KinematicAnalysisPipeline }))
 );
 
 const SPARK_HISTORY_KEY = 'cinematics_spark_history_v1';
@@ -327,6 +332,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     agents: { code: 'AGT-12', label: '12 Agents IA', group: 'AGENTS & DATA' },
     pyspark: { code: 'SQL', label: 'PySpark & SQL', group: 'AGENTS & DATA' },
     console: { code: 'EXEC', label: 'Console & Logs', group: 'AGENTS & DATA' },
+    analyse: { code: 'ISO', label: 'Analyse 7 Étapes', group: 'SYNTHÈSE' },
     home: { code: 'HUB', label: 'Cockpit Lab', group: 'SYSTÈME' },
     live: { code: 'LIVE', label: 'Live & Workers', group: 'SYSTÈME' },
     arcade: { code: 'TECH', label: 'Labo Tech', group: 'SYSTÈME' },
@@ -348,6 +354,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       title: 'SYNTHÈSE',
       items: [
         { id: 'forge', label: 'Forge (2 Missions)', shortCode: 'FRG', Icon: Wand2 },
+        { id: 'analyse', label: 'Analyse ISO 7 Étapes', shortCode: 'ISO', Icon: WorkflowIcon },
         { id: 'sicad', label: 'SI-CAD (Premium)', shortCode: 'CAD', badge: 'PRO', Icon: Box },
         { id: 'ide3d', label: 'IDE Pro 3D (C# / Three.js)', shortCode: '3D', badge: 'PRO', Icon: Code2 },
         { id: 'ai', label: 'Méca-IA Pro', shortCode: 'MCA', Icon: Sparkles },
@@ -435,7 +442,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             {/* Brand Mini Crest + Floating Translucent Module Pills */}
             <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">
               <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#04140e]/85 p-1 shadow-[0_0_18px_-3px_rgba(16,185,129,0.7)]">
-                <img src="/si-spark-crest.svg" alt="Emblème SI-Spark" className="h-full w-full object-contain" />
+                <img src="/images/spark-logo.png" alt="Emblème SI-Spark" className="h-full w-full object-contain" />
               </div>
               <div className="leading-none">
                 <div className="font-display text-[11px] font-bold tracking-[0.12em] text-white">
@@ -665,6 +672,25 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             onLog={onLog}
             onNotify={onNotify}
           />
+        ) : studioMode === 'analyse' ? (
+          <React.Suspense
+            fallback={
+              <div className="flex min-h-[320px] items-center justify-center font-mono text-[10px] uppercase tracking-[0.25em] text-emerald-300/70">
+                Chargement pipeline ISO…
+              </div>
+            }
+          >
+            <LazyKinematicAnalysisPipeline
+              project={currentSparkProject}
+              analysis={analysis}
+              onAnimate={() => {
+                setStudioMode('forge');
+                setPlaying(true);
+                onNotify?.('Simulation lancée dans la Forge.');
+              }}
+              onNotify={onNotify}
+            />
+          </React.Suspense>
         ) : studioMode === 'home' ? (
           <div className="space-y-6">
             <SiSparkHomePanel
@@ -837,7 +863,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/50 bg-black/70 p-2 shadow-[0_0_28px_-4px_rgba(245,158,11,0.55)]">
-                <img src="/brand-logo-gold.png" alt="Spark Logo" className="h-full w-full object-contain" />
+                <img src="/images/spark-logo.png" alt="Logo SI-Spark" className="h-full w-full object-contain" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
