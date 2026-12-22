@@ -25,6 +25,7 @@ import {
   Power,
   Terminal,
   Router,
+  Camera,
 } from 'lucide-react';
 import { Workflow as WorkflowIcon } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
@@ -193,6 +194,16 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
     }
   }, [initialMode, requestedModeToken]);
   const [prompt, setPrompt] = useState('');
+  // ── Analyse d'image → prompt ISO (POST /api/v1/spark/vision-to-schema) ──
+  const [vision, setVision] = useState<{
+    status: 'idle' | 'loading' | 'ok' | 'error';
+    mode?: string;
+    summary?: string;
+    note?: string;
+    message?: string;
+  }>({ status: 'idle' });
+  const [dragOver, setDragOver] = useState(false);
+  const visionFileRef = useRef<HTMLInputElement>(null);
   const [options, setOptions] = useState<SparkGenerationOptions>({
     level: 'cpge',
     preferIsostatic: true,
@@ -280,6 +291,54 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
       onLog('CINÉMATIQUE', 'error', `Spark échec : ${msg}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleVisionImage = async (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setVision({ status: 'error', message: 'Format non supporté — PNG, JPEG ou WebP attendu.' });
+      return;
+    }
+    setVision({ status: 'loading' });
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Lecture du fichier impossible.'));
+        reader.readAsDataURL(file);
+      });
+      const comma = dataUrl.indexOf(',');
+      const res = await fetch('/api/v1/spark/vision-to-schema', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          imageName: file.name,
+          mimeType: dataUrl.slice(5, comma),
+          imageBase64: dataUrl.slice(comma + 1),
+        }),
+      });
+      if (!res.ok) throw new Error(`Vision HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        mode?: string;
+        hintPrompt?: string;
+        summary?: string;
+        note?: string;
+        error?: string;
+      };
+      if (!data.ok) throw new Error(data.error || 'Analyse image impossible.');
+      if (data.hintPrompt) setPrompt(data.hintPrompt);
+      setVision({ status: 'ok', mode: data.mode, summary: data.summary, note: data.note });
+      onLog('CINÉMATIQUE', 'info', `Vision image (${data.mode ?? 'inconnu'}) : ${file.name}`);
+      onNotify(
+        data.mode === 'gemini-server-vision'
+          ? 'Image analysée — prompt ISO enrichi depuis votre schéma.'
+          : 'Image reçue — analyse heuristique (GEMINI_API_KEY serveur non configurée).',
+      );
+    } catch (err) {
+      setVision({ status: 'error', message: err instanceof Error ? err.message : 'Échec de l’analyse image.' });
     }
   };
 
@@ -913,7 +972,38 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             }}
             className="mt-6 space-y-3"
           >
-            <div className="relative rounded-2xl border border-slate-700/90 bg-[#050913]/90 p-2 focus-within:border-amber-400/70 focus-within:ring-1 focus-within:ring-amber-400/40">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                void handleVisionImage(e.dataTransfer.files?.[0]);
+              }}
+              className={`relative rounded-2xl border bg-[#050913]/90 p-2 transition focus-within:ring-1 focus-within:ring-amber-400/40 ${
+                dragOver ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-slate-700/90 focus-within:border-amber-400/70'
+              }`}
+            >
+              {dragOver && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-amber-500/10">
+                  <span className="rounded-lg border border-amber-400/60 bg-[#050913]/95 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-200">
+                    Déposez l’image — PNG · JPEG · WebP
+                  </span>
+                </div>
+              )}
+              <input
+                ref={visionFileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  void handleVisionImage(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
               <textarea
                 rows={2}
                 value={prompt}
@@ -958,6 +1048,16 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
                     />
                     Viser isostatisme (h = 0)
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => visionFileRef.current?.click()}
+                    disabled={vision.status === 'loading' || busy}
+                    title="Analyser une image (schéma, croquis, photo) → prompt ISO"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-100 disabled:opacity-50"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {vision.status === 'loading' ? 'Analyse…' : 'Image'}
+                  </button>
                 </div>
 
                 <button
@@ -978,6 +1078,22 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
             {error && (
               <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-200">
                 ⚠ {error}
+              </div>
+            )}
+
+            {vision.status === 'ok' && (
+              <div className="rounded-xl border border-cyan-400/25 bg-cyan-400/[0.06] px-3 py-2 text-[11px] leading-5 text-cyan-50/85">
+                <span className="font-mono text-[9.5px] uppercase tracking-wider text-cyan-300">
+                  Image · {vision.mode ?? 'vision'}
+                  {vision.mode === 'gemini-server-vision' ? '' : ' — repli honnête'}
+                </span>
+                {vision.summary && <p className="mt-1 line-clamp-3 whitespace-pre-line">{vision.summary}</p>}
+                {vision.note && <p className="mt-1 text-amber-200/85">{vision.note}</p>}
+              </div>
+            )}
+            {vision.status === 'error' && (
+              <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-100">
+                ⚠ {vision.message}
               </div>
             )}
 
