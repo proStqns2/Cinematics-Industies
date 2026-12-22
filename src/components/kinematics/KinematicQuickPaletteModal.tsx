@@ -123,7 +123,7 @@ export const KinematicQuickPaletteModal: React.FC<KinematicQuickPaletteModalProp
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={onClose}
-          className="fixed inset-0 z-[95] flex items-start justify-center bg-black/70 px-4 pt-20 backdrop-blur-sm"
+          className="fixed inset-0 z-modal flex items-start justify-center bg-black/70 px-4 pt-20 backdrop-blur-sm"
         >
           <motion.div
             initial={{ opacity: 0, y: -12, scale: 0.97 }}
@@ -239,7 +239,7 @@ export const KinematicShortcutsModal: React.FC<ShortcutsCheatSheetProps> = ({ op
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+        className="fixed inset-0 z-modal flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
       >
         <motion.div
           initial={{ scale: 0.96, opacity: 0 }}

@@ -49,7 +49,7 @@ export const HomeTelemetryDock = memo(function HomeTelemetryDock() {
       </div>
 
       {diagnosticsOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDiagnosticsOpen(false); }}>
+        <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDiagnosticsOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="home-diagnostics-title" className="w-full max-w-2xl rounded-2xl border border-white/15 bg-[var(--surface-elevated)] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div><p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--accent-cyan)]">Mesure du navigateur</p><h2 id="home-diagnostics-title" className="mt-1 text-xl font-semibold text-white">Diagnostic runtime</h2></div>

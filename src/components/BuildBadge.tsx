@@ -28,7 +28,7 @@ export function BuildBadge() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed bottom-1 right-2 z-[9999] select-none font-mono text-[10px] text-slate-500/70">
+    <div className="pointer-events-none fixed bottom-1 right-2 z-debug select-none font-mono text-[10px] text-slate-500/70">
       build {sha ? sha.slice(0, 7) : '…'}
     </div>
   );

@@ -57,7 +57,7 @@ export function PageTitleIntro({ workshopId, dismissKey, onDone }: PageTitleIntr
       role="dialog"
       aria-label={`Introduction — ${meta.title}`}
       onClick={finish}
-      className={`fixed inset-0 z-[190] flex items-center justify-center bg-[#050810] ${leaving ? 'pointer-events-none' : 'cursor-pointer'}`}
+      className={`fixed inset-0 z-intro flex items-center justify-center bg-[#050810] ${leaving ? 'pointer-events-none' : 'cursor-pointer'}`}
       style={{ transition: 'opacity 440ms ease', opacity: leaving ? 0 : 1 }}
     >
       <style>{`

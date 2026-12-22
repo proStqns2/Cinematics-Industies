@@ -466,7 +466,7 @@ export const SysMLAdvancedApp: React.FC = () => {
                   <Controls showInteractive={false} />
                   <MiniMap nodeColor={(node) => (node.data as SaNodeData).element.kind === 'requirement' ? '#38bdf8' : '#21b8ab'} maskColor="rgba(6,10,15,.7)" />
                 </ReactFlow>
-                {!flowNodes.length && <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="border border-dashed border-[#33414f] bg-[#0c1118]/95 px-6 py-5 text-center"><div className="font-mono text-[10px] tracking-[.18em] text-[#36cfc3]">EMPTY MODEL VIEW</div><p className="mt-2 max-w-sm text-xs text-slate-400">Aucun diagramme de démonstration n’a été chargé. Ajoutez un élément depuis la barre d’outils, puis reliez ses poignées.</p></div></div>}
+                {!flowNodes.length && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"><div className="border border-dashed border-[#33414f] bg-[#0c1118]/95 px-6 py-5 text-center"><div className="font-mono text-[10px] tracking-[.18em] text-[#36cfc3]">EMPTY MODEL VIEW</div><p className="mt-2 max-w-sm text-xs text-slate-400">Aucun diagramme de démonstration n’a été chargé. Ajoutez un élément depuis la barre d’outils, puis reliez ses poignées.</p></div></div>}
               </>}
 
               {area === 'project' && activeProject && <div className="h-full overflow-auto p-5 lg:p-7">

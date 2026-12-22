@@ -172,7 +172,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
 
   return (
     <section
-      className="fixed inset-0 z-[100] min-h-[100dvh] overflow-y-auto bg-[#050608] text-white [--intro-video-offset-y:-4vh]"
+      className="fixed inset-0 z-overlay min-h-[100dvh] overflow-y-auto bg-[#050608] text-white [--intro-video-offset-y:-4vh]"
       aria-label="Qui a développé ce site ?"
     >
       <img
@@ -183,10 +183,10 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
         fetchPriority={lastVideoFrame ? 'low' : 'high'}
         aria-hidden="true"
       />
-      <div className="absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(3,7,8,0.16)_0%,rgba(3,7,8,0.04)_44%,rgba(2,5,7,0.45)_100%)]" aria-hidden="true" />
-      <div className="absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_52%_52%,transparent_28%,rgba(0,0,0,0.28)_100%)]" aria-hidden="true" />
+      <div className="absolute inset-0 z-10 bg-[linear-gradient(180deg,rgba(3,7,8,0.16)_0%,rgba(3,7,8,0.04)_44%,rgba(2,5,7,0.45)_100%)]" aria-hidden="true" />
+      <div className="absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_52%_52%,transparent_28%,rgba(0,0,0,0.28)_100%)]" aria-hidden="true" />
       {introPhase === 'revealed' && (
-        <div className="absolute inset-0 z-[2] mix-blend-screen" aria-hidden="true">
+        <div className="absolute inset-0 z-20 mix-blend-screen" aria-hidden="true">
           <DeveloperAtmosphere enabled={atmosphereEnabled} />
         </div>
       )}

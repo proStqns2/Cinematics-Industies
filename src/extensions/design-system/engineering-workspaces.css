@@ -145,7 +145,7 @@
 }
 
 /* Cross-workspace command palette — keyboard-first navigation, no duplicate nav rail. */
-.workspace-command-overlay { position:fixed; z-index:100; inset:0; display:flex; align-items:flex-start; justify-content:center; padding:13vh 16px 24px; background:rgba(4,7,10,.68); backdrop-filter:blur(7px); }
+.workspace-command-overlay { position:fixed; z-index:var(--z-overlay); inset:0; display:flex; align-items:flex-start; justify-content:center; padding:13vh 16px 24px; background:rgba(4,7,10,.68); backdrop-filter:blur(7px); }
 .workspace-command-palette { width:min(620px,100%); overflow:hidden; border:1px solid rgba(172,188,196,.24); border-radius:10px; background:#171e24; box-shadow:0 30px 100px rgba(0,0,0,.58),0 1px 0 rgba(255,255,255,.035) inset; color:#e9eef0; animation:workspacePaletteIn 130ms ease-out both; }
 .workspace-command-search { display:flex; height:58px; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--eng-line); }
 .workspace-command-search>svg { width:17px; height:17px; color:#a4b4bd; }

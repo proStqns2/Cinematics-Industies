@@ -118,8 +118,8 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
               </button>
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm" />
-              <Dialog.Content className="fixed left-1/2 top-1/2 z-[61] w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-[#15171b] p-5 shadow-2xl">
+              <Dialog.Overlay className="fixed inset-0 z-sticky bg-black/60 backdrop-blur-sm" />
+              <Dialog.Content className="fixed left-1/2 top-1/2 z-modal w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-[#15171b] p-5 shadow-2xl">
                 <Dialog.Title className="flex items-center gap-2 text-base font-semibold text-white">
                   <Trash2 size={16} className="text-rose-300" /> Nouveau canvas ?
                 </Dialog.Title>

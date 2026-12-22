@@ -67,7 +67,7 @@ export function SystemStatusBanner() {
         top: 0,
         left: 0,
         right: 0,
-        zIndex: 99998,
+        zIndex: 'var(--z-toast)',
         background: palette.bg,
         color: palette.fg,
         fontFamily: 'ui-monospace, monospace',

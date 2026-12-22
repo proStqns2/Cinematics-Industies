@@ -8,6 +8,36 @@
 @import "./extensions/design-system/modeling-workbenches.css";
 @import "./extensions/design-system/premium-workspaces.css";
 
+/* ══ Échelle z-index UNIQUE (§2.1 PROMPT_TOTAL — aucune valeur arbitraire ailleurs) ══
+   Ordre garanti : content < raised < sticky < chrome < modal < overlay < intro < gate < toast < debug
+   Règle : chrome (pills/badges) TOUJOURS sous modal ; intro/gate au-dessus de tout le chrome. */
+@theme {
+  --z-content: 0;
+  --z-raised: 10;
+  --z-sticky: 100;
+  --z-chrome: 120;
+  --z-modal: 300;
+  --z-overlay: 400;
+  --z-intro: 500;
+  --z-gate: 600;
+  --z-toast: 700;
+  --z-debug: 9999;
+}
+
+/* Utilitaires correspondants (Tailwind 4.3 : z-<n> est une bare value, le
+   namespace --z-* ne crée pas de classes — on déclare @utility explicitement,
+   adossé aux variables @theme pour rester la source unique de vérité). */
+@utility z-content { z-index: var(--z-content); }
+@utility z-raised { z-index: var(--z-raised); }
+@utility z-sticky { z-index: var(--z-sticky); }
+@utility z-chrome { z-index: var(--z-chrome); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-overlay { z-index: var(--z-overlay); }
+@utility z-intro { z-index: var(--z-intro); }
+@utility z-gate { z-index: var(--z-gate); }
+@utility z-toast { z-index: var(--z-toast); }
+@utility z-debug { z-index: var(--z-debug); }
+
 @font-face {
   font-family: 'Inter';
   font-style: normal;

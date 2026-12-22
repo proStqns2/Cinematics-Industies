@@ -17,7 +17,7 @@ export function VersionBadge() {
         type="button"
         onClick={() => setOpen(true)}
         title="Nouveautés / à propos"
-        className="fixed bottom-3 left-3 z-[150] inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-[#0A1020]/90 px-2.5 py-1.5 font-mono text-[10.5px] tracking-wide text-cyan-200/90 shadow-[0_0_18px_-6px_rgba(0,229,255,0.5)] backdrop-blur transition hover:border-cyan-300/70 hover:text-cyan-100 focus:outline-none focus:ring-2 focus:ring-cyan-300/60"
+        className="fixed bottom-3 left-3 z-chrome inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-[#0A1020]/90 px-2.5 py-1.5 font-mono text-[10.5px] tracking-wide text-cyan-200/90 shadow-[0_0_18px_-6px_rgba(0,229,255,0.5)] backdrop-blur transition hover:border-cyan-300/70 hover:text-cyan-100 focus:outline-none focus:ring-2 focus:ring-cyan-300/60"
       >
         <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#2BFF88] shadow-[0_0_8px_#2BFF88]" />
         v{APP_VERSION} · build {buildLabel}
@@ -28,7 +28,7 @@ export function VersionBadge() {
           role="dialog"
           aria-modal="true"
           aria-label="Nouveautés"
-          className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-modal flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setOpen(false)}
         >
           <div

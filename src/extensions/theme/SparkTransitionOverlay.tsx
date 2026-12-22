@@ -40,7 +40,7 @@ export const SparkTransitionOverlay: React.FC<SparkTransitionOverlayProps> = ({
             duration: isFadingOut ? (isPremiumWorkshop ? 0.24 : 0.56) : (isPremiumWorkshop ? 0.18 : 0.3),
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="fixed inset-0 z-[120] flex cursor-pointer select-none items-center justify-center overflow-hidden"
+          className="fixed inset-0 z-overlay flex cursor-pointer select-none items-center justify-center overflow-hidden"
           style={{
             background: `radial-gradient(ellipse 75% 65% at 50% 42%, ${accent}20 0%, rgba(6, 10, 18, 0.97) 54%, rgba(4, 6, 12, 0.995) 100%)`,
           }}

@@ -30,7 +30,7 @@ export function ApiStatusPill() {
 
   if (probes.length === 0) return null;
   return (
-    <div className="fixed bottom-3 left-1/2 z-[150] -translate-x-1/2">
+    <div className="fixed bottom-3 left-1/2 z-chrome -translate-x-1/2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

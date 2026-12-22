@@ -104,7 +104,7 @@ export const MecaScanStudio: React.FC<MecaScanStudioProps> = ({ open, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="mecascan-title" className="grid max-h-[94vh] w-full max-w-[1500px] grid-cols-1 overflow-hidden rounded-2xl border border-cyan-300/20 bg-[#07100f] shadow-[0_28px_120px_-28px_rgba(0,0,0,.95)] lg:grid-cols-[310px_minmax(360px,1fr)_330px]">
         <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto border-b border-white/10 p-4 lg:border-b-0 lg:border-r">
           <div className="flex items-start justify-between gap-3">
