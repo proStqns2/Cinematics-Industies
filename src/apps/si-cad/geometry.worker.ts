@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { ADDITION, Evaluator, INTERSECTION, Brush, SUBTRACTION } from 'three-bvh-csg';
+import ManifoldModule from 'manifold-3d';
+import manifoldWasmUrl from 'manifold-3d/manifold.wasm?url';
+import type { ManifoldToplevel, Mesh as ManifoldMesh } from 'manifold-3d';
 import type { CadObject } from './model';
 
 interface GenerateMessage {
@@ -236,12 +239,107 @@ function evaluateBoolean(message: BooleanMessage): Float32Array {
   return soup;
 }
 
+/* ═══ manifold-3d (PROMPT_TOTAL §3.1) : CSG topologiquement robuste, WASM local ═══
+   Ordre : manifold d'abord (sortie garantie « manifold »), repli three-bvh-csg
+   si l'entrée n'est pas un solide valide ou si le WASM ne se charge pas. */
+let manifoldToplevelPromise: Promise<ManifoldToplevel> | null = null;
+function getManifoldToplevel(): Promise<ManifoldToplevel> {
+  if (!manifoldToplevelPromise) {
+    manifoldToplevelPromise = ManifoldModule({ locateFile: () => manifoldWasmUrl });
+  }
+  return manifoldToplevelPromise;
+}
+
+/** Soup de triangles → Mesh indexé (weld des sommets doublons, tolérance 1e-6). */
+function soupToManifoldMesh(positions: Float32Array, toplevel: ManifoldToplevel): ManifoldMesh {
+  const weld = new Map<string, number>();
+  const verts: number[] = [];
+  const tris: number[] = [];
+  for (let i = 0; i < positions.length; i += 9) {
+    const triangle: number[] = [];
+    for (let corner = 0; corner < 3; corner += 1) {
+      const x = positions[i + corner * 3];
+      const y = positions[i + corner * 3 + 1];
+      const z = positions[i + corner * 3 + 2];
+      const key = `${Math.round(x * 1e6)}_${Math.round(y * 1e6)}_${Math.round(z * 1e6)}`;
+      let index = weld.get(key);
+      if (index === undefined) {
+        index = verts.length / 3;
+        weld.set(key, index);
+        verts.push(x, y, z);
+      }
+      triangle.push(index);
+    }
+    tris.push(triangle[0], triangle[1], triangle[2]);
+  }
+  return new toplevel.Mesh({ numProp: 3, vertProperties: Float32Array.from(verts), triVerts: Uint32Array.from(tris) });
+}
+
+function manifoldMeshToSoup(mesh: ManifoldMesh): Float32Array {
+  const { vertProperties, triVerts, numProp } = mesh;
+  const soup = new Float32Array(triVerts.length * 3);
+  for (let i = 0; i < triVerts.length; i += 1) {
+    const base = triVerts[i] * numProp;
+    soup[i * 3] = vertProperties[base];
+    soup[i * 3 + 1] = vertProperties[base + 1];
+    soup[i * 3 + 2] = vertProperties[base + 2];
+  }
+  return soup;
+}
+
+function releaseIfDisposable(value: { delete?: () => void }): void {
+  value.delete?.();
+}
+
+/** Booléen manifold-3d ; throw si l'entrée n'est pas un solide valide → repli. */
+async function evaluateBooleanManifold(message: BooleanMessage): Promise<Float32Array> {
+  const toplevel = await getManifoldToplevel();
+  const meshA = soupToManifoldMesh(message.positionsA, toplevel).merge();
+  const meshB = soupToManifoldMesh(message.positionsB, toplevel).merge();
+  const a = new toplevel.Manifold(meshA);
+  const b = new toplevel.Manifold(meshB);
+  try {
+    const result =
+      message.operation === 'union' ? toplevel.Manifold.union(a, b)
+      : message.operation === 'subtract' ? a.subtract(b)
+      : a.intersect(b);
+    try {
+      const soup = manifoldMeshToSoup(result.getMesh());
+      if (soup.length < 9) throw new Error('manifold-3d a rendu un maillage vide.');
+      return soup;
+    } finally {
+      releaseIfDisposable(result);
+    }
+  } finally {
+    // Mesh = tableaux JS (pas de handle WASM) ; seuls les Manifold ont delete().
+    releaseIfDisposable(a);
+    releaseIfDisposable(b);
+  }
+}
+
 workerScope.onmessage = (event) => {
   const request = event.data;
-  try {
-    const positions = request.type === 'generate' ? generate(request.object) : evaluateBoolean(request);
-    workerScope.postMessage({ id: request.id, ok: true, positions }, [positions.buffer]);
-  } catch (error) {
+  const respond = (positions: Float32Array, engine: string) => {
+    workerScope.postMessage({ id: request.id, ok: true, positions, engine }, [positions.buffer]);
+  };
+  const fail = (error: unknown) => {
     workerScope.postMessage({ id: request.id, ok: false, error: error instanceof Error ? error.message : 'Geometry worker failed.' });
+  };
+  if (request.type === 'generate') {
+    try {
+      respond(generate(request.object), 'parametric');
+    } catch (error) {
+      fail(error);
+    }
+    return;
   }
+  evaluateBooleanManifold(request)
+    .then((soup) => respond(soup, 'manifold-3d'))
+    .catch(() => {
+      try {
+        respond(evaluateBoolean(request), 'three-bvh-csg');
+      } catch (error) {
+        fail(error);
+      }
+    });
 };
