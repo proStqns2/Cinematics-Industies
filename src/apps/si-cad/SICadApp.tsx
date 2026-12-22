@@ -395,7 +395,7 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
     if (!positionsA || !positionsB) { setStatus('Les maillages ne sont pas encore évalués.'); return; }
     setGeometryBusy(true);
     try {
-      const result = await evaluateBooleanGeometry(meshWorldPositions(selected, positionsA), meshWorldPositions(operand, positionsB), operation);
+      const { positions: result, engine } = await evaluateBooleanGeometry(meshWorldPositions(selected, positionsA), meshWorldPositions(operand, positionsB), operation);
       if (result.length < 9) throw new Error('Le résultat booléen est vide.');
       const baked: CadObject = {
         ...selected,
@@ -405,8 +405,8 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
         modifiers: [],
         meshPositions: Array.from(result),
       };
-      commitScene(`Boolean ${operation}`, (current) => ({ ...current, objects: current.objects.map((object) => object.id === selected.id ? baked : object).filter((object) => object.id !== operand.id) }), selected.id, `${result.length / 9} triangles · computed in geometry worker`);
-      setStatus(`Boolean ${operation} · résultat maillé réel, opération réversible`);
+      commitScene(`Boolean ${operation}`, (current) => ({ ...current, objects: current.objects.map((object) => object.id === selected.id ? baked : object).filter((object) => object.id !== operand.id) }), selected.id, `${result.length / 9} triangles · ${engine}`);
+      setStatus(`Boolean ${operation} · ${engine} · résultat maillé réel, opération réversible`);
     } catch (error) {
       setStatus(error instanceof Error ? `Boolean failed · ${error.message}` : 'Boolean failed.');
     } finally { setGeometryBusy(false); }
@@ -567,10 +567,10 @@ export const SICadApp: React.FC<{ userId?: string | null }> = ({ userId = null }
         if (!target || !tool) continue;
         try {
           const [rawA, rawB] = await Promise.all([generateObjectGeometry(target), generateObjectGeometry(tool)]);
-          const result = await evaluateBooleanGeometry(meshWorldPositions(target, rawA), meshWorldPositions(tool, rawB), operation.operation.toLowerCase() as BooleanKind);
+          const { positions: result, engine } = await evaluateBooleanGeometry(meshWorldPositions(target, rawA), meshWorldPositions(tool, rawB), operation.operation.toLowerCase() as BooleanKind);
           if (result.length < 9) throw new Error('Le résultat CSG est vide.');
           const baked: CadObject = { ...target, kind: 'mesh', name: `${target.name} · ${operation.operation} ${tool.name}`, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, modifiers: [], meshPositions: Array.from(result) };
-          commitScene(`AI CSG ${operation.operation}`, (current) => ({ ...current, objects: current.objects.map((object) => object.id === target.id ? baked : object).filter((object) => object.id !== tool.id) }), target.id, `${result.length / 9} triangles · boolean mesh réel`);
+          commitScene(`AI CSG ${operation.operation}`, (current) => ({ ...current, objects: current.objects.map((object) => object.id === target.id ? baked : object).filter((object) => object.id !== tool.id) }), target.id, `${result.length / 9} triangles · ${engine} · boolean mesh réel`);
           byProposalId.set(operation.targetId, baked);
           byProposalId.delete(operation.toolId);
         } catch (error) { setStatus(`Assemblage construit; opération CSG ignorée (${error instanceof Error ? error.message : 'erreur géométrique'}).`); }
