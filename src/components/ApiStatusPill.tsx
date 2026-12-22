@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 type Probe = { service: string; configured: boolean; message?: string; statusCode?: number | null };
 
 /**
- * Indicateur d'état des clés API serveur (Règle 1/2) : interroge les routes
- * /api/gemini et /api/arena (zéro exposition de clé) et affiche l'état réel.
+ * Indicateur d'état du BACKEND (Express/Node) + clés API serveur (Règle 1/2).
+ * Sonde le canari /api/version (alias Express local + rewrite Vercel serverless
+ * — le même createExpressApp tourne des deux côtés) puis /api/gemini et
+ * /api/arena, zéro exposition de clé, état réel affiché.
  */
 export function ApiStatusPill() {
   const [probes, setProbes] = useState<Probe[]>([]);
@@ -14,6 +16,22 @@ export function ApiStatusPill() {
     let alive = true;
     (async () => {
       const out: Probe[] = [];
+      // 1) Backend Express/Node : canari /api/version (présent en local et sur Vercel).
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store' });
+        const j = (await r.json()) as { ok?: boolean; sha?: string; branch?: string };
+        out.push({
+          service: 'express',
+          configured: r.ok && j.ok !== false,
+          message: r.ok
+            ? `Express 5 · ${j.branch ?? 'main'} @ ${(j.sha ?? 'unknown').slice(0, 7)}`
+            : `HTTP ${r.status}`,
+          statusCode: r.status,
+        });
+      } catch {
+        out.push({ service: 'express', configured: false, message: 'Backend Express injoignable' });
+      }
+      // 2) Clés API serveur (zéro exposition).
       for (const svc of ['gemini', 'arena']) {
         try {
           const r = await fetch(`/api/${svc}`, { cache: 'no-store' });
@@ -35,7 +53,7 @@ export function ApiStatusPill() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-lg border border-cyan-400/25 bg-[#0A1020]/90 px-2.5 py-1.5 font-mono text-[10.5px] text-slate-300 shadow backdrop-blur transition hover:border-cyan-300/60"
-        title="État des clés API serveur"
+        title="Backend Express + clés API serveur"
       >
         {probes.map((p) => (
           <span key={p.service} className="inline-flex items-center gap-1">
