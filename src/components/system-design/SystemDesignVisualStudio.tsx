@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -39,6 +39,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Lock,
+  Play,
+  Pause,
 } from 'lucide-react';
 import type {
   SDCapMode,
@@ -153,19 +155,22 @@ const SDCustomFlowNode: React.FC<NodeProps> = ({ data, selected }) => {
   const col = KIND_COLOR[kind] || '#00F5D4';
   const replicas = Number(data.replicas ?? 1);
   const isSpof = Boolean(data.isSpof);
+  const simActive = Boolean(data.simActive);
 
   return (
     <div
       className={`sd-architecture-node min-w-[178px] max-w-[218px] rounded-2xl border-2 bg-[#081021]/95 px-3 py-2.5 shadow-xl transition ${
         selected ? 'ring-2 ring-[#00F5D4]/60' : ''
-      }`}
+      } ${simActive ? 'animate-pulse ring-2 ring-amber-300/90' : ''}`}
       style={{
-        borderColor: isSpof ? '#F43F5E' : selected ? '#00F5D4' : `${col}B3`,
-        boxShadow: isSpof
-          ? '0 0 22px -6px rgba(244,63,94,0.75)'
-          : selected
-            ? `0 0 24px -6px ${col}AA`
-            : '0 8px 24px -10px rgba(0,0,0,0.85)',
+        borderColor: simActive ? '#F59E0B' : isSpof ? '#F43F5E' : selected ? '#00F5D4' : `${col}B3`,
+        boxShadow: simActive
+          ? '0 0 32px -4px rgba(245,158,11,0.95)'
+          : isSpof
+            ? '0 0 22px -6px rgba(244,63,94,0.75)'
+            : selected
+              ? `0 0 24px -6px ${col}AA`
+              : '0 8px 24px -10px rgba(0,0,0,0.85)',
       }}
     >
       <div className="flex items-start gap-2">
@@ -275,8 +280,8 @@ export function createStarterSystemDesignBlueprint(): SystemDesignBlueprint {
         kind: 'write',
         steps: [
           { nodeId: 'sd-st-web', title: 'Prompt Forge', detail: 'Saisie utilisateur' },
-          { nodeId: 'sd-st-gw', title: 'Routage', detail: 'rate-limit + validation Zod' },
-          { nodeId: 'sd-st-llm', title: 'Inférence', detail: 'provider disponible (auto)' },
+          { nodeId: 'sd-st-gw', edgeId: 'sd-st-e1', title: 'Routage', detail: 'rate-limit + validation Zod' },
+          { nodeId: 'sd-st-llm', edgeId: 'sd-st-e3', title: 'Inférence', detail: 'provider disponible (auto)' },
         ],
       },
     ],
@@ -402,6 +407,11 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [templateQuery, setTemplateQuery] = useState('');
+  // ── Simulation de flow (step-by-step, auto-avance 1,3 s) ──
+  const [simFlowId, setSimFlowId] = useState<string | null>(null);
+  const [simStep, setSimStep] = useState(-1);
+  const simTimeoutRef = useRef<number | null>(null);
+  void simTimeoutRef;
 
   const spofSet = useMemo(() => new Set(spofNodeIds), [spofNodeIds]);
 
@@ -416,6 +426,30 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
       : SD_PALETTE_TEMPLATES;
   }, [templateQuery]);
 
+  const simFlow = useMemo(
+    () => blueprint.flows.find((f) => f.id === simFlowId) ?? blueprint.flows[0] ?? null,
+    [blueprint.flows, simFlowId],
+  );
+  const simStepData = simFlow && simStep >= 0 ? simFlow.steps[simStep] ?? null : null;
+  const simActiveNodeId = simStepData?.nodeId ?? null;
+  const simActiveEdgeId = useMemo(() => {
+    if (!simStepData) return null;
+    if (simStepData.edgeId) return simStepData.edgeId;
+    const prev = simStep > 0 && simFlow ? simFlow.steps[simStep - 1] : null;
+    if (!prev) return null;
+    return blueprint.edges.find((e) => e.from === prev.nodeId && e.to === simStepData.nodeId)?.id ?? null;
+  }, [simStepData, simStep, simFlow, blueprint.edges]);
+  useEffect(() => {
+    if (simStep < 0 || !simFlow) return undefined;
+    simTimeoutRef.current = window.setTimeout(() => {
+      setSimStep((s) => (s + 1 < simFlow.steps.length ? s + 1 : -1));
+    }, 1300);
+    const handle = simTimeoutRef.current;
+    return () => {
+      if (handle !== null) window.clearTimeout(handle);
+    };
+  }, [simStep, simFlow]);
+
   // Convert SDNode -> React Flow Node
   const rfNodes: Node[] = useMemo(
     () =>
@@ -427,9 +461,10 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
         data: {
           ...n,
           isSpof: spofSet.has(n.id) || (n.replicas <= 1 && n.kind !== 'client' && n.kind !== 'iot'),
+          simActive: n.id === simActiveNodeId,
         },
       })),
-    [blueprint.nodes, selectedNodeId, spofSet]
+    [blueprint.nodes, selectedNodeId, spofSet, simActiveNodeId]
   );
 
   const rfEdges: Edge[] = useMemo(
@@ -437,23 +472,24 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
       blueprint.edges.map((e) => {
         const col = FLOW_COLORS[e.flowKind] || '#38BDF8';
         const isSel = e.id === selectedEdgeId;
+        const isSim = e.id === simActiveEdgeId;
         return {
           id: e.id,
           source: e.from,
           target: e.to,
           label: `${e.protocol}${e.label && e.label !== e.protocol ? ` · ${e.label}` : ''}`,
           animated: true,
-          selected: isSel,
-          markerEnd: { type: MarkerType.ArrowClosed, color: isSel ? '#F59E0B' : col },
+          selected: isSel || isSim,
+          markerEnd: { type: MarkerType.ArrowClosed, color: isSim || isSel ? '#F59E0B' : col },
           style: {
-            stroke: isSel ? '#F59E0B' : col,
-            strokeWidth: isSel ? 3 : 2,
+            stroke: isSim ? '#FBBF24' : isSel ? '#F59E0B' : col,
+            strokeWidth: isSim ? 3.5 : isSel ? 3 : 2,
           },
           labelStyle: { fill: '#e2e8f0', fontSize: 9.5, fontFamily: 'monospace' },
           labelBgStyle: { fill: '#060c1a', fillOpacity: 0.92, rx: 4, ry: 4 },
         };
       }),
-    [blueprint.edges, selectedEdgeId]
+    [blueprint.edges, selectedEdgeId, simActiveEdgeId]
   );
 
   const handleNodesChange: OnNodesChange = useCallback(
@@ -624,6 +660,36 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
             ))}
           </div>
           <div className="flex items-center gap-1">
+            {!minimal && blueprint.flows.length > 0 && (
+              <div className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-1 py-0.5">
+                <select
+                  aria-label="Scénario de flux à simuler"
+                  value={simFlow?.id ?? ''}
+                  onChange={(event) => {
+                    setSimFlowId(event.target.value);
+                    setSimStep(-1);
+                  }}
+                  className="max-w-[128px] cursor-pointer bg-transparent text-[10px] text-cyan-200 outline-none"
+                >
+                  {blueprint.flows.map((flow) => (
+                    <option key={flow.id} value={flow.id} className="bg-slate-900 text-slate-100">
+                      {flow.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setSimStep((s) => (s < 0 ? 0 : -1))}
+                  title={simStep >= 0 ? 'Arrêter la simulation' : 'Simuler le flux étape par étape'}
+                  className="rounded p-1 text-amber-200 transition hover:bg-amber-500/20"
+                >
+                  {simStep >= 0 ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                </button>
+                <span className="min-w-[26px] font-mono text-[9px] text-slate-400">
+                  {simStep >= 0 && simFlow ? `${simStep + 1}/${simFlow.steps.length}` : '—'}
+                </span>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleAutoLayout}
@@ -776,6 +842,21 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
               <p className="mt-2 text-xs leading-5 text-white/50">Ajoutez un bloc, déplacez-le, puis reliez ses poignées pour construire votre architecture.</p>
               <button type="button" onClick={() => setAddMenuOpen(true)} className="pointer-events-auto mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-[#202124] hover:bg-slate-200"><Plus size={14} /> Ajouter le premier bloc</button>
             </div>
+          </div>
+        )}
+
+        {simStep >= 0 && simFlow && simStepData && (
+          <div
+            role="status"
+            className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border border-amber-400/60 bg-[#070d1b]/95 px-4 py-1.5 text-center shadow-[0_0_24px_-6px_rgba(245,158,11,0.8)] backdrop-blur"
+          >
+            <span className="font-mono text-[10px] font-bold text-amber-300">
+              {simFlow.name} · étape {simStep + 1}/{simFlow.steps.length}
+            </span>
+            <span className="ml-2 text-[10px] text-white/85">
+              {simStepData.title}
+              {simStepData.detail ? ` — ${simStepData.detail}` : ''}
+            </span>
           </div>
         )}
 
