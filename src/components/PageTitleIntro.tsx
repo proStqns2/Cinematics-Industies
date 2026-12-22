@@ -73,7 +73,7 @@ export function PageTitleIntro({ workshopId, dismissKey, onDone }: PageTitleIntr
             src={meta.logo}
             alt=""
             aria-hidden="true"
-            className="mb-5 h-28 w-28 select-none object-contain drop-shadow-[0_0_34px_rgba(0,229,255,0.35)] sm:h-36 sm:w-36"
+            className="mb-5 h-32 w-32 select-none rounded-full bg-white p-2.5 ring-1 ring-cyan-300/40 drop-shadow-[0_0_34px_rgba(0,229,255,0.35)] sm:h-40 sm:w-40"
             style={{ animation: 'ptiFadeUp 600ms ease-out both' }}
           />
         )}

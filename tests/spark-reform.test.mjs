@@ -77,3 +77,28 @@ test('sous-page Modeling Agents : données extraites + panneau câblé', () => {
   assert.match(vs, /asideTab/, 'onglet palette/agents');
   assert.match(vs, /addAgentNodeToCanvas/, 'ajout réel au canevas');
 });
+
+test('Corrections visibles : bouton intro ancré, pastilles honnêtes, badge logo, blueprint démo', () => {
+  // 1. Le bouton « Revoir l'intro » ne doit plus dériver en haut (calc CSS avec espaces valides).
+  const gate = read('src/components/spark/SparkIntroGate.tsx');
+  assert.ok(gate.includes("style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)', right: 'calc(env(safe-area-inset-right) + 1rem)' }}"), 'style inline bottom/right avec espaces dans le calc');
+  assert.ok(!gate.includes('bottom-[calc(env(safe-area-inset-bottom)+1rem)]'), 'ancien arbitrary invalide (sans espaces) retiré');
+  // 2. État non configuré = ambre « non configuré », rouge réservé aux vraies erreurs.
+  const pill = read('src/components/ApiStatusPill.tsx');
+  assert.ok(pill.includes("stateOf"), 'fonction 3 états ok/unset/fail présente');
+  assert.ok(pill.includes("'non configuré'"), 'libellé honnête « non configuré »');
+  assert.ok(!pill.includes("'manquante'"), 'plus de « manquante » rouge');
+  assert.ok(pill.includes('bg-[#FFB020]'), 'ambre pour non configuré');
+  // 3. Le logo hexagonal (sans alpha) est posé sur un badge blanc partout.
+  const intro = read('src/components/PageTitleIntro.tsx');
+  assert.ok(intro.includes('rounded-full bg-white p-2.5'), 'badge blanc dans l\'intro');
+  const workshop = read('src/components/workshops/CinematicsSparkWorkshop.tsx');
+  assert.ok(workshop.includes('bg-white/95'), 'badges blancs dans l\'atelier (mini + carte)');
+  // 4. System Design : blueprint de démonstration 5 blocs au premier chargement + bouton d'exemple.
+  const vis = read('src/components/system-design/SystemDesignVisualStudio.tsx');
+  assert.ok(vis.includes('export function createStarterSystemDesignBlueprint'), 'createStarterSystemDesignBlueprint exporté');
+  assert.ok((vis.match(/kind: '/g) || []).length >= 5, 'au moins 5 blocs de démonstration');
+  const canvas = read('src/components/workshops/SystemDesignCanvasWorkshop.tsx');
+  assert.ok(canvas.includes('return createStarterSystemDesignBlueprint();'), 'premier chargement = exemple');
+  assert.ok(canvas.includes('Charger l\u2019exemple d\u2019architecture'), 'bouton d\'exemple si canvas vide');
+});

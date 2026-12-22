@@ -441,7 +441,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-emerald-400/20 bg-[#03120b]/42 px-3 py-1.5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
             {/* Brand Mini Crest + Floating Translucent Module Pills */}
             <div className="hidden shrink-0 items-center gap-2 border-r border-emerald-400/20 pr-2.5 sm:flex">
-              <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#04140e]/85 p-1 shadow-[0_0_18px_-3px_rgba(16,185,129,0.7)]">
+              <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/65 bg-white/95 p-1 shadow-[0_0_18px_-3px_rgba(16,185,129,0.7)]">
                 <img src="/images/spark-logo.png" alt="Emblème SI-Spark" className="h-full w-full object-contain" />
               </div>
               <div className="leading-none">
@@ -862,7 +862,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
 
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/50 bg-black/70 p-2 shadow-[0_0_28px_-4px_rgba(245,158,11,0.55)]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/50 bg-white/95 p-2 shadow-[0_0_28px_-4px_rgba(245,158,11,0.55)]">
                 <img src="/images/spark-logo.png" alt="Logo SI-Spark" className="h-full w-full object-contain" />
               </div>
               <div>
