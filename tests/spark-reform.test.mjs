@@ -102,3 +102,26 @@ test('Corrections visibles : bouton intro ancré, pastilles honnêtes, badge log
   assert.ok(canvas.includes('return createStarterSystemDesignBlueprint();'), 'premier chargement = exemple');
   assert.ok(canvas.includes('Charger l\u2019exemple d\u2019architecture'), 'bouton d\'exemple si canvas vide');
 });
+
+test('Simulation de flow : lecteur, highlights et scénario de démonstration branchés', () => {
+  const vis = read('src/components/system-design/SystemDesignVisualStudio.tsx');
+  // État + avance automatique
+  assert.ok(vis.includes('const [simStep, setSimStep] = useState(-1)'), 'état simStep présent');
+  assert.ok(vis.includes('setSimStep((s) => (s + 1 < simFlow.steps.length ? s + 1 : -1))'), 'avance auto puis arrêt en fin de scénario');
+  // Nœud actif pulsé ambre
+  assert.ok(vis.includes('simActive: n.id === simActiveNodeId'), 'rfNodes porte simActive');
+  assert.ok(vis.includes("Boolean(data.simActive)"), 'SDCustomFlowNode lit simActive');
+  assert.ok(vis.includes('0 0 32px -4px rgba(245,158,11,0.95)'), 'halo ambre sur nœud actif');
+  // Arête active plus épaisse
+  assert.ok(vis.includes('const isSim = e.id === simActiveEdgeId;'), 'arête active identifiée');
+  assert.ok(vis.includes('strokeWidth: isSim ? 3.5'), 'arête active en surépaisseur');
+  // Lecteur dans la toolbar + bannière d'étape
+  assert.ok(vis.includes('aria-label="Scénario de flux à simuler"'), 'sélecteur de scénario');
+  assert.ok(vis.includes("simStep >= 0 ? <Pause"), 'bouton play/pause');
+  assert.ok(vis.includes('· étape {simStep + 1}/{simFlow.steps.length}'), 'bannière d\'étape');
+  // Play/Pause exportés par le shim lucide
+  const shim = read('src/lib/lucide-react-direct.ts');
+  assert.ok(shim.includes("as Pause") && shim.includes("as Play"), 'shim lucide : Play + Pause');
+  // Le scénario de démonstration porte ses edgeId (fallback arête source→cible sinon)
+  assert.ok(vis.includes("edgeId: 'sd-st-e1'") && vis.includes("edgeId: 'sd-st-e3'"), 'starter : edgeId sur les étapes');
+});
