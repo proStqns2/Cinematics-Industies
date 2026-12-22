@@ -37,7 +37,11 @@ jobs:
         run: |
           set -o pipefail
           npm run test:e2e 2>&1 | tee e2e.log || {
-            grep -v 'ECONNREFUSED' e2e.log | tail -50 | while IFS= read -r l; do printf '::error::%s\n' "$l"; done
+            {
+              grep -E '^\s+[0-9]+\)\s+\[' e2e.log | head -10
+              echo '--- last errors ---'
+              grep -vE 'ECONNREFUSED|attachment|Usage:|error-context|trace\.zip|video\.webm|Call log|^\s*$' e2e.log | tail -40
+            } | while IFS= read -r l; do printf '::error::%s\n' "$l"; done
             exit 1
           }
       - name: Select the Playwright Chromium binary for Lighthouse
