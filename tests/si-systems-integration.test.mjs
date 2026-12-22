@@ -9,6 +9,7 @@ test('SI-Systems replaces only the SI-SimLab tab and composes the existing 3D ID
   const workshop = read('src/premium/AdvancedModelingWorkshop.tsx');
   const studio = read('src/premium/si-systems/SiSystemsStudio.tsx');
   const app = read('src/App.tsx');
+  const routing = read('src/router/workspaceRouting.ts');
 
   assert.match(workshop, /import\('\.\/si-systems\/SiSystemsStudio'\)/);
   assert.match(workshop, /02 · SI-Systems/);
@@ -16,7 +17,7 @@ test('SI-Systems replaces only the SI-SimLab tab and composes the existing 3D ID
   assert.doesNotMatch(workshop, /import\('\.\/simlab\/SiSimLabStudio'\)/);
   assert.match(studio, /<SiSystemsWorkbench/);
   assert.match(read('src/premium/si-systems/SiSystemsWorkbench.tsx'), /<SceneViewport3D/);
-  assert.match(app, /path === '\/si-systems' \|\| path === '\/si-simlab'/);
+  assert.match(routing, /path === '\/si-systems' \|\| path === '\/si-simlab'/);
   assert.match(app, /tab === 'simlab' \? '\/si-systems' : '\/'/);
 
   // The legacy engine sources and standalone IDE tab remain intact.

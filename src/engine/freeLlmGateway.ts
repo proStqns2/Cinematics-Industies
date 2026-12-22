@@ -32,6 +32,8 @@ export interface FreeLlmProvidersSnapshot {
   activeGeminiModel: string;
   referenceRepo: string;
   providers: FreeLlmProviderInfo[];
+  serverReachable: boolean;
+  serverError?: string;
 }
 
 export interface FreeLlmRouteResult {
@@ -489,18 +491,32 @@ export async function fetchServerLlmProviders(): Promise<FreeLlmProvidersSnapsho
         activeGeminiModel: data.activeGeminiModel || 'gemini-2.5-flash',
         referenceRepo: data.referenceRepo || 'https://github.com/tashfeenahmed/freellmapi',
         providers: data.providers,
+        serverReachable: true,
       };
     }
-  } catch {
-    // Fallback to static catalog when server API is unreachable
+    return {
+      configuredCount: 0,
+      totalProviders: STATIC_PROVIDER_CATALOG.length,
+      activeGeminiModel: 'gemini-2.5-flash',
+      referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
+      providers: STATIC_PROVIDER_CATALOG,
+      serverReachable: false,
+      serverError: 'API IA accessible mais réponse fournisseur invalide.',
+    };
+  } catch (error) {
+    const serverError = error instanceof Error && error.message.startsWith('HTTP ')
+      ? `API IA indisponible (${error.message}).`
+      : 'API IA injoignable; catalogue statique affiché, aucun fournisseur serveur confirmé.';
+    return {
+      configuredCount: 0,
+      totalProviders: STATIC_PROVIDER_CATALOG.length,
+      activeGeminiModel: 'gemini-2.5-flash',
+      referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
+      providers: STATIC_PROVIDER_CATALOG,
+      serverReachable: false,
+      serverError,
+    };
   }
-  return {
-    configuredCount: 0,
-    totalProviders: STATIC_PROVIDER_CATALOG.length,
-    activeGeminiModel: 'gemini-2.5-flash',
-    referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
-    providers: STATIC_PROVIDER_CATALOG,
-  };
 }
 
 export async function callServerMultiProviderLlm(opts: {

@@ -5,7 +5,7 @@
  * GET  /api/arena  -> état de configuration
  * POST /api/arena  -> { path, method?, body? } -> forward vers ARENA_API_BASE/path
  */
-export const config = { runtime: 'nodejs20.x' };
+export const config = { runtime: 'nodejs' };
 
 const ARENA_KEY = () => (process.env.ARENA_API_KEY || '').trim();
 const ARENA_BASE = () => (process.env.ARENA_API_BASE || 'https://api.arena.com/v1').trim();

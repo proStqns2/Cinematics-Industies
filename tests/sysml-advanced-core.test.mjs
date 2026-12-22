@@ -7,6 +7,7 @@ import {
   traceabilityMatrixToCsv,
   createBlankProject,
   createMagicGridScaffold,
+  DIAGRAMS,
   evaluateSafeExpression,
   makeAnalysisRecord,
   makeElement,
@@ -21,6 +22,21 @@ import {
   estimateSpatialMobility,
   solveLumpedAdiabatic,
 } from '../src/apps/sysml-advanced/calculations.ts';
+import {
+  AREA_SUMMARIES,
+  DIAGRAM_RELATION,
+  DIAGRAM_RELATION_OPTIONS,
+} from '../src/apps/sysml-advanced/workspace-config.ts';
+
+test('workspace configuration covers every area and diagram with valid default relations', () => {
+  assert.equal(Object.keys(AREA_SUMMARIES).length, WORKSPACE_AREAS.length);
+  assert.equal(Object.keys(DIAGRAM_RELATION).length, DIAGRAMS.length);
+  assert.deepEqual(Object.keys(DIAGRAM_RELATION).sort(), Object.keys(DIAGRAM_RELATION_OPTIONS).sort());
+  for (const [diagram, relation] of Object.entries(DIAGRAM_RELATION)) {
+    assert.ok(DIAGRAM_RELATION_OPTIONS[diagram].includes(relation), `${diagram} default relation is selectable`);
+    assert.ok(DIAGRAM_RELATION_OPTIONS[diagram].length > 0, `${diagram} has relation choices`);
+  }
+});
 
 test('navigation excludes unimplemented engineering, behavior, and safety placeholder workspaces', () => {
   const ids = WORKSPACE_AREAS.map((area) => area.id);

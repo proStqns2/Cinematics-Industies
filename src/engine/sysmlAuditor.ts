@@ -7,7 +7,7 @@ import type {
   SysMLAuditReport,
   SysMLIbdPart,
 } from '../types/mecha';
-import { callGeminiStructured, type TelemetryEmitter } from './geminiOrchestrator';
+import type { TelemetryEmitter } from './geminiOrchestrator';
 
 const VAGUE_VERIFY_PATTERNS = /^(à définir|a definir|tbd|todo|none|aucun|-|—|\?)$/i;
 
@@ -417,6 +417,7 @@ export async function autoRepairSysMLModel(
         bddValueFixes?: Array<{ blockId: string; valueName: string; newValue: number }>;
       };
 
+      const { callGeminiStructured } = await import('./geminiOrchestrator');
       const res = await callGeminiStructured<RepairPatch>(
         config,
         `Tu es l'Auditeur Qualité OMG SysML v1.6 de MECHA-CORE.

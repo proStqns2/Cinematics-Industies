@@ -33,19 +33,7 @@ import {
   saveGeminiConfigMeta,
   saveProjectSnapshot,
 } from './utils/cryptoStorage';
-import {
-  applyCopilotCorrection,
-  runFourAgentPipeline,
-} from './engine/geminiOrchestrator';
-import {
-  autoRepairSysMLModel,
-  runSysMLQualityAudit,
-} from './engine/sysmlAuditor';
-import {
-  applyAdversarialChallenge,
-  runAdversarialReview,
-} from './engine/adversarialReviewer';
-import { parseMechaJson } from './engine/exportEngine';
+import { runSysMLQualityAudit } from './engine/sysmlAuditor';
 import { getSupabaseClient } from './lib/supabaseClient';
 import { useLiveAndWorkers } from './hooks/useLiveAndWorkers';
 import { useSiStudioTheme } from './extensions/theme/useSiStudioTheme';
@@ -196,7 +184,7 @@ export const App: React.FC = () => {
   });
   const [activeTabId, setActiveTabId] = useState<string>('tab-init');
 
-  // Real live heartbeat against Express 5 backend (/api/v1/health + /api/v1/llm/providers)
+  // Single live heartbeat: /health includes provider configuration metadata to avoid serial startup probes.
   const [backendHealth, setBackendHealth] = useState<BackendHealthSnapshot>({
     status: 'checking',
   });
@@ -208,26 +196,19 @@ export const App: React.FC = () => {
       try {
         const res = await fetch('/api/v1/health', { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const health = (await res.json()) as { ok?: boolean; node?: string };
-        let configuredProviders = 0;
-        let totalProviders = 14;
-        try {
-          const pRes = await fetch('/api/v1/llm/providers', { cache: 'no-store' });
-          if (pRes.ok) {
-            const pJson = (await pRes.json()) as {
-              configuredCount?: number;
-              totalProviders?: number;
-            };
-            if (typeof pJson.configuredCount === 'number') {
-              configuredProviders = pJson.configuredCount;
-            }
-            if (typeof pJson.totalProviders === 'number') {
-              totalProviders = pJson.totalProviders;
-            }
-          }
-        } catch {
-          // keep defaults if providers sub-route is unavailable
-        }
+        const health = (await res.json()) as {
+          ok?: boolean;
+          node?: string;
+          configuredProviderCount?: number;
+          totalProviders?: number;
+          llmProviders?: Array<{ keyPresent?: boolean }>;
+        };
+        const configuredProviders = typeof health.configuredProviderCount === 'number'
+          ? health.configuredProviderCount
+          : health.llmProviders?.filter((provider) => provider.keyPresent === true).length ?? 0;
+        const totalProviders = typeof health.totalProviders === 'number'
+          ? health.totalProviders
+          : health.llmProviders?.length ?? 16;
         if (!cancelled) {
           setBackendHealth({
             status: health.ok ? 'online' : 'offline',
@@ -270,14 +251,17 @@ export const App: React.FC = () => {
 
   // ── Intro plein écran par page (titre + animation technique), jouée une fois par page/session ──
   const [pageTitleIntro, setPageTitleIntro] = useState<{ id: string; key: number } | null>(null);
+  // /spark : séquence imposée Doom (SparkIntroGate) -> titre -> page (une seule entrée SI-Spark).
+  const [sparkIntroDone, setSparkIntroDone] = useState(false);
   useEffect(() => {
     if (activeWorkshop === 'home' || activeWorkshop === 'settings') return;
+    if (activeWorkshop === 'spark' && !sparkIntroDone) return; // Doom d'abord, puis la carte titre
     try {
       if (window.sessionStorage.getItem(`page-intro-${activeWorkshop}`) === '1') return;
     } catch { /* sessionStorage indisponible : on laisse jouer */ }
     setPageTitleIntro({ id: activeWorkshop, key: Date.now() });
     try { window.sessionStorage.setItem(`page-intro-${activeWorkshop}`, '1'); } catch { /* ignore */ }
-  }, [activeWorkshop]);
+  }, [activeWorkshop, sparkIntroDone]);
   // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
   // Repli pushState conservé via le listener `popstate` plus bas (R9).
   const navigate = useNavigate();
@@ -806,6 +790,7 @@ export const App: React.FC = () => {
 
   const handleImportMechaJson = async (file: File) => {
     const text = await file.text();
+    const { parseMechaJson } = await import('./engine/exportEngine');
     const loaded = parseMechaJson(text);
     openProjectInTab(loaded, { targetWorkshop: 'kinematics' });
     pushLog('SYSTEM', 'success', `Projet importé : ${loaded.name} (${file.name}).`);
@@ -826,6 +811,7 @@ export const App: React.FC = () => {
     });
 
     try {
+      const { runFourAgentPipeline } = await import('./engine/geminiOrchestrator');
       const { project: built, resolvedSurface } = await runFourAgentPipeline(
         payload,
         geminiConfig,
@@ -892,6 +878,7 @@ export const App: React.FC = () => {
     setCopilotMessages((prev) => [...prev, userEntry]);
     setCopilotBusy(true);
     try {
+      const { applyCopilotCorrection } = await import('./engine/geminiOrchestrator');
       const res = await applyCopilotCorrection(project, msg, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setCopilotMessages((prev) => [
@@ -918,6 +905,7 @@ export const App: React.FC = () => {
     if (repairBusy) return;
     setRepairBusy(true);
     try {
+      const { autoRepairSysMLModel } = await import('./engine/sysmlAuditor');
       const res = await autoRepairSysMLModel(project, auditReport, geminiConfig, pushLog);
       setProject(res.updatedProject, true);
       setLastRepairSummary({
@@ -936,6 +924,7 @@ export const App: React.FC = () => {
     if (adversarialBusy) return;
     setAdversarialBusy(true);
     try {
+      const { runAdversarialReview } = await import('./engine/adversarialReviewer');
       const rep = await runAdversarialReview(project, geminiConfig, pushLog);
       setAdversarialReport(rep);
       notify(`Contre-expertise : ${rep.challenges.length} variante(s) proposée(s).`);
@@ -944,7 +933,8 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleAdoptChallenge = (challenge: AdversarialChallenge) => {
+  const handleAdoptChallenge = async (challenge: AdversarialChallenge) => {
+    const { applyAdversarialChallenge } = await import('./engine/adversarialReviewer');
     const res = applyAdversarialChallenge(project, challenge);
     setProject(res.updatedProject, true);
     setAdversarialReport((prev) =>
@@ -1192,7 +1182,7 @@ export const App: React.FC = () => {
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
       <VersionBadge />
       <ApiStatusPill />
-      {activeWorkshop === 'spark' && <SparkIntroGate />}
+      {activeWorkshop === 'spark' && <SparkIntroGate onComplete={() => setSparkIntroDone(true)} />}
 
       {pageTitleIntro && (
         <PageTitleIntro

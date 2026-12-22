@@ -27,6 +27,13 @@ test('home hero v2 presents the mechanical value and routes its primary action t
   assert.doesNotMatch(hero, /Ouvrir SI-Spark IA/);
 });
 
+test('startup health derives provider counts from one response instead of serial API probes', () => {
+  const app = read('src/App.tsx');
+  assert.match(app, /fetch\('\/api\/v1\/health'/);
+  assert.match(app, /configuredProviderCount/);
+  assert.doesNotMatch(app, /fetch\('\/api\/v1\/llm\/providers'/);
+});
+
 test('home hero v2 uses the real optimized workshop preview asset', () => {
   const hero = read('src/features/home/HomeHeroV2.tsx');
   const asset = fs.readFileSync(path.join(root, 'public/images/si-studio-kinematics-preview.webp'));

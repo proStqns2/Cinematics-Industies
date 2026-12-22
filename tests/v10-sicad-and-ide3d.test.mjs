@@ -483,7 +483,7 @@ test('V10-11: Existing V9/V8/V6 routes remain unaffected alongside V10 mounts', 
       const llm = await fetch(`${base}/api/v1/llm/providers`);
       assert.equal(llm.status, 200);
       const lj = await llm.json();
-      assert.equal(lj.totalProviders, 16);
+      assert.equal(lj.totalProviders, 18);
     });
   } finally {
     fs.rmSync(path.join(ROOT, '.tmp-v10-store-7.json'), { force: true });

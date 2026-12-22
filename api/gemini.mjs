@@ -8,7 +8,7 @@
  * GET  /api/gemini  -> test de la clé (statut HTTP exact 401/403/429…)
  * POST /api/gemini  -> { prompt, model?, systemInstruction?, temperature?, expectJson?, imageDataUrl? }
  */
-export const config = { runtime: 'nodejs20.x' };
+export const config = { runtime: 'nodejs' };
 
 const GEMINI_KEY = () => (process.env.GEMINI_API_KEY || '').trim();
 const ARENA_KEY = () => (process.env.ARENA_API_KEY || '').trim();

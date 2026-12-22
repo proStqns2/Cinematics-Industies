@@ -9,7 +9,7 @@ const posterPath = new URL('../public/videos/MMM-poster.jpg', import.meta.url);
 const component = readFileSync(new URL('../src/components/DeveloperPage.tsx', import.meta.url), 'utf8');
 const introConfig = readFileSync(new URL('../src/config/intro.ts', import.meta.url), 'utf8');
 
-test('developer intro uses the optimized MMM clip and its matching poster', () => {
+test('developer intro uses the Dr Doom clip with optimized MMM fallbacks and matching poster', () => {
   const video = readFileSync(introPath);
   assert.equal(statSync(introPath).size, 2_979_452);
   assert.equal(createHash('sha256').update(video).digest('hex'), '9b058388cfc418dfff4a60fb6331755341ebde1e3642fce85c8f703659dfef19');
@@ -17,8 +17,9 @@ test('developer intro uses the optimized MMM clip and its matching poster', () =
   assert.equal(statSync(mobileIntroPath).size, 951_961);
   assert.equal(createHash('sha256').update(mobileVideo).digest('hex'), 'b8c8117a1353dff3ac01ef03f7db9dc192d142adc2f2c9697efc774b6ad32260');
   assert.ok(statSync(posterPath).size > 10_000);
-  assert.match(introConfig, /primary: '\/videos\/MMM-mobile\.mp4\?v=1'/);
-  assert.match(introConfig, /primary: '\/videos\/MMM\.mp4\?v=1'/);
+  // Phase 5 : le clip Dr Doom est primaire ; les MMM optimisés restent les fallbacks.
+  assert.match(introConfig, /doom-intro\.mp4\?v=2/);
+  assert.match(introConfig, /primary: doom/);
   assert.match(introConfig, /fallback: '\/videos\/MMM-mobile\.mp4\?v=1'/);
   assert.match(introConfig, /fallback: '\/videos\/MMM\.mp4\?v=1'/);
   assert.match(introConfig, /MMM-mobile\.mp4/);

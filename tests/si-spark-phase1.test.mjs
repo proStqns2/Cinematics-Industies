@@ -71,6 +71,87 @@ test('washing-machine belt template is audited as a conceptual 4-link closed cha
   }
 });
 
+test('offline vise request returns an explicitly schematic screw, fixed base and sliding jaw without invented dimensions', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { generateSparkMechanism } = await vite.ssrLoadModule('/src/engine/sparkGenerator.ts');
+    const { computeMechanicalAnalysis } = await vite.ssrLoadModule('/src/utils/mechanicalCalc.ts');
+    const { project } = await generateSparkMechanism(
+      'étau',
+      { apiKey: '', model: 'offline' },
+      { level: 'cpge', preferIsostatic: true },
+    );
+    const analysis = computeMechanicalAnalysis(project);
+    assert.match(project.name, /Étau/i);
+    assert.deepEqual(project.solids.map((solid) => solid.id), ['S0', 'S1', 'S2']);
+    assert.deepEqual(project.joints.map((joint) => joint.type).sort(), ['glissiere', 'helicoidale', 'pivot']);
+    assert.equal(project.kinematics.dimensions && Object.keys(project.kinematics.dimensions).length, 0);
+    assert.equal(project.requirements.every((requirement) => requirement.status === 'À vérifier'), true);
+    assert.equal(project.joints.every((joint) => joint.isAssumed), true);
+    assert.match(project.joints.find((joint) => joint.type === 'helicoidale')?.geometricCondition ?? '', /pas de vis non fourni/i);
+    assert.match(project.pedagogicalNotes, /aucune validation physique/i);
+    assert.equal(analysis.h, 4);
+    assert.equal(analysis.status, 'hyperstatique_critique');
+
+    const whitworth = await generateSparkMechanism(
+      'étau-limeur à retour rapide de Whitworth',
+      { apiKey: '', model: 'offline' },
+      { level: 'cpge', preferIsostatic: true },
+    );
+    assert.equal(whitworth.project.kinematics.preset, 'whitworth-quick-return');
+  } finally {
+    await vite.close();
+  }
+});
+
+test('offline six-axis robot request returns six assumed pivots and no claimed manufacturer dimensions', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { generateSparkMechanism } = await vite.ssrLoadModule('/src/engine/sparkGenerator.ts');
+    const { computeMechanicalAnalysis } = await vite.ssrLoadModule('/src/utils/mechanicalCalc.ts');
+    const { project } = await generateSparkMechanism(
+      'robot 6 axes',
+      { apiKey: '', model: 'offline' },
+      { level: 'cpge', preferIsostatic: true },
+    );
+    const analysis = computeMechanicalAnalysis(project);
+    assert.match(project.name, /6 axes/i);
+    assert.equal(project.solids.length, 7);
+    assert.equal(project.joints.length, 6);
+    assert.ok(project.joints.every((joint) => joint.type === 'pivot' && joint.isAssumed));
+    assert.equal(project.mu, 6);
+    assert.deepEqual(project.kinematics.dimensions, {});
+    assert.equal(analysis.h, 0);
+    assert.equal(analysis.status, 'isostatique');
+    assert.match(project.pedagogicalNotes, /pas des dimensions mesurées/i);
+  } finally {
+    await vite.close();
+  }
+});
+
+test('washing-machine chain request selects chain-pinion and omits an unprovided transmission ratio', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { generateSparkMechanism } = await vite.ssrLoadModule('/src/engine/sparkGenerator.ts');
+    const { project } = await generateSparkMechanism(
+      'machine à laver chaîne tambour',
+      { apiKey: '', model: 'offline' },
+      { level: 'bureau_etudes', preferIsostatic: false },
+    );
+    const transmission = project.joints.find((joint) => joint.id === 'L23');
+    assert.equal(transmission?.type, 'chaine_pignon');
+    assert.equal(transmission?.gearRatio, undefined);
+    assert.equal(project.kinematics.dimensions.rapportPouliesIndicatif, undefined);
+    assert.equal(project.kinematics.dimensions.rpmEssorageReference, undefined);
+    assert.equal(project.kinematics.dimensions.omegaEssorageRadS, undefined);
+    assert.match(transmission?.geometricCondition ?? '', /rapport non fournis/i);
+    assert.match(project.solids.find((solid) => solid.id === 'S2')?.name ?? '', /pignon menant/i);
+    assert.match(project.solids.find((solid) => solid.id === 'S3')?.name ?? '', /pignon mené/i);
+  } finally {
+    await vite.close();
+  }
+});
+
 test('SI-Spark deterministic review flags preserve uncertainty and remain idempotent', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
@@ -262,7 +343,7 @@ test('the SI-Spark specialist chain runs typed local reviews in order without co
 });
 
 test('Arena route is explicit, BYOK-compatible, and skips paid automatic JSON repair', () => {
-  const engine = fs.readFileSync(path.join(ROOT, 'src/engines/ai/qwenSparkEngine.ts'), 'utf8');
+  const engine = fs.readFileSync(path.join(ROOT, 'src/engine/ai/qwenSparkEngine.ts'), 'utf8');
   assert.match(engine, /request\.provider === 'arena'\s*\? \{ provider: 'arena', model: 'coding-router-preview' \}/);
   assert.match(engine, /const maxRepairAttempts = request\.provider === 'arena' \? 0 : 2/);
   assert.match(engine, /if \(repairAttempt >= maxRepairAttempts\)/);

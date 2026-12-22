@@ -13,6 +13,7 @@
   },
   "rewrites": [
     { "source": "/api/version", "destination": "/api/version.mjs" },
+    { "source": "/api/ai/health", "destination": "/api/v1/index.mjs" },
     { "source": "/api/sysml-copilot", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1", "destination": "/api/v1/index.mjs" },
     { "source": "/api/v1/(.*)", "destination": "/api/v1/index.mjs" },

@@ -104,6 +104,8 @@ export function optionalBearerAuth(apiToken = (process.env.SI_STUDIO_API_TOKEN |
     // The workspace project API authenticates with Supabase user JWT + RLS; do not
     // make it depend on the separate optional server-to-server token.
     if (/^\/api\/v1\/workspace-projects(?:\/|$)/.test(req.path)) return next();
+    // The on-demand provider probe has its own dedicated operator token.
+    if (req.method === 'POST' && ['/api/ai/health', '/api/v1/ai/health'].includes(req.path)) return next();
     if (req.method === 'GET' && (req.path === '/health' || req.path === '/catalog/joints')) {
       return next();
     }

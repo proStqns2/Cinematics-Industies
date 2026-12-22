@@ -49,7 +49,7 @@ test('UEG bus validates domain events and computes cycle-safe downstream invalid
 });
 
 test('Qwen structured engine, image transport and local no-key policy are present', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'src/engines/ai/qwenSparkEngine.ts'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'src/engine/ai/qwenSparkEngine.ts'), 'utf8');
   assert.match(source, /SparkEnvelopeSchema/);
   assert.match(source, /SparkMechanismDataSchema/);
   assert.match(source, /SparkSystemDesignDataSchema/);
