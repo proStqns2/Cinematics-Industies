@@ -37,11 +37,15 @@ jobs:
         run: |
           set -o pipefail
           npm run test:e2e 2>&1 | tee e2e.log || {
-            {
-              grep -E '^\s+[0-9]+\)\s+\[' e2e.log | head -10
-              echo '--- last errors ---'
-              grep -vE 'ECONNREFUSED|attachment|Usage:|error-context|trace\.zip|video\.webm|Call log|^\s*$' e2e.log | tail -40
-            } | while IFS= read -r l; do printf '::error::%s\n' "$l"; done
+            python3 -c "
+          import re
+          lines = [l.rstrip() for l in open('e2e.log', errors='replace')]
+          noise = re.compile(r'ECONNREFUSED|attachment|Usage:|error-context|trace\.zip|video\.webm|Call log')
+          kept = [l for l in lines if l.strip() and not noise.search(l)]
+          tail = kept[-45:]
+          msg = '%0A'.join(t.replace('%', '') for t in tail)[:3500]
+          print('::error::' + msg)
+          "
             exit 1
           }
       - name: Select the Playwright Chromium binary for Lighthouse
