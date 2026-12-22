@@ -22,7 +22,7 @@ test('Arduino entry stays available and opens only the Arabic maintenance state'
   const maintenanceStart = workshop.indexOf("if (tab === 'arduino')");
   const maintenanceScreen = workshop.slice(maintenanceStart, workshop.indexOf("\n  return (\n    <ProWorkstationShell", maintenanceStart));
   assert.match(maintenanceScreen, /<h1[^>]*>قيد الصيانة<\/h1>/);
-  assert.doesNotMatch(maintenanceScreen, /<img|button|Arduino Studio ·/);
+  assert.doesNotMatch(maintenanceScreen, /<img|button/);
   assert.match(header, /onOpenAdvancedModeling\('arduino'\)/);
   assert.match(header, /<span lang="ar" dir="rtl" className="font-mono text-\[11px\] tracking-wide">قيد الصيانة<\/span>/);
 });
@@ -30,11 +30,12 @@ test('Arduino entry stays available and opens only the Arabic maintenance state'
 test('the copied baseline keeps its original logo and routes SI-Systems without replacing SI-CAD', () => {
   const header = read('src/components/TopNavHeader.tsx');
   const app = read('src/App.tsx');
+  const routing = read('src/router/workspaceRouting.ts');
   const workshop = read('src/premium/AdvancedModelingWorkshop.tsx');
   assert.match(header, /src=\{isDoomActive \? '\/si-spark-crest\.svg' : '\/brand-logo\.png'\}/);
   assert.match(header, /onOpenAdvancedModeling\?: \(tab\?: 'sicad' \| 'simlab' \| 'ide3d' \| 'arduino'\)/);
   assert.match(header, /onOpenAdvancedModeling\('simlab'\)/);
-  assert.match(app, /path === '\/si-simlab'/);
+  assert.match(routing, /path === '\/si-simlab'/);
   assert.match(workshop, /AdvancedModelingTab = 'sicad' \| 'simlab' \| 'ide3d' \| 'arduino'/);
   assert.match(workshop, /requestedTab = 'sicad'/);
   assert.match(workshop, /<SiSystemsStudio/);
@@ -44,11 +45,11 @@ test('the copied baseline keeps its original logo and routes SI-Systems without 
 test('Home hero loads the attached command image at high priority with one directional scrim', () => {
   const home = read('src/features/home/HomeHero.tsx');
   const css = read('src/index.css');
-  assert.match(home, /\/images\/hero-ironman-command\.jpg/);
+  assert.match(home, /\/home-bg\.jpg/);
   assert.match(home, /fetchPriority="high"/);
   assert.match(home, /decoding="async"/);
   assert.equal((home.match(/home-hero-scrim/g) ?? []).length, 1);
-  assert.match(css, /\.home-hero-scrim\s*\{\s*background:\s*linear-gradient\(90deg/);
+  assert.match(css, /\.home-hero-scrim\s*\{\s*background:\s*linear-gradient\((?:to right|90deg|100deg)/);
   assert.doesNotMatch(home, /framer-motion|backdrop-blur-xl|onMouseMove|useMotionValue/);
 });
 

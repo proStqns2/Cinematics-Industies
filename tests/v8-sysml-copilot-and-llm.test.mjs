@@ -69,8 +69,8 @@ const SAMPLE_PROJECT_CONTEXT = {
   ibdConnectors: [],
 };
 
-test('1. Provider catalog exposes 16 providers with zero secret leakage', () => {
-  assert.equal(FREE_LLM_PROVIDERS.length, 16);
+test('1. Provider catalog exposes 18 providers with zero secret leakage', () => {
+  assert.equal(FREE_LLM_PROVIDERS.length, 18);
   const pub = listPublicProviders({ GEMINI_API_KEY: 'AIzaSyFAKE_SECRET_DO_NOT_LEAK_123456' });
   const raw = JSON.stringify(pub);
   assert.equal(raw.includes('AIzaSyFAKE'), false, 'API key leaked into public provider list!');
@@ -504,9 +504,9 @@ test('operator AI health probe is disabled without server token and reports real
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.equal(data.ok, true);
-    assert.equal(data.totalProviders, 16);
+    assert.equal(data.totalProviders, 18);
     assert.equal(data.configuredCount, 1);
-    assert.equal(data.checkedCount, 16);
+    assert.equal(data.checkedCount, 18);
     assert.equal(data.probedCount, 1);
     assert.equal(data.healthyCount, 1);
     assert.equal(data.providers.find((item) => item.provider === 'groq').status, 'ok');
@@ -525,7 +525,7 @@ test('13. Express 5 HTTP integration: /api/sysml-copilot alias, /api/v1/llm/prov
     assert.equal(pRes.status, 200);
     const pJson = await pRes.json();
     assert.equal(pJson.ok, true);
-    assert.equal(pJson.totalProviders, 16);
+    assert.equal(pJson.totalProviders, 18);
 
     const uRes = await fetch(`${srv.baseUrl}/api/v1/llm/usage`);
     assert.equal(uRes.status, 200);

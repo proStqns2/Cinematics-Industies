@@ -64,8 +64,8 @@ test.before(async () => {
   };
 
   [storeMod, catalogMod, extMod, demosMod, adapterMod, calcMod] = await Promise.all([
-    buildOne('src/engines/sysml/useSysMLStore.ts', 'store.mjs'),
-    buildOne('src/engines/sysml/sysmlPaletteCatalog.ts', 'catalog.mjs'),
+    buildOne('src/engine/sysml/useSysMLStore.ts', 'store.mjs'),
+    buildOne('src/engine/sysml/sysmlPaletteCatalog.ts', 'catalog.mjs'),
     buildOne('src/sysml/sysmlExtendedTypes.ts', 'ext.mjs'),
     buildOne('src/data/remarkableDemos.ts', 'demos.mjs'),
     buildOne('src/sysml/sysmlModelAdapter.ts', 'adapter.mjs'),
@@ -307,15 +307,15 @@ test('6. Non-destructive ISO 3952 -> SysML sync preserves user requirements', ()
 
 test('7. Static security & anti-truncation audit on all V14 SysML Studio modules', () => {
   const files = [
-    'src/engines/sysml/sysmlPaletteCatalog.ts',
-    'src/engines/sysml/useSysMLStore.ts',
-    'src/engines/sysml/sysmlCustomNodes.tsx',
-    'src/engines/sysml/SysMLLeftPalette.tsx',
-    'src/engines/sysml/SysMLSeqCanvas.tsx',
-    'src/engines/sysml/SysMLStudioCanvas.tsx',
-    'src/engines/sysml/SysMLRightInspector.tsx',
-    'src/engines/sysml/SysMLLabOverview.tsx',
-    'src/engines/sysml/SysMLTraceMatrix.tsx',
+    'src/engine/sysml/sysmlPaletteCatalog.ts',
+    'src/engine/sysml/useSysMLStore.ts',
+    'src/engine/sysml/sysmlCustomNodes.tsx',
+    'src/engine/sysml/SysMLLeftPalette.tsx',
+    'src/engine/sysml/SysMLSeqCanvas.tsx',
+    'src/engine/sysml/SysMLStudioCanvas.tsx',
+    'src/engine/sysml/SysMLRightInspector.tsx',
+    'src/engine/sysml/SysMLLabOverview.tsx',
+    'src/engine/sysml/SysMLTraceMatrix.tsx',
     'src/sysml/SysMLWorkspaceHub.tsx',
   ];
   for (const rel of files) {

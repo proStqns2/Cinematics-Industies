@@ -16,7 +16,7 @@ let seeds;
 test.before(async () => {
   await Promise.all([
     esbuild.build({
-      entryPoints: [path.join(REPO_ROOT, 'src/engines/sysml/sysmlLayoutEngine.ts')],
+      entryPoints: [path.join(REPO_ROOT, 'src/engine/sysml/sysmlLayoutEngine.ts')],
       bundle: true,
       platform: 'node',
       format: 'esm',
@@ -48,9 +48,9 @@ test.after(() => {
 
 test('1. Static audit: new SysML studio modules are complete with zero TODO/stub/dynamic execution', () => {
   const files = [
-    'src/engines/sysml/sysmlLayoutEngine.ts',
-    'src/engines/sysml/SysMLUnifiedCanvas.tsx',
-    'src/engines/sysml/SysMLTraceMatrix.tsx',
+    'src/engine/sysml/sysmlLayoutEngine.ts',
+    'src/engine/sysml/SysMLUnifiedCanvas.tsx',
+    'src/engine/sysml/SysMLTraceMatrix.tsx',
     'src/sysml/SysMLWorkspaceHub.tsx',
   ];
   for (const rel of files) {

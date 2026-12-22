@@ -59,6 +59,7 @@ export function createExpressApp(options = {}) {
   });
   app.post('/api/ai/health', (req, res, next) => {
     req.url = '/ai/health';
+    v1(req, res, next);
   });
   // Canary (Phase 0) alias so /api/version works in the standalone server too.
   app.get('/api/version', (req, res, next) => {

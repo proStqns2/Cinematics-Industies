@@ -343,7 +343,7 @@ test('the SI-Spark specialist chain runs typed local reviews in order without co
 });
 
 test('Arena route is explicit, BYOK-compatible, and skips paid automatic JSON repair', () => {
-  const engine = fs.readFileSync(path.join(ROOT, 'src/engines/ai/qwenSparkEngine.ts'), 'utf8');
+  const engine = fs.readFileSync(path.join(ROOT, 'src/engine/ai/qwenSparkEngine.ts'), 'utf8');
   assert.match(engine, /request\.provider === 'arena'\s*\? \{ provider: 'arena', model: 'coding-router-preview' \}/);
   assert.match(engine, /const maxRepairAttempts = request\.provider === 'arena' \? 0 : 2/);
   assert.match(engine, /if \(repairAttempt >= maxRepairAttempts\)/);

@@ -104,7 +104,7 @@ test('3. C# CAD presets: all 6 parametric scripts transpile to real 3D meshes', 
 });
 
 test('4. Bidirectional OMG SysML v2 (.sysml) round-trip + mathjs PAR solver', async () => {
-  const v2 = await bundleAndLoad('src/engines/sysml/sysmlV2Engine.ts', 'sysml-v2.mjs');
+  const v2 = await bundleAndLoad('src/engine/sysml/sysmlV2Engine.ts', 'sysml-v2.mjs');
   const res = await bundleAndLoad('src/resources/index.ts', 'resources2.mjs');
   const calc = await bundleAndLoad('src/utils/mechanicalCalc.ts', 'calc2.mjs');
 
@@ -143,7 +143,7 @@ test('4. Bidirectional OMG SysML v2 (.sysml) round-trip + mathjs PAR solver', as
 });
 
 test('5. Real elkjs orthogonal layered auto-layout executes cleanly', async () => {
-  const layout = await bundleAndLoad('src/engines/sysml/sysmlLayoutEngine.ts', 'layout.mjs');
+  const layout = await bundleAndLoad('src/engine/sysml/sysmlLayoutEngine.ts', 'layout.mjs');
   const nodes = [
     { id: 'A', width: 220, height: 96 },
     { id: 'B', width: 220, height: 96 },

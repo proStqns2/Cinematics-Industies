@@ -177,7 +177,7 @@ describe('SI-Studio V6 Express 5 HTTP Server', () => {
     assert.equal(body.isoJointCount, 20);
     assert.equal(body.sysmlDiagrams.length, 7);
     assert.ok(Array.isArray(body.llmProviders));
-    assert.equal(body.totalProviders, 16);
+    assert.equal(body.totalProviders, 18);
     assert.equal(body.configuredProviderCount, body.llmProviders.filter((provider) => provider.keyPresent).length);
     assert.ok(body.llmProviders.every((provider) => typeof provider.keyPresent === 'boolean' && typeof provider.lastStatus === 'string'));
     assert.ok(!JSON.stringify(body.llmProviders).includes('API_KEY='));

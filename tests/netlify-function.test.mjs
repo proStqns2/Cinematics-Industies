@@ -9,7 +9,8 @@ test('Vercel and Netlify use the same Vite build artifact and preserve SPA/API r
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   const netlify = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
 
-  assert.equal(vercel.buildCommand, 'npm run build');
+  // main préfixe `env -u NPM_CONFIG_CACHE_DIR…` (correctif Vercel) : le cœur doit rester le même build.
+  assert.match(vercel.buildCommand, /(?:^|\s)npm run build$/);
   assert.equal(vercel.outputDirectory, 'dist');
   assert.ok(vercel.rewrites.some((rewrite) => rewrite.source === '/api/ai/health' && rewrite.destination === '/api/v1/index.mjs'));
   assert.match(netlify, /command\s*=\s*"npm run build"/);
