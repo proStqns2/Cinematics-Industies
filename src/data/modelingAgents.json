@@ -1,120 +1,50 @@
 {
  "generatedFrom": {
-  "n8n": "github.com/enescingoz/awesome-n8n-templates (280+ templates communautaires)",
+  "n8n": "github.com/enescingoz/awesome-n8n-templates (extraction intégrale des workflows valides — licence CC-BY-4.0, attribution requise)",
   "freeLlm": "github.com/mnfst/awesome-free-llm-apis (CC0-1.0)",
   "newflow": "github.com/TocharianOU/newflow (fork n8n agent-first — contexte, sans extraction de code)",
-  "extractedAt": "2026-12-19"
+  "extractedAt": "2026-12-22"
  },
  "n8nAgentTemplates": [
   {
-   "name": "Automate Sales Meeting Prep with AI & APIFY Sent To WhatsApp",
-   "category": "WhatsApp",
-   "tags": [],
-   "nodeCount": 61,
-   "nodeTypes": [
-    "aggregate",
-    "chainLlm",
-    "executeWorkflow",
-    "executeWorkflowTrigger",
-    "gmail",
-    "googleCalendar"
-   ]
-  },
-  {
-   "name": "Docsify example",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 60,
-   "nodeTypes": [
-    "chainLlm",
-    "code",
-    "convertToFile",
-    "executeCommand",
-    "extractFromFile",
-    "html"
-   ]
-  },
-  {
-   "name": "RAG & GenAI App With WordPress Content",
-   "category": "WordPress",
-   "tags": [],
-   "nodeCount": 53,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "chatTrigger",
-    "documentDefaultDataLoader",
-    "embeddingsOpenAi",
-    "filter"
-   ]
-  },
-  {
-   "name": "AI Data Extraction with Dynamic Prompts and Airtable",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 51,
-   "nodeTypes": [
-    "airtable",
-    "chainLlm",
-    "code",
-    "extractFromFile",
-    "filter",
-    "httpRequest"
-   ]
-  },
-  {
-   "name": "BambooHR AI-Powered Company Policies and Benefits Chatbot",
-   "category": "HR_and_Recruitment",
-   "tags": [],
-   "nodeCount": 50,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "bambooHr",
-    "chainLlm",
-    "chatTrigger",
-    "documentDefaultDataLoader"
-   ]
-  },
-  {
-   "name": "🤖🧑‍💻 AI Agent for Top n8n Creators Leaderboard Reporting",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 49,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "chainLlm",
-    "convertToFile",
-    "executeWorkflowTrigger",
-    "gmail"
-   ]
-  },
-  {
-   "name": "Hacker News to Video Template - AlexK1919",
+   "name": "[1/3 - anomaly detection] [1/2 - KNN classification] Batch upload dataset to Qdrant (crops dataset)",
    "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [
-    "{'id': '04PL2irdWYmF2Dg3', 'name': 'RunwayML', 'createdAt': '2024-11-15T05:55:30.783Z', 'updatedAt': '2024-11-15T05:55:30.783Z'}",
-    "{'id': 'yrY6updwSCXMsT0z', 'name': 'Video', 'createdAt': '2024-11-15T05:55:34.333Z', 'updatedAt': '2024-11-15T05:55:34.333Z'}",
-    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}",
-    "{'id': 'lvPj9rYRsKOHCi4J', 'name': 'Creatomate', 'createdAt': '2024-11-19T15:59:16.134Z', 'updatedAt': '2024-11-19T15:59:16.134Z'}",
-    "{'id': '9LXACqpQLNtrM6or', 'name': 'Leonardo', 'createdAt': '2024-11-19T15:59:21.368Z', 'updatedAt': '2024-11-19T15:59:21.368Z'}"
+    "qdrant"
    ],
-   "nodeCount": 48,
+   "nodeCount": 25,
    "nodeTypes": [
-    "agent",
-    "dropbox",
-    "googleDrive",
-    "hackerNews",
+    "code",
+    "filter",
+    "googleCloudStorage",
     "httpRequest",
-    "if"
+    "if",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "[2/2] KNN classifier (lands dataset)",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "classifier"
+   ],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "code",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "if",
+    "set",
+    "stickyNote"
    ]
   },
   {
    "name": "[2/3] Set up medoids (2 types) for anomaly detection (crops dataset)",
    "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [
-    "{'id': 'spMntyrlE9ydvWFA', 'name': 'anomaly-detection', 'createdAt': '2024-12-08T22:05:15.945Z', 'updatedAt': '2024-12-09T12:50:19.287Z'}"
+    "anomaly-detection"
    ],
    "nodeCount": 48,
    "nodeTypes": [
@@ -123,182 +53,23 @@
     "manualTrigger",
     "merge",
     "set",
-    "splitOut"
+    "splitOut",
+    "stickyNote"
    ]
   },
   {
-   "name": "Qualify WhatsApp leads with an AI agent on the Meta Cloud API with handoff and follow-ups",
-   "category": "WhatsApp",
-   "tags": [],
-   "nodeCount": 47,
-   "nodeTypes": [
-    "code",
-    "errorTrigger",
-    "httpRequest",
-    "if",
-    "noOp",
-    "respondToWebhook"
-   ]
-  },
-  {
-   "name": "AI Data Extraction with Dynamic Prompts and Baserow",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 45,
-   "nodeTypes": [
-    "chainLlm",
-    "code",
-    "extractFromFile",
-    "filter",
-    "httpRequest",
-    "lmChatOpenAi"
-   ]
-  },
-  {
-   "name": "AI Logo Sheet Extractor to Airtable",
-   "category": "Google_Drive_and_Google_Sheets",
-   "tags": [],
-   "nodeCount": 44,
-   "nodeTypes": [
-    "agent",
-    "airtable",
-    "code",
-    "crypto",
-    "formTrigger",
-    "html"
-   ]
-  },
-  {
-   "name": "Generate Instagram Content from Top Trends with AI Image Generation",
-   "category": "Instagram_Twitter_Social_Media",
-   "tags": [],
-   "nodeCount": 44,
-   "nodeTypes": [
-    "code",
-    "facebookGraphApi",
-    "httpRequest",
-    "if",
-    "merge",
-    "openAi"
-   ]
-  },
-  {
-   "name": "🔥📈🤖 AI Agent for n8n Creators Leaderboard - Find Popular Workflows",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 43,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "chatTrigger",
-    "convertToFile",
-    "executeWorkflowTrigger",
-    "filter"
-   ]
-  },
-  {
-   "name": "AI Agent to chat with Airtable and analyze data",
-   "category": "Airtable",
-   "tags": [],
-   "nodeCount": 41,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "airtable",
-    "chatTrigger",
-    "executeWorkflowTrigger",
-    "httpRequest"
-   ]
-  },
-  {
-   "name": "AI-powered WooCommerce Support-Agent",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 40,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "chatTrigger",
-    "code",
-    "dhl",
-    "executeWorkflowTrigger"
-   ]
-  },
-  {
-   "name": "Conversational Interviews with AI Agents and n8n Forms",
-   "category": "Forms_and_Surveys",
-   "tags": [],
-   "nodeCount": 40,
-   "nodeTypes": [
-    "agent",
-    "crypto",
-    "form",
-    "formTrigger",
-    "googleSheets",
-    "html"
-   ]
-  },
-  {
-   "name": "AI-Powered Candidate Shortlisting Automation for ERPNext",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 39,
-   "nodeTypes": [
-    "agent",
-    "code",
-    "erpNext",
-    "extractFromFile",
-    "httpRequest",
-    "if"
-   ]
-  },
-  {
-   "name": "Advanced AI Demo (Presented at AI Developers #14 meetup)",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 39,
-   "nodeTypes": [
-    "agent",
-    "chainRetrievalQa",
-    "chatTrigger",
-    "code",
-    "documentDefaultDataLoader",
-    "embeddingsOpenAi"
-   ]
-  },
-  {
-   "name": "Content to 9:16 Aspect Image Generator v1",
-   "category": "OpenAI_and_LLMs",
+   "name": "[3/3] Anomaly detection tool (crops dataset)",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [
-    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}",
-    "{'id': '04PL2irdWYmF2Dg3', 'name': 'RunwayML', 'createdAt': '2024-11-15T05:55:30.783Z', 'updatedAt': '2024-11-15T05:55:30.783Z'}",
-    "{'id': 'yrY6updwSCXMsT0z', 'name': 'Video', 'createdAt': '2024-11-15T05:55:34.333Z', 'updatedAt': '2024-11-15T05:55:34.333Z'}",
-    "{'id': 'lvPj9rYRsKOHCi4J', 'name': 'Creatomate', 'createdAt': '2024-11-19T15:59:16.134Z', 'updatedAt': '2024-11-19T15:59:16.134Z'}",
-    "{'id': '9LXACqpQLNtrM6or', 'name': 'Leonardo', 'createdAt': '2024-11-19T15:59:21.368Z', 'updatedAt': '2024-11-19T15:59:21.368Z'}",
-    "{'id': '2DYOnQD6moK2E2VF', 'name': 'App 2', 'createdAt': '2024-12-19T04:43:15.771Z', 'updatedAt': '2024-12-19T04:43:15.771Z'}"
+    "anomaly-detection"
    ],
-   "nodeCount": 39,
+   "nodeCount": 17,
    "nodeTypes": [
-    "airtable",
-    "filter",
+    "code",
+    "executeWorkflowTrigger",
     "httpRequest",
-    "limit",
-    "manualTrigger",
-    "openAi"
-   ]
-  },
-  {
-   "name": "🤖 Telegram Messaging Agent for Text/Audio/Images",
-   "category": "Telegram",
-   "tags": [],
-   "nodeCount": 39,
-   "nodeTypes": [
-    "convertToFile",
-    "extractFromFile",
-    "httpRequest",
-    "if",
-    "lmChatOpenAi",
-    "openAi"
+    "set",
+    "stickyNote"
    ]
   },
   {
@@ -312,7 +83,53 @@
     "filter",
     "html",
     "httpRequest",
-    "lmChatOpenAi"
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "merge",
+    "outputParserStructured",
+    "removeDuplicates",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "supabase",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Bilig WorkPaper MCP formula engine for n8n agents",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Build a Financial Documents Assistant using Qdrant and Mistral.ai",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsMistralCloud",
+    "httpRequest",
+    "if",
+    "lmChatMistralCloud",
+    "localFileTrigger",
+    "manualTrigger",
+    "readWriteFile",
+    "retrieverVectorStore",
+    "set",
+    "stickyNote",
+    "switch",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant"
    ]
   },
   {
@@ -326,124 +143,375 @@
     "compression",
     "documentDefaultDataLoader",
     "embeddingsMistralCloud",
-    "executeWorkflowTrigger"
-   ]
-  },
-  {
-   "name": "Spot Workplace Discrimination Patterns with AI",
-   "category": "AI_Research_RAG_and_Data_Analysis",
-   "tags": [
-    "{'id': '76EYz9X3GU4PtgSS', 'name': 'human_resources', 'createdAt': '2025-01-30T18:52:17.614Z', 'updatedAt': '2025-01-30T18:52:17.614Z'}",
-    "{'id': 'ey2Mx4vNaV8cKvao', 'name': 'openai', 'createdAt': '2024-12-23T07:10:13.400Z', 'updatedAt': '2024-12-23T07:10:13.400Z'}"
-   ],
-   "nodeCount": 38,
-   "nodeTypes": [
-    "chainLlm",
-    "code",
-    "html",
+    "executeWorkflowTrigger",
+    "extractFromFile",
+    "filter",
     "httpRequest",
-    "informationExtractor",
-    "lmChatOpenAi"
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolWorkflow",
+    "vectorStoreQdrant",
+    "wait"
    ]
   },
   {
-   "name": "mails2notion V2",
-   "category": "Notion",
+   "name": "Build Your Own Image Search Using AI Object Detection, CDN and ElasticSearch",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
-   "nodeCount": 38,
+   "nodeCount": 17,
+   "nodeTypes": [
+    "editImage",
+    "elasticsearch",
+    "filter",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Building RAG Chatbot for Movie Recommendations with Qdrant and Open AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 27,
    "nodeTypes": [
     "agent",
-    "airtable",
-    "code",
-    "filter",
-    "gmail",
-    "gmailTrigger"
+    "aggregate",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "executeWorkflowTrigger",
+    "extractFromFile",
+    "github",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "merge",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "textSplitterTokenSplitter",
+    "toolWorkflow",
+    "vectorStoreQdrant"
    ]
   },
   {
-   "name": "Write a WordPress post with AI (starting from a few keywords)",
-   "category": "WordPress",
+   "name": "Chat with GitHub OpenAPI Specification using RAG (Pinecone and OpenAI)",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "chrome extension backend with AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Customer Insights with Qdrant, Python and Information Extractor",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
    "nodeCount": 37,
    "nodeTypes": [
     "code",
-    "formTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "filter",
+    "googleSheets",
+    "html",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant"
+   ]
+  },
+  {
+   "name": "DataForge Lite — Single URL AI Scraper",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "DataForge",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Deduplicate Scraping AI Grants for Eligibility using AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "airtable",
+    "gmail",
+    "html",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "merge",
+    "removeDuplicates",
+    "scheduleTrigger",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Enrich Property Inventory Survey with Image Recognition and AI Agent",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "executeWorkflowTrigger",
     "httpRequest",
     "if",
-    "merge",
-    "openAi"
-   ]
-  },
-  {
-   "name": "Auto Categorise Outlook Emails with AI",
-   "category": "Gmail_and_Email_Automation",
-   "tags": [],
-   "nodeCount": 36,
-   "nodeTypes": [
-    "agent",
-    "filter",
-    "if",
-    "lmChatOllama",
+    "lmChatOpenAi",
     "manualTrigger",
-    "markdown"
+    "openAi",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolWorkflow"
    ]
   },
   {
-   "name": "Automate Customer Support Issue Resolution using AI Text Classifier",
-   "category": "OpenAI_and_LLMs",
+   "name": "Extract insights & analyse YouTube comments via AI Agent chat",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
-   "nodeCount": 36,
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryPostgresChat",
+    "openAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Generate SEO Seed Keywords Using AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 15,
    "nodeTypes": [
     "agent",
     "aggregate",
-    "chainLlm",
-    "executeWorkflow",
-    "executeWorkflowTrigger",
-    "if"
+    "lmChatAnthropic",
+    "manualTrigger",
+    "noOp",
+    "set",
+    "splitOut",
+    "stickyNote"
    ]
   },
   {
-   "name": "Enrich FAQ sections on your website pages at scale with AI",
-   "category": "OpenAI_and_LLMs",
+   "name": "Google analytics template",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
-   "nodeCount": 36,
+   "nodeCount": 22,
    "nodeTypes": [
-    "aggregate",
-    "chainLlm",
-    "executeWorkflow",
-    "executeWorkflowTrigger",
-    "googleDrive",
-    "googleSheets"
+    "baserow",
+    "code",
+    "googleAnalytics",
+    "httpRequest",
+    "manualTrigger",
+    "scheduleTrigger",
+    "stickyNote"
    ]
   },
   {
-   "name": "HR Job Posting and Evaluation with AI",
-   "category": "HR_and_Recruitment",
-   "tags": [
-    "{'id': '9ZApRtWeNXlymyQ6', 'name': 'HR', 'createdAt': '2025-01-08T08:47:43.054Z', 'updatedAt': '2025-01-08T08:47:43.054Z'}"
-   ],
-   "nodeCount": 36,
+   "name": "Google Analytics: Weekly Report",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 14,
    "nodeTypes": [
-    "agent",
-    "airtable",
-    "airtableTool",
+    "code",
     "emailSend",
-    "extractFromFile",
-    "form"
+    "googleAnalytics",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "summarize",
+    "telegram",
+    "toolCalculator"
    ]
   },
   {
-   "name": "Handling Appointment Leads and Follow-up With Twilio, Cal.com and AI",
-   "category": "Other_Integrations_and_Use_Cases",
-   "tags": [],
-   "nodeCount": 36,
+   "name": "Hacker News to Video Template - AlexK1919",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "RunwayML",
+    "Video",
+    "OpenAI",
+    "Creatomate",
+    "Leonardo"
+   ],
+   "nodeCount": 48,
    "nodeTypes": [
     "agent",
+    "dropbox",
+    "googleDrive",
+    "hackerNews",
+    "httpRequest",
+    "if",
+    "limit",
+    "linkedIn",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "microsoftOneDrive",
+    "openAi",
+    "outputParserStructured",
+    "s3",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "toolHttpRequest",
+    "twitter",
+    "wait",
+    "youTube"
+   ]
+  },
+  {
+   "name": "HN Who is Hiring Scrape",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
     "airtable",
     "chainLlm",
+    "code",
+    "filter",
+    "httpRequest",
+    "limit",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Intelligent Web Query and Semantic Re-Ranking Flow",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "dateTime",
+    "httpRequest",
+    "lmChatAnthropic",
+    "lmChatGoogleGemini",
     "lmChatOpenAi",
     "outputParserAutofixing",
-    "outputParserStructured"
+    "outputParserStructured",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Learn Anything from HN - Get Top Resource Recommendations from Hacker News",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "emailSend",
+    "formTrigger",
+    "hackerNews",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "markdown",
+    "noOp",
+    "splitOut"
+   ]
+  },
+  {
+   "name": "Live Web Research Agent with Superhighway",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Make OpenAI Citation for File Retrieval RAG",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "sample",
+    "assist"
+   ],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "aggregate",
+    "chatTrigger",
+    "code",
+    "httpRequest",
+    "markdown",
+    "memoryBufferWindow",
+    "openAi",
+    "set",
+    "splitOut",
+    "stickyNote"
    ]
   },
   {
@@ -457,76 +525,217 @@
     "httpRequest",
     "itemLists",
     "merge",
-    "nocoDb"
-   ]
-  },
-  {
-   "name": "Proxmox AI Agent with n8n and Generative AI Integration",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 35,
-   "nodeTypes": [
-    "agent",
-    "chatTrigger",
-    "code",
-    "gmailTrigger",
-    "httpRequest",
-    "if"
-   ]
-  },
-  {
-   "name": "Respond to WhatsApp Messages with AI Like a Pro!",
-   "category": "WhatsApp",
-   "tags": [],
-   "nodeCount": 35,
-   "nodeTypes": [
-    "agent",
-    "chainLlm",
-    "httpRequest",
-    "lmChatGoogleGemini",
-    "memoryBufferWindow",
-    "set"
-   ]
-  },
-  {
-   "name": "OpenAI Assistant for Hubspot Chat",
-   "category": "Airtable",
-   "tags": [],
-   "nodeCount": 34,
-   "nodeTypes": [
-    "airtable",
-    "code",
-    "httpRequest",
-    "if",
+    "nocoDb",
     "openAi",
+    "scheduleTrigger",
+    "set",
     "stickyNote"
    ]
   },
   {
-   "name": "RAG on living data",
-   "category": "Notion",
+   "name": "Open Deep Research - AI-Powered Autonomous Research Workflow",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
-   "nodeCount": 34,
+   "nodeCount": 17,
    "nodeTypes": [
-    "chainRetrievalQa",
+    "agent",
+    "chainLlm",
     "chatTrigger",
-    "documentDefaultDataLoader",
-    "embeddingsOpenAi",
-    "limit",
-    "lmChatOpenAi"
+    "code",
+    "httpRequest",
+    "lmChatOpenRouter",
+    "memoryBufferWindow",
+    "splitInBatches",
+    "stickyNote",
+    "toolWikipedia"
    ]
   },
   {
-   "name": "Score inbound leads with AI, reply by SMS or WhatsApp, book calendar slots and alert sales",
-   "category": "OpenAI_and_LLMs",
+   "name": "Query Perplexity AI from your n8n workflows",
+   "category": "AI_Research_RAG_and_Data_Analysis",
    "tags": [],
-   "nodeCount": 34,
+   "nodeCount": 6,
    "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Reconcile Rent Payments with Local Excel Spreadsheet and OpenAI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
     "code",
-    "errorTrigger",
+    "extractFromFile",
+    "lmChatOpenAi",
+    "localFileTrigger",
+    "outputParserStructured",
+    "readWriteFile",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "toolCode"
+   ]
+  },
+  {
+   "name": "Scrape and summarize webpages with AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "chainSummarization",
+    "documentDefaultDataLoader",
+    "html",
+    "httpRequest",
+    "limit",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "merge",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter"
+   ]
+  },
+  {
+   "name": "Scrape Trustpilot Reviews with DeepSeek, Analyze Sentiment with OpenAI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "Google Drive",
+    "OpenAI"
+   ],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "googleSheets",
+    "html",
     "httpRequest",
     "if",
+    "informationExtractor",
+    "limit",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "sentimentAnalysis",
     "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Selenium Ultimate Scraper Workflow",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 63,
+   "nodeTypes": [
+    "code",
+    "convertToFile",
+    "html",
+    "httpRequest",
+    "if",
+    "informationExtractor",
+    "limit",
+    "lmChatOpenAi",
+    "openAi",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "SERPBear analytics template",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "baserow",
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "SocialPulse Lite — Single Source Monitor (Reddit Only)",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "SocialPulse",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Spot Workplace Discrimination Patterns with AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "human_resources",
+    "openai"
+   ],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "html",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "merge",
+    "quickChart",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Survey Insights with Qdrant, Python and Information Extractor",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 42,
+   "nodeTypes": [
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "filter",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant"
+   ]
+  },
+  {
+   "name": "Umami analytics template",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "baserow",
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "scheduleTrigger",
     "stickyNote"
    ]
   },
@@ -541,149 +750,124 @@
     "filter",
     "googleDrive",
     "googleSheets",
-    "httpRequest"
+    "httpRequest",
+    "linear",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "merge",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "wait"
    ]
   },
   {
-   "name": "AI Agent To Chat With Files In Supabase Storage",
-   "category": "OpenAI_and_LLMs",
+   "name": "AI Agent for project management and meetings with Airtable and Fireflies",
+   "category": "Airtable",
    "tags": [],
-   "nodeCount": 33,
+   "nodeCount": 18,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "executeWorkflowTrigger",
+    "gmailTool",
+    "googleCalendarTool",
+    "httpRequest",
+    "lmChatOpenAi",
+    "splitOut",
+    "stickyNote",
+    "toolWorkflow",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Agent to chat with Airtable and analyze data",
+   "category": "Airtable",
+   "tags": [],
+   "nodeCount": 41,
    "nodeTypes": [
     "agent",
     "aggregate",
+    "airtable",
     "chatTrigger",
-    "documentDefaultDataLoader",
-    "embeddingsOpenAi",
-    "extractFromFile"
-   ]
-  },
-  {
-   "name": "AI-Generated Summary Block for WordPress Posts - with OpenAI, WordPress, Google Sheets & Slack",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 32,
-   "nodeTypes": [
-    "dateTime",
-    "googleSheets",
+    "executeWorkflowTrigger",
     "httpRequest",
     "if",
     "lmChatOpenAi",
-    "manualTrigger"
+    "memoryBufferWindow",
+    "merge",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolCode",
+    "toolWorkflow"
    ]
   },
   {
-   "name": "Auto-Tag Blog Posts in WordPress with AI",
-   "category": "WordPress",
+   "name": "Get Airtable data in Obsidian Notes",
+   "category": "Airtable",
    "tags": [
-    "{'id': 'ijuVOmJpw5mCrzQX', 'name': 'marketing', 'createdAt': '2025-01-28T16:42:03.029Z', 'updatedAt': '2025-01-28T16:42:03.029Z'}"
+    "Obsidian"
    ],
-   "nodeCount": 32,
+   "nodeCount": 7,
    "nodeTypes": [
-    "aggregate",
-    "chainLlm",
-    "code",
-    "executeWorkflow",
-    "executeWorkflowTrigger",
-    "filter"
+    "agent",
+    "airtableTool",
+    "lmChatOpenAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
    ]
   },
   {
-   "name": "Email Subscription Service with n8n Forms, Airtable and AI",
-   "category": "Forms_and_Surveys",
+   "name": "Handling Job Application Submissions with AI and n8n Forms",
+   "category": "Airtable",
    "tags": [],
-   "nodeCount": 32,
+   "nodeCount": 23,
    "nodeTypes": [
-    "agent",
     "airtable",
-    "code",
-    "editImage",
-    "executeWorkflow",
-    "executeWorkflowTrigger"
-   ]
-  },
-  {
-   "name": "AI-Powered Information Monitoring with OpenAI, Google Sheets, Jina AI and Slack",
-   "category": "Slack",
-   "tags": [],
-   "nodeCount": 31,
-   "nodeTypes": [
     "chainLlm",
-    "code",
-    "googleSheets",
-    "httpRequest",
-    "if",
-    "lmChatOpenAi"
-   ]
-  },
-  {
-   "name": "Effortless Email Management with AI",
-   "category": "Gmail_and_Email_Automation",
-   "tags": [],
-   "nodeCount": 31,
-   "nodeTypes": [
-    "agent",
-    "chainSummarization",
-    "documentDefaultDataLoader",
-    "emailReadImap",
-    "emailSend",
-    "embeddingsOpenAi"
-   ]
-  },
-  {
-   "name": "AI Agent to chat with you Search Console Data, using OpenAI and Postgres",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 30,
-   "nodeTypes": [
-    "agent",
-    "aggregate",
-    "executeWorkflowTrigger",
+    "extractFromFile",
+    "form",
+    "formTrigger",
     "httpRequest",
     "lmChatOpenAi",
-    "memoryPostgresChat"
+    "outputParserStructured",
+    "stickyNote",
+    "textClassifier"
    ]
   },
   {
-   "name": "Build a Financial Documents Assistant using Qdrant and Mistral.ai",
-   "category": "AI_Research_RAG_and_Data_Analysis",
+   "name": "OpenAI Assistant for Hubspot Chat",
+   "category": "Airtable",
    "tags": [],
-   "nodeCount": 29,
+   "nodeCount": 34,
    "nodeTypes": [
-    "chainRetrievalQa",
-    "chatTrigger",
-    "documentDefaultDataLoader",
-    "embeddingsMistralCloud",
-    "httpRequest",
-    "if"
-   ]
-  },
-  {
-   "name": "Enrich Property Inventory Survey with Image Recognition and AI Agent",
-   "category": "AI_Research_RAG_and_Data_Analysis",
-   "tags": [],
-   "nodeCount": 29,
-   "nodeTypes": [
-    "agent",
     "airtable",
-    "executeWorkflowTrigger",
+    "code",
     "httpRequest",
     "if",
-    "lmChatOpenAi"
+    "openAi",
+    "stickyNote",
+    "switch",
+    "wait",
+    "webhook"
    ]
   },
   {
-   "name": "Extract insights & analyse YouTube comments via AI Agent chat",
-   "category": "AI_Research_RAG_and_Data_Analysis",
+   "name": "Chat with Postgresql Database",
+   "category": "Database_and_Storage",
    "tags": [],
-   "nodeCount": 29,
+   "nodeCount": 11,
    "nodeTypes": [
     "agent",
     "chatTrigger",
-    "executeWorkflowTrigger",
-    "httpRequest",
     "lmChatOpenAi",
-    "memoryPostgresChat"
+    "memoryBufferWindow",
+    "postgresTool",
+    "stickyNote"
    ]
   },
   {
@@ -697,7 +881,4885 @@
     "convertToFile",
     "extractFromFile",
     "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "merge",
+    "mySql",
+    "noOp",
+    "readWriteFile",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "MongoDB Agent",
+   "category": "Database_and_Storage",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "mongoDbTool",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "SQL agent with memory",
+   "category": "Database_and_Storage",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "compression",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "readWriteFile",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Supabase Insertion & Upsertion & Retrieval",
+   "category": "Database_and_Storage",
+   "tags": [],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "lmChatOpenAi",
+    "retrieverVectorStore",
+    "set",
+    "stickyNote",
+    "supabase",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreSupabase"
+   ]
+  },
+  {
+   "name": "Audit a Public Page and Build an Automation Acceptance Pack",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Detect Empty Workflow Outputs with an Optional Keptick Receipt",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "noOp",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Disk space watchdog with tiered thresholds and Telegram alert",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "emailSend",
+    "if",
+    "scheduleTrigger",
+    "ssh",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Engagement Monitor Template",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger"
+   ]
+  },
+  {
+   "name": "n8n Failed Execution Doctor",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 2,
+   "nodeTypes": [
+    "code",
+    "executeWorkflowTrigger"
+   ]
+  },
+  {
+   "name": "n8n Silent Workflow Check",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Start/Stop a Docker service",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "if",
+    "respondToWebhook",
+    "ssh",
+    "stickyNote",
+    "stopAndError",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Update Server",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "respondToWebhook",
+    "ssh",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Uptime Ping Alert — sai che un sito è giù prima dei tuoi utenti",
+   "category": "devops",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Discord AI bot",
+   "category": "Discord",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "discord",
+    "manualTrigger",
+    "noOp",
+    "openAi",
+    "set",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Post New Live Tennis Matches to Discord on a Schedule",
+   "category": "Discord",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "discord",
+    "httpRequest",
+    "removeDuplicates",
+    "scheduleTrigger",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Send daily translated Calvin and Hobbes Comics to Discord",
+   "category": "Discord",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "discord",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "YouTube Videos with AI Summaries on Discord",
+   "category": "Discord",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "discord",
+    "extractFromFile",
+    "httpRequest",
+    "openAi",
+    "rssFeedReadTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI product Images",
+   "category": "Divers",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "convertToFile",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "openAi",
+    "outputParserStructured",
+    "splitInBatches",
+    "splitOut",
+    "wait"
+   ]
+  },
+  {
+   "name": "Check a company in seven EU business registers from a form",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "apify",
+    "formTrigger",
+    "if",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Conversational Interviews with AI Agents and n8n Forms",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 40,
+   "nodeTypes": [
+    "agent",
+    "crypto",
+    "form",
+    "formTrigger",
+    "googleSheets",
+    "html",
+    "if",
+    "lmChatGroq",
+    "memoryBufferWindow",
+    "memoryManager",
+    "redis",
+    "respondToWebhook",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Email Subscription Service with n8n Forms, Airtable and AI",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "editImage",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "executionData",
+    "filter",
+    "formTrigger",
+    "gmail",
+    "lmChatGroq",
+    "memoryBufferWindow",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "Qualifying Appointment Requests with AI & n8n Forms",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 25,
+   "nodeTypes": [
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "form",
+    "formTrigger",
+    "gmail",
+    "googleCalendar",
+    "if",
+    "lmChatOpenAi",
+    "set",
+    "stickyNote",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "Tunova — Generate a song from a form",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "formTrigger",
+    "httpRequest",
+    "set",
+    "wait"
+   ]
+  },
+  {
+   "name": "03 - Rassegna email mattutina con AI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "if",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote",
+    "telegram"
+   ]
+  },
+  {
+   "name": "AI Email Auto-Responder (Ollama)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [
+    "AI",
+    "Ollama",
+    "Email",
+    "Automation"
+   ],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "emailReadImap",
+    "filter",
+    "httpRequest",
+    "scheduleTrigger",
+    "set"
+   ]
+  },
+  {
+   "name": "AI Email processing autoresponder with approval (Yes/No)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "chainSummarization",
+    "emailReadImap",
+    "emailSend",
+    "embeddingsOpenAi",
+    "gmail",
+    "if",
+    "lmChatOpenAi",
+    "markdown",
+    "set",
+    "stickyNote",
+    "vectorStoreQdrant"
+   ]
+  },
+  {
+   "name": "Analyze & Sort Suspicious Email Contents with ChatGPT",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 25,
+   "nodeTypes": [
+    "code",
+    "convertToFile",
+    "gmailTrigger",
+    "httpRequest",
+    "if",
+    "jira",
+    "microsoftOutlookTrigger",
+    "openAi",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Analyze Suspicious Email Contents with ChatGPT Vision",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "code",
+    "gmailTrigger",
+    "httpRequest",
+    "jira",
+    "microsoftOutlookTrigger",
+    "openAi",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Auto Categorise Outlook Emails with AI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "filter",
+    "if",
+    "lmChatOllama",
+    "manualTrigger",
+    "markdown",
+    "merge",
+    "microsoftOutlook",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "Auto-label incoming Gmail messages with AI nodes",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "gmail",
+    "gmailTrigger",
+    "lmChatOpenAi",
+    "merge",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Basic Automatic Gmail Email Labelling with OpenAI and Gmail API",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "agent",
+    "gmailTool",
+    "gmailTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "Classify lemlist replies using OpenAI and automate reply handling",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "chainLlm",
+    "httpRequest",
+    "lemlist",
+    "lemlistTrigger",
+    "lmChatOpenAi",
+    "markdown",
+    "merge",
+    "outputParserStructured",
+    "slack",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "Compose reply draft in Gmail with OpenAI Assistant",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "httpRequest",
+    "limit",
+    "markdown",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Contact Form Text Classifier for eCommerce",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "emailSend",
+    "formTrigger",
+    "googleSheets",
+    "lmChatOpenAi",
+    "stickyNote",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "create e-mail responses with fastmail and OpenAI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "emailReadImap",
+    "filter",
+    "httpRequest",
+    "openAi",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Daily IMAP Email Summary to Telegram (Local Ollama)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "code",
+    "executeCommand",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "scheduleTrigger",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Effortless Email Management with AI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 31,
+   "nodeTypes": [
+    "agent",
+    "chainSummarization",
+    "documentDefaultDataLoader",
+    "emailReadImap",
+    "emailSend",
+    "embeddingsOpenAi",
+    "gmail",
+    "googleDrive",
+    "httpRequest",
+    "lmChatDeepSeek",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "set",
+    "stickyNote",
+    "textClassifier",
+    "textSplitterTokenSplitter",
+    "vectorStoreQdrant"
+   ]
+  },
+  {
+   "name": "Email Summary Agent",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [
+    "Product",
+    "AI",
+    "Building blocks",
+    "Finance",
+    "IT Ops",
+    "OpenAI",
+    "Marketing",
+    "Support",
+    "HR",
+    "Project Management",
+    "DevOps"
+   ],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "aggregate",
+    "gmail",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Extract spend details (template)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [
+    "Finance"
+   ],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "chainLlm",
+    "extractFromFile",
+    "gmailTrigger",
+    "googleSheets",
+    "html",
+    "lmChatGoogleGemini",
+    "lmChatGroq",
+    "merge",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "Gmail AI auto-responder: create draft replies to incoming emails",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "chainLlm",
+    "gmail",
+    "gmailTrigger",
+    "if",
+    "lmChatOpenAi",
+    "outputParserStructured",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Inbox Rail Audit",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "googleSheets",
+    "manualTrigger",
+    "merge",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "InboxZero Lite — Simple Email Classifier (Log Only)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [
+    "InboxZero",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "gmailTrigger",
+    "googleSheets",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "LeadPilot Lite — Manual Lead Email Writer",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [
+    "LeadPilot",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Microsoft Outlook AI Email Assistant",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 28,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "merge",
+    "microsoftOutlook",
+    "mondayCom",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Personalized Cold Email Writer (Lite)",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "agent",
+    "form",
+    "formTrigger",
+    "html",
+    "httpRequest",
     "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Send a ChatGPT email reply and save responses to Google Sheets",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 49,
+   "nodeTypes": [
+    "code",
+    "crypto",
+    "gmail",
+    "gmailTrigger",
+    "googleSheets",
+    "html",
+    "if",
+    "noOp",
+    "openAi",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Send specific PDF attachments from Gmail to Google Drive using OpenAI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "code",
+    "gmailTrigger",
+    "googleDrive",
+    "if",
+    "merge",
+    "noOp",
+    "openAi",
+    "readPDF",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Summarize emails with A.I. then send to messenger",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "emailReadImap",
+    "httpRequest",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Very simple Human in the loop system email with AI e IMAP",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "agent",
+    "chainSummarization",
+    "emailReadImap",
+    "emailSend",
+    "if",
+    "lmChatOpenAi",
+    "markdown",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "📈 Receive Daily Market News from FT.com to your Microsoft outlook inbox",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "agent",
+    "html",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "microsoftOutlook",
+    "scheduleTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "01 - Lead dal sito → Registro + Notifiche",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "gmail",
+    "googleSheets",
+    "set",
+    "stickyNote",
+    "telegram",
+    "webhook"
+   ]
+  },
+  {
+   "name": "02 - Promemoria scadenze pagamenti",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "googleSheets",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI agent: expense tracker in Google Sheets and n8n chat",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "executeWorkflowTrigger",
+    "googleSheets",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "AI CV Screening Workflow",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "chainLlm",
+    "extractFromFile",
+    "formTrigger",
+    "gmail",
+    "googleSheets",
+    "lmChatGoogleGemini"
+   ]
+  },
+  {
+   "name": "AI Logo Sheet Extractor to Airtable",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 44,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "crypto",
+    "formTrigger",
+    "html",
+    "lmChatOpenAi",
+    "merge",
+    "noOp",
+    "outputParserStructured",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Airtable to Google Sheets Auto-Sync",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 3,
+   "nodeTypes": [
+    "airtable",
+    "googleSheets",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "B2B Demo Lead Rescue Desk: Enrich, Score, Route, and SLA Escalate",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Blog Automation TEMPLATE",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Published Template"
+   ],
+   "nodeCount": 35,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "scheduleTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Build an OpenAI Assistant with Google Drive Integration",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Google Drive",
+    "OpenAI"
+   ],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "chatTrigger",
+    "googleDrive",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Chat with Google Sheet",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "executeWorkflowTrigger",
+    "filter",
+    "googleSheets",
+    "lmChatOpenAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Enrich a Google Sheet of companies with EU business register data",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "apify",
+    "googleSheets",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Fine-tuning with OpenAI models",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Google Drive",
+    "OpenAI"
+   ],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Flux Dev Image Generation Fal.ai",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "googleDrive",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "set",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "Google Doc Summarizer to Google Sheets",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "googleDocs",
+    "googleDriveTrigger",
+    "googleSheets",
+    "openAi",
+    "stickyNote",
+    "toolCalculator",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "Qualify new leads in Google Sheets via OpenAI's GPT-4",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Ted's Tech Talks"
+   ],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "googleSheets",
+    "googleSheetsTrigger",
+    "merge",
+    "openAi",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "RAG Workflow For Company Documents stored in Google Drive",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsGoogleGemini",
+    "googleDrive",
+    "googleDriveTrigger",
+    "lmChatGoogleGemini",
+    "memoryBufferWindow",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "RAG:Context-Aware Chunking | Google Drive to Pinecone via OpenRouter & Gemini",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Sell"
+   ],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsGoogleGemini",
+    "extractFromFile",
+    "googleDrive",
+    "lmChatOpenRouter",
+    "manualTrigger",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "Remove Advanced Background from Google Drive Images",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "editImage",
+    "googleDrive",
+    "googleDriveTrigger",
+    "httpRequest",
+    "if",
+    "merge",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Summarize Google Sheets form feedback via OpenAI's GPT-4",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [
+    "Ted's Tech Talks"
+   ],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "aggregate",
+    "gmail",
+    "googleSheets",
+    "manualTrigger",
+    "markdown",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Telegram-bot AI Da Nang",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "googleSheets",
+    "lmChatOpenRouter",
+    "memoryBufferWindow",
+    "noOp",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "template in store",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "errorTrigger",
+    "googleDrive",
+    "googleDriveTrigger",
+    "httpRequest",
+    "if",
+    "openAi",
+    "readBinaryFile",
+    "stickyNote",
+    "telegram",
+    "writeBinaryFile"
+   ]
+  },
+  {
+   "name": "Vision-Based AI Agent Scraper - with Google Sheets, ScrapingBee, and Gemini",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "executeWorkflowTrigger",
+    "googleSheets",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "markdown",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "BambooHR AI-Powered Company Policies and Benefits Chatbot",
+   "category": "HR_and_Recruitment",
+   "tags": [],
+   "nodeCount": 50,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "bambooHr",
+    "chainLlm",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "executeWorkflowTrigger",
+    "filter",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "textClassifier",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "toolWorkflow",
+    "vectorStoreSupabase"
+   ]
+  },
+  {
+   "name": "CV Screening with OpenAI",
+   "category": "HR_and_Recruitment",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "extractFromFile",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "HR & IT Helpdesk Chatbot with Audio Transcription",
+   "category": "HR_and_Recruitment",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryPostgresChat",
+    "openAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStorePGVector"
+   ]
+  },
+  {
+   "name": "HR Job Posting and Evaluation with AI",
+   "category": "HR_and_Recruitment",
+   "tags": [
+    "HR"
+   ],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "airtableTool",
+    "emailSend",
+    "extractFromFile",
+    "form",
+    "formTrigger",
+    "googleCalendarTool",
+    "googleDrive",
+    "if",
+    "lmChatOpenAi",
+    "openAi",
+    "outputParserStructured",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI Social Media Content Generator (Ollama)",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [
+    "AI",
+    "Ollama",
+    "Social Media",
+    "Content"
+   ],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "set"
+   ]
+  },
+  {
+   "name": "Article to Thread + LinkedIn Post (Lite)",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "agent",
+    "form",
+    "formTrigger",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Create dynamic Twitter profile banner",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "editImage",
+    "function",
+    "httpRequest",
+    "itemLists",
+    "manualTrigger",
+    "merge"
+   ]
+  },
+  {
+   "name": "FlowScribe Lite — Quick 4-Platform Repurpose",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [
+    "FlowScribe",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Generate Instagram Content from Top Trends with AI Image Generation",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 44,
+   "nodeTypes": [
+    "code",
+    "facebookGraphApi",
+    "httpRequest",
+    "if",
+    "merge",
+    "openAi",
+    "postgres",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "telegram"
+   ]
+  },
+  {
+   "name": "InstaTest",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [
+    "AI"
+   ],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Monitor X Search with Xquik",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [
+    "Xquik",
+    "X",
+    "Social Listening",
+    "Marketing"
+   ],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "OpenAI-powered tweet generator",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "airtable",
+    "functionItem",
+    "httpRequest",
+    "manualTrigger",
+    "set"
+   ]
+  },
+  {
+   "name": "Post New YouTube Videos to X",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote",
+    "twitter",
+    "youTube"
+   ]
+  },
+  {
+   "name": "Reddit AI digest",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "if",
+    "manualTrigger",
+    "merge",
+    "openAi",
+    "reddit",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Social Media Analysis and Automated Email Generation",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "emailSend",
+    "googleSheets",
+    "googleSheetsTrigger",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "outputParserStructured",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Speed Up Social Media Banners With BannerBear.com",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "bannerbear",
+    "discord",
+    "formTrigger",
+    "httpRequest",
+    "openAi",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Turn one video into native TikTok, Instagram and YouTube posts with PostWire",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Twitter Virtual AI Influencer",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "if",
+    "manualTrigger",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "twitter"
+   ]
+  },
+  {
+   "name": "Update Twitter banner using HTTP request",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "start"
+   ]
+  },
+  {
+   "name": "Add positive feedback messages to a table in Notion",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "googleCloudNaturalLanguage",
+    "if",
+    "notion",
+    "slack",
+    "trello",
+    "typeformTrigger"
+   ]
+  },
+  {
+   "name": "Automate LinkedIn Posts with AI",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "aggregate",
+    "httpRequest",
+    "linkedIn",
+    "merge",
+    "notion",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Hugging Face to Notion",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "html",
+    "httpRequest",
+    "if",
+    "notion",
+    "openAi",
+    "scheduleTrigger",
+    "splitInBatches",
+    "splitOut"
+   ]
+  },
+  {
+   "name": "mails2notion V2",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "filter",
+    "gmail",
+    "gmailTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "noOp",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "toolCalculator"
+   ]
+  },
+  {
+   "name": "Notion AI Assistant Generator",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "lmChatAnthropic",
+    "notion",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "switch",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "Notion knowledge base AI assistant",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "notion",
+    "set",
+    "stickyNote",
+    "toolHttpRequest"
+   ]
+  },
+  {
+   "name": "Prod: Notion to Vector Store - Dimension 768",
+   "category": "Notion",
+   "tags": [
+    "Production"
+   ],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "documentDefaultDataLoader",
+    "embeddingsGoogleGemini",
+    "filter",
+    "notion",
+    "notionTrigger",
+    "summarize",
+    "textSplitterTokenSplitter",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "RAG on living data",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "limit",
+    "lmChatOpenAi",
+    "noOp",
+    "notion",
+    "notionTrigger",
+    "retrieverVectorStore",
+    "scheduleTrigger",
+    "splitInBatches",
+    "stickyNote",
+    "summarize",
+    "supabase",
+    "textSplitterTokenSplitter",
+    "vectorStoreSupabase"
+   ]
+  },
+  {
+   "name": "Store Notion's Pages as Vector Documents into Supabase with OpenAI",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "filter",
+    "notion",
+    "notionTrigger",
+    "stickyNote",
+    "summarize",
+    "textSplitterTokenSplitter",
+    "vectorStoreSupabase"
+   ]
+  },
+  {
+   "name": "[AI/LangChain] Output Parser 4",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "chainLlm",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "[n8n Template] AI Content Generator",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "respondToWebhook",
+    "webhook"
+   ]
+  },
+  {
+   "name": "[n8n Template] AI Morning Brief",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger"
+   ]
+  },
+  {
+   "name": "[n8n Template] Claude AI LINE Chatbot",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "respondToWebhook",
+    "webhook"
+   ]
+  },
+  {
+   "name": "[n8n Template] Smart Webhook AI Router",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "respondToWebhook",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Actioning Your Meeting Next Steps using Transcripts and AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 28,
+   "nodeTypes": [
+    "agent",
+    "executeWorkflowTrigger",
+    "extractFromFile",
+    "googleCalendar",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Advanced AI Demo (Presented at AI Developers #14 meetup)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "agent",
+    "chainRetrievalQa",
+    "chatTrigger",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "gmail",
+    "gmailTrigger",
+    "httpRequest",
+    "if",
+    "lmChatAnthropic",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "noOp",
+    "retrieverVectorStore",
+    "slack",
+    "stickyNote",
+    "textClassifier",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolHttpRequest",
+    "vectorStorePinecone",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Agent with custom HTTP Request",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "agent",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualChatTrigger",
+    "markdown",
+    "set",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "AI Agent : Google calendar assistant using OpenAI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "googleCalendarTool",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI agent chat",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "toolSerpApi"
+   ]
+  },
+  {
+   "name": "AI Agent for realtime insights on meetings",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "openAi",
+    "postgres",
+    "postgresTool",
+    "set",
+    "stickyNote",
+    "supabase",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Agent To Chat With Files In Supabase Storage",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 33,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "merge",
+    "splitInBatches",
+    "stickyNote",
+    "supabase",
+    "switch",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStoreSupabase"
+   ]
+  },
+  {
+   "name": "AI Agent to chat with Supabase_PostgreSQL DB",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "postgresTool",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI Agent to chat with you Search Console Data, using OpenAI and Postgres",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 30,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryPostgresChat",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolWorkflow",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Agent with Ollama for current weather and wiki",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "agent",
+    "lmChatOllama",
+    "manualChatTrigger",
+    "memoryBufferWindow",
+    "stickyNote",
+    "toolHttpRequest",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "AI Blog Writer Pipeline (Ollama)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "AI",
+    "Ollama",
+    "Content",
+    "Blog"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set"
+   ]
+  },
+  {
+   "name": "AI chat with any data source (using the n8n workflow tool)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "executeWorkflowTrigger",
+    "hackerNews",
+    "lmChatOpenAi",
+    "manualChatTrigger",
+    "set",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "AI chatbot that can search the web",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "manualChatTrigger",
+    "memoryBufferWindow",
+    "stickyNote",
+    "toolSerpApi",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "AI Customer feedback sentiment analysis",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "formTrigger",
+    "googleSheets",
+    "merge",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI Data Extraction with Dynamic Prompts and Airtable",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 51,
+   "nodeTypes": [
+    "airtable",
+    "chainLlm",
+    "code",
+    "extractFromFile",
+    "filter",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "noOp",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Data Extraction with Dynamic Prompts and Baserow",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 45,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "extractFromFile",
+    "filter",
+    "httpRequest",
+    "lmChatOpenAi",
+    "noOp",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Fitness Coach Strava Data Analysis and Personalized Training Insights",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "emailSend",
+    "gmail",
+    "lmChatGoogleGemini",
+    "stickyNote",
+    "stravaTrigger",
+    "whatsApp"
+   ]
+  },
+  {
+   "name": "AI Powered Web Scraping with Jina, Google Sheets and OpenAI _ the EASY way",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "googleSheets",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI Social Media Caption Creator",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "airtableTool",
+    "airtableTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "set",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "AI Stock Image Metadata Generator",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "respondToWebhook",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI Voice Chat using Webhook, Memory Manager, OpenAI, Google Gemini & ElevenLabs",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "Workflows"
+   ],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "httpRequest",
+    "limit",
+    "lmChatGoogleGemini",
+    "memoryBufferWindow",
+    "memoryManager",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "AI web researcher for sales",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 22,
+   "nodeTypes": [
+    "agent",
+    "googleSheets",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "merge",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "toolSerpApi",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "AI-Generated Summary Block for WordPress Posts - with OpenAI, WordPress, Google Sheets & Slack",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "dateTime",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "noOp",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "slack",
+    "splitInBatches",
+    "stickyNote",
+    "textClassifier",
+    "webhook",
+    "wordpress"
+   ]
+  },
+  {
+   "name": "AI-Powered Candidate Shortlisting Automation for ERPNext",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "erpNext",
+    "extractFromFile",
+    "httpRequest",
+    "if",
+    "lmChatGoogleGemini",
+    "merge",
+    "microsoftOutlook",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook",
+    "whatsApp"
+   ]
+  },
+  {
+   "name": "AI-powered WooCommerce Support-Agent",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 40,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "code",
+    "dhl",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "merge",
+    "respondToWebhook",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "toolWorkflow",
+    "webhook",
+    "wooCommerce"
+   ]
+  },
+  {
+   "name": "Ask a human",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "executeWorkflowTrigger",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "slack",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Automate Customer Support Issue Resolution using AI Text Classifier",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "if",
+    "jira",
+    "jiraTool",
+    "lmChatOpenAi",
+    "notionTool",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "sentimentAnalysis",
+    "set",
+    "slack",
+    "stickyNote",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "Automate Image Validation Tasks using AI Vision",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "chainLlm",
+    "editImage",
+    "googleDrive",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Automate Your RFP Process with OpenAI Assistants",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "chainLlm",
+    "extractFromFile",
+    "gmail",
+    "googleDocs",
+    "lmChatOpenAi",
+    "openAi",
+    "outputParserItemList",
+    "set",
+    "slack",
+    "splitInBatches",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Calendar_scheduling",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "executeWorkflowTrigger",
+    "filter",
+    "gmail",
+    "gmailTrigger",
+    "googleCalendar",
+    "if",
+    "itemLists",
+    "lmChatOpenAi",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Chat with local LLMs using n8n and Ollama",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "chainLlm",
+    "chatTrigger",
+    "lmChatOllama",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Chat with OpenAI Assistant (by adding a memory)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "aggregate",
+    "chatTrigger",
+    "limit",
+    "memoryBufferWindow",
+    "memoryManager",
+    "openAiAssistant",
+    "set",
+    "stickyNote",
+    "toolCalculator"
+   ]
+  },
+  {
+   "name": "Complete Youtube",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "toolWorkflow",
+    "youTube"
+   ]
+  },
+  {
+   "name": "Content to 9:16 Aspect Image Generator v1",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "OpenAI",
+    "RunwayML",
+    "Video",
+    "Creatomate",
+    "Leonardo",
+    "App 2"
+   ],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "airtable",
+    "filter",
+    "httpRequest",
+    "limit",
+    "manualTrigger",
+    "openAi",
+    "removeDuplicates",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "toolWikipedia",
+    "wait"
+   ]
+  },
+  {
+   "name": "Create a Branded AI-Powered Website Chatbot",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "microsoftOutlook",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "toolHttpRequest",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Daily meetings summarization with Gemini AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "agent",
+    "googleCalendarTool",
+    "lmChatGoogleGemini",
+    "scheduleTrigger",
+    "slack",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Daily Podcast Summary",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "html",
+    "httpRequest",
+    "if",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "DaoXE Multi-Model Chat with Automatic Fallback",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "DaoXE"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Detect hallucinations using specialised Ollama model bespoke-minicheck",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "executeWorkflowTrigger",
+    "filter",
+    "lmChatOllama",
+    "lmOllama",
+    "manualTrigger",
+    "merge",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Docsify example",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 60,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "convertToFile",
+    "executeCommand",
+    "extractFromFile",
+    "html",
+    "if",
+    "lmChatOpenAi",
+    "merge",
+    "n8n",
+    "noOp",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "readWriteFile",
+    "respondToWebhook",
+    "set",
+    "sort",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Dynamically generate HTML page from user request using OpenAI Structured Output",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "html",
+    "httpRequest",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Easy Image Captioning with Gemini 1.5 Pro",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "editImage",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "merge",
+    "outputParserStructured",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Email AI Auto-responder. Summerize and send email",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "chainSummarization",
+    "documentDefaultDataLoader",
+    "emailReadImap",
+    "emailSend",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "noOp",
+    "stickyNote",
+    "textClassifier",
+    "textSplitterTokenSplitter",
+    "vectorStoreQdrant"
+   ]
+  },
+  {
+   "name": "Enrich FAQ sections on your website pages at scale with AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "googleDrive",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "strapi",
+    "switch",
+    "webflow",
+    "wordpress"
+   ]
+  },
+  {
+   "name": "Extract personal data with a self-hosted LLM Mistral NeMo",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "chainLlm",
+    "chatTrigger",
+    "lmChatOllama",
+    "noOp",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Flux AI Image Generator",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "formTrigger",
+    "httpRequest",
+    "respondToWebhook",
+    "s3",
+    "set",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "FLUX-fill standalone",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "html",
+    "httpRequest",
+    "if",
+    "merge",
+    "noOp",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "wait",
+    "webhook"
+   ]
+  },
+  {
+   "name": "GCF Token Optimization — Encode API Data, Decode Losslessly",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "AI",
+    "Token Optimization",
+    "LLM",
+    "Data Transformation"
+   ],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "gcf",
+    "httpRequest",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "Generate audio from text using OpenAI - text-to-speech Workflow",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Generate content with AI agents through a QA gate and human approval before publishing",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Generate Text-to-Speech Using Elevenlabs via API",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Generating Image Embeddings via Textual Summarisation",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 22,
+   "nodeTypes": [
+    "documentDefaultDataLoader",
+    "editImage",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "manualTrigger",
+    "merge",
+    "openAi",
+    "set",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreInMemory"
+   ]
+  },
+  {
+   "name": "HR-focused automation pipeline with AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "chainLlm",
+    "chainSummarization",
+    "extractFromFile",
+    "formTrigger",
+    "googleDrive",
+    "googleSheets",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "merge",
+    "outputParserStructured",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Image Generation API",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "LangChain - Example - Code Node Example",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "LangChain - Example"
+   ],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "lmChatOpenAi",
+    "lmOpenAi",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "LangChain - Example - Workflow Retriever",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "LangChain - Example"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "retrieverWorkflow",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Load Prompts from Github Repo and auto populate n8n expressions",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "extractFromFile",
+    "github",
+    "if",
+    "lmChatOllama",
+    "manualTrigger",
+    "set",
+    "stickyNote",
+    "stopAndError"
+   ]
+  },
+  {
+   "name": "modelo do chatbot",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "chatTrigger",
+    "if",
+    "memoryPostgresChat",
+    "mySqlTool",
+    "openAi",
+    "set",
+    "stickyNote",
+    "toolHttpRequest"
+   ]
+  },
+  {
+   "name": "Narrating over a Video using Multimodal AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "convertToFile",
+    "editImage",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "openAi",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "Ollama Basic Workflow",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 2,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "OpenAI Assistant with custom n8n tools",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "code",
+    "executeWorkflowTrigger",
+    "if",
+    "manualChatTrigger",
+    "merge",
+    "openAiAssistant",
+    "set",
+    "stickyNote",
+    "summarize",
+    "toolCode",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "OpenAI Assistant workflow: uploa file, create an Assistant, chat with it!",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "chatTrigger",
+    "googleDrive",
+    "manualTrigger",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "OpenAI Personal Shopper with RAG and WooCommerce",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 25,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "set",
+    "stickyNote",
+    "textSplitterTokenSplitter",
+    "toolCalculator",
+    "toolVectorStore",
+    "vectorStoreQdrant",
+    "wooCommerceTool"
+   ]
+  },
+  {
+   "name": "OpenAI-model-examples",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "code",
+    "html",
+    "httpRequest",
+    "manualTrigger",
+    "openAi",
+    "readBinaryFiles",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Organise Your Local File Directories With AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "chainLlm",
+    "executeCommand",
+    "if",
+    "lmChatMistralCloud",
+    "localFileTrigger",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Podcast Digest",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "chainSummarization",
+    "code",
+    "documentJsonInputLoader",
+    "gmail",
+    "itemLists",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "outputParserStructured",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "Prompt-based Object Detection with Gemini 2.0",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "code",
+    "editImage",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Proxmox AI Agent with n8n and Generative AI Integration",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 35,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "gmailTrigger",
+    "httpRequest",
+    "if",
+    "lmChatGoogleGemini",
+    "merge",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "stickyNote",
+    "switch",
+    "telegramTrigger",
+    "toolHttpRequest",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Query n8n Credentials with AI SQL Agent",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "n8n",
+    "set",
+    "stickyNote",
+    "toolCode"
+   ]
+  },
+  {
+   "name": "RAG Workflow For Stock Earnings Report Analysis",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsGoogleGemini",
+    "googleDocs",
+    "googleDrive",
+    "googleSheets",
+    "lmChatGoogleGemini",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "splitInBatches",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "Score inbound leads with AI, reply by SMS or WhatsApp, book calendar slots and alert sales",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Social Media AI Agent - Telegram",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "airtable",
+    "code",
+    "filter",
+    "httpRequest",
+    "linkedIn",
+    "markdown",
+    "merge",
+    "noOp",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote",
+    "telegram",
+    "twitter",
+    "wait"
+   ]
+  },
+  {
+   "name": "Stock Q&A Workflow",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "documentBinaryInputLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "lmChatOpenAi",
+    "manualChatTrigger",
+    "manualTrigger",
+    "respondToWebhook",
+    "retrieverVectorStore",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Summarize YouTube Videos from Transcript",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "chainSummarization",
+    "formTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "noOp",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "SupportFlow Lite — Simple AI Support Bot (No RAG)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "SupportFlow",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Testing Mulitple Local LLM with LM Studio",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "Training",
+    "Template"
+   ],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "chainLlm",
+    "chatTrigger",
+    "code",
+    "dateTime",
+    "googleSheets",
+    "httpRequest",
+    "lmChatOpenAi",
+    "set",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Text to Speech (OpenAI)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Transform Image to Lego Style Using Line and Dall-E",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "httpRequest",
+    "openAi",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Translate audio using AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "chainLlm",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Use any LLM-Model via OpenRouter",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "Published Template"
+   ],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Voice RAG Chatbot with ElevenLabs and OpenAI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "respondToWebhook",
+    "stickyNote",
+    "textSplitterTokenSplitter",
+    "toolVectorStore",
+    "vectorStoreQdrant",
+    "webhook"
+   ]
+  },
+  {
+   "name": "YouTube Transcript → Executive Summary (Free)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "openAi",
+    "respondToWebhook",
+    "webhook"
+   ]
+  },
+  {
+   "name": "⚡AI-Powered YouTube Video Summarization & Analysis",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "lmChatOpenAi",
+    "respondToWebhook",
+    "set",
+    "splitOut",
+    "summarize",
+    "telegram",
+    "webhook",
+    "youTube",
+    "youtubeTranscripter"
+   ]
+  },
+  {
+   "name": "🐋DeepSeek V3 Chat & R1 Reasoning Quick Start",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "chatTrigger",
+    "httpRequest",
+    "lmChatOllama",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "🔥📈🤖 AI Agent for n8n Creators Leaderboard - Find Popular Workflows",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 43,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "convertToFile",
+    "executeWorkflowTrigger",
+    "filter",
+    "httpRequest",
+    "limit",
+    "lmChatOllama",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "merge",
+    "readWriteFile",
+    "set",
+    "sort",
+    "splitOut",
+    "stickyNote",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "🗨️Ollama Chat",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "chainLlm",
+    "chatTrigger",
+    "lmOllama",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "🤖🧑‍💻 AI Agent for Top n8n Creators Leaderboard Reporting",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 49,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chainLlm",
+    "convertToFile",
+    "executeWorkflowTrigger",
+    "gmail",
+    "googleDrive",
+    "httpRequest",
+    "limit",
+    "lmChatGoogleGemini",
+    "lmChatOpenAi",
+    "markdown",
+    "merge",
+    "readWriteFile",
+    "scheduleTrigger",
+    "set",
+    "sort",
+    "splitOut",
+    "stickyNote",
+    "telegram",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Analyze feedback using AWS Comprehend and send it to a Mattermost channel",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "awsComprehend",
+    "if",
+    "mattermost",
+    "noOp",
+    "typeformTrigger"
+   ]
+  },
+  {
+   "name": "Analyze Screenshots with AI",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "merge",
+    "openAi",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Analyze the sentiment of feedback and send a message on Mattermost",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "googleCloudNaturalLanguage",
+    "if",
+    "mattermost",
+    "noOp",
+    "typeformTrigger"
+   ]
+  },
+  {
+   "name": "Animate a product photo with Magic Hour",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "magicHour",
+    "manualTrigger",
+    "stickyNote",
+    "stopAndError"
+   ]
+  },
+  {
+   "name": "API Schema Extractor",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 88,
+   "nodeTypes": [
+    "aggregate",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsGoogleGemini",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "executionData",
+    "filter",
+    "googleDrive",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "informationExtractor",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "removeDuplicates",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "textClassifier",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant",
+    "wait"
+   ]
+  },
+  {
+   "name": "Automate Pinterest Analysis & AI-Powered Content Suggestions With Pinterest API",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "airtableTool",
+    "chainSummarization",
+    "code",
+    "gmail",
+    "httpRequest",
+    "lmChatOpenAi",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Automate SIEM Alert Enrichment with MITRE ATT&CK, Qdrant & Zendesk in n8n",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile",
+    "googleDrive",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "noOp",
+    "outputParserStructured",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "textSplitterTokenSplitter",
+    "vectorStoreQdrant",
+    "zendesk"
+   ]
+  },
+  {
+   "name": "Automate testimonials in Strapi with n8n",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "googleCloudNaturalLanguage",
+    "if",
+    "interval",
+    "merge",
+    "set",
+    "strapi",
+    "twitter",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Bitrix24 Chatbot Application Workflow example with Webhook Integration",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "Tech demo",
+    "Bitrix24",
+    "Chatbot"
+   ],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "function",
+    "httpRequest",
+    "if",
+    "noOp",
+    "respondToWebhook",
+    "set",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Brainiall - Review an authorized PT-BR support call",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "ChatGPT Automatic Code Review in Gitlab MR",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "splitOut",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Classify new bugs in Linear with OpenAI_s GPT-4 and move them to the right team",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "filter",
+    "httpRequest",
+    "if",
+    "linear",
+    "linearTrigger",
+    "merge",
+    "openAi",
+    "set",
+    "slack",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "ClientFlow Lite — Simple Onboarding (Email + Log)",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "ClientFlow",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "gmail",
+    "googleSheets",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Create and send Pennylane invoices from webhook data",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 25,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "if",
+    "set",
+    "stickyNote",
+    "wait",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Create, update, and get a profile in Humantic AI",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "httpRequest",
+    "humanticAi",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "Deterministic Exact-Match Quote Guard for AI and OCR Inputs",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "code",
+    "if",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Enhance Customer Chat by Buffering Messages with Twilio and Redis",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "agent",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "memoryManager",
+    "noOp",
+    "redis",
+    "set",
+    "stickyNote",
+    "twilio",
+    "twilioTrigger",
+    "wait"
+   ]
+  },
+  {
+   "name": "Extract source-backed company website metadata with Apify",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Generate a product image with Magic Hour",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "magicHour",
+    "manualTrigger",
+    "stickyNote",
+    "stopAndError"
+   ]
+  },
+  {
+   "name": "Generate Seedance videos with Vancine API and bounded polling",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "merge",
+    "set",
+    "stickyNote",
+    "stopAndError",
+    "wait"
+   ]
+  },
+  {
+   "name": "get_a_web_page",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "tools"
+   ],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Glasp Highlights Auto Export",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "Glasp",
+    "Highlights",
+    "Export",
+    "Automation"
+   ],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Hacker News Throwback Machine - See What Was Hot on This Day, Every Year!",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "html",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "merge",
+    "scheduleTrigger",
+    "set",
+    "splitOut",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Handling Appointment Leads and Follow-up With Twilio, Cal.com and AI",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "chainLlm",
+    "lmChatOpenAi",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "stickyNote",
+    "switch",
+    "toolHttpRequest",
+    "twilio",
+    "twilioTrigger"
+   ]
+  },
+  {
+   "name": "Integrating AI with Open-Meteo API for Enhanced Weather Forecasting",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote",
+    "toolHttpRequest"
+   ]
+  },
+  {
+   "name": "Introduction to the HTTP Tool",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "set",
+    "stickyNote",
+    "toolHttpRequest"
+   ]
+  },
+  {
+   "name": "Issue a verifiable certificate (Attestify)",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 2,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "KB Tool - Confluence Knowledge Base",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Komos Regulated Browser Ops Task Queue",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "Komos",
+    "Regulated Ops",
+    "Browser Automation"
+   ],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Latchshot — capture a public webpage",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "LINE Assistant with Google Calendar and Gmail Integration",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "agent",
+    "gmailTool",
+    "googleCalendarTool",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "openAi",
+    "set",
+    "switch",
+    "toolWikipedia",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Monthly Spotify Track Archiving and Playlist Classification",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 37,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "filter",
+    "googleSheets",
+    "httpRequest",
+    "limit",
+    "lmChatAnthropic",
+    "merge",
+    "noOp",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "set",
+    "splitOut",
+    "spotify",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Obsidian Notes Read Aloud: Available as a Podcast Feed",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "aggregate",
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "merge",
+    "openAi",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Printify Automation - Update Title and Description - AlexK1919",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "Printify",
+    "OpenAI"
+   ],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "googleSheetsTrigger",
+    "httpRequest",
+    "if",
+    "manualTrigger",
+    "openAi",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "toolCalculator",
+    "toolWikipedia"
+   ]
+  },
+  {
+   "name": "Process store orders from webhook to supplier, shipping, CRM and ERP with stock checks",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Qualify replies from Pipedrive persons with AI",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "code",
+    "gmailTrigger",
+    "if",
+    "openAi",
+    "pipedrive",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Recover a completed video with Magic Hour",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "magicHour",
+    "manualTrigger",
+    "stickyNote",
+    "stopAndError"
+   ]
+  },
+  {
+   "name": "Resilient REST API Sync with Retries, Validation, and Sanitized Errors",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "noOp",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Route spend requests to approvers by threshold with deputies, reminders and escalation",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "respondToWebhook",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Run month end close checks and send a management pack with AI commentary",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 22,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "merge",
+    "respondToWebhook",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Signed Webhook HMAC Guard with Timestamp Window",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "crypto",
+    "if",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Siri AI Agent_ Apple Shortcuts powered voice template",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Synthetic Candidate Intake Reliability Harness",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 3,
+   "nodeTypes": [
+    "code",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "Text automations using Apple Shortcuts",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "openAi",
+    "respondToWebhook",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Transport Request Intake Lite",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "respondToWebhook",
+    "set",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Tunova — Generate a song via webhook (drop-in API)",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "httpRequest",
+    "respondToWebhook",
+    "wait",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Use AI to organize your Todoist Inbox",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "filter",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "todoist"
+   ]
+  },
+  {
+   "name": "UTM Link Creator & QR Code Generator with Scheduled Google Analytics Reports",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "gmail",
+    "googleAnalyticsTool",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "scheduleTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Visualize your SQL Agent queries with OpenAI and Quickchart.io",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "set",
+    "stickyNote",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "VoiceAgent Lite — Simple Call Logger",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "VoiceAgent",
+    "AutoFlow",
+    "Lite"
+   ],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "respondToWebhook",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Watch competitor hiring across four ATS job boards",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "apify",
+    "removeDuplicates",
+    "scheduleTrigger",
+    "set",
+    "slack",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Zoom AI Meeting Assistant",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 24,
+   "nodeTypes": [
+    "agent",
+    "clickUp",
+    "code",
+    "emailSend",
+    "executeWorkflowTrigger",
+    "extractFromFile",
+    "filter",
+    "httpRequest",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "microsoftOutlookTool",
+    "openAi",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "stopAndError",
+    "toolWorkflow",
+    "zoom"
+   ]
+  },
+  {
+   "name": "Ask questions about a PDF using AI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "retrieverVectorStore",
+    "set",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "Breakdown Documents into Study Notes using Templating MistralAI and Qdrant",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 42,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "chainRetrievalQa",
+    "chainSummarization",
+    "convertToFile",
+    "documentDefaultDataLoader",
+    "embeddingsMistralCloud",
+    "extractFromFile",
+    "lmChatMistralCloud",
+    "localFileTrigger",
+    "merge",
+    "outputParserItemList",
+    "readWriteFile",
+    "retrieverVectorStore",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreQdrant",
+    "wait"
+   ]
+  },
+  {
+   "name": "Chat with PDF docs using AI (quoting sources)",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 22,
+   "nodeTypes": [
+    "chainLlm",
+    "chatTrigger",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "Convert Markdown into a branded PDF with a table of contents using PDFMint",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "code",
+    "if",
+    "pdfMint",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Convert URL HTML to Markdown Format and Get Page Links",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "httpRequest",
+    "limit",
+    "manualTrigger",
+    "noOp",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "wait"
+   ]
+  },
+  {
+   "name": "CV Resume PDF Parsing with Multimodal Vision AI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "chainLlm",
+    "editImage",
+    "googleDrive",
+    "httpRequest",
+    "if",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "outputParserStructured",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "ETL pipeline",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "cron",
+    "googleCloudNaturalLanguage",
+    "if",
+    "mongoDb",
+    "noOp",
+    "postgres",
+    "set",
+    "slack",
+    "twitter"
+   ]
+  },
+  {
+   "name": "Extract and process information directly from PDF using Claude and Gemini",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "extractFromFile",
+    "googleDrive",
+    "httpRequest",
+    "manualTrigger",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Extract data from resume and create PDF with Gotenberg",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 43,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "convertToFile",
+    "extractFromFile",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "merge",
+    "noOp",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "set",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Extract text from PDF and image using Vertex AI (Gemini) into CSV",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "chainLlm",
+    "convertToFile",
+    "extractFromFile",
+    "googleDrive",
+    "googleDriveTrigger",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "Extract, validate and post supplier invoices with AI and route exceptions for review",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 18,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "merge",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Fill PDF with JustFill",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "code",
+    "form",
+    "formTrigger",
+    "httpRequest",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Image to license plate number",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "chainLlm",
+    "form",
+    "formTrigger",
+    "lmChatOpenRouter",
+    "set"
+   ]
+  },
+  {
+   "name": "Invoice data extraction with LlamaParse and OpenAI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "gmail",
+    "gmailTrigger",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmOpenAi",
+    "merge",
+    "outputParserStructured",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "wait"
+   ]
+  },
+  {
+   "name": "Manipulate PDF with Adobe developer API",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "dropbox",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "manualTrigger",
+    "merge",
+    "set",
+    "stickyNote",
+    "switch",
+    "wait"
+   ]
+  },
+  {
+   "name": "PDF invoice data extraction with human-in-the-loop from GMail to Google Sheets",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "code",
+    "cradlAi",
+    "gmail",
+    "gmailTrigger",
+    "googleSheets",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Prepare CSV files with GPT-4",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "itemLists",
+    "manualTrigger",
+    "moveBinaryData",
+    "openAi",
+    "set",
+    "splitInBatches",
+    "spreadsheetFile",
+    "stickyNote",
+    "writeBinaryFile"
+   ]
+  },
+  {
+   "name": "Remove Personally Identifiable Information (PII) from CSV Files with OpenAI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "code",
+    "extractFromFile",
+    "googleDrive",
+    "googleDriveTrigger",
+    "merge",
+    "openAi",
+    "splitOut",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Transcribing Bank Statements To Markdown Using Gemini Vision AI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "compression",
+    "editImage",
+    "googleDrive",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatGoogleGemini",
+    "manualTrigger",
+    "sort",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Whisper Transkription copy",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "googleDrive",
+    "googleDriveTrigger",
+    "notion",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "AI-Powered Information Monitoring with OpenAI, Google Sheets, Jina AI and Slack",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 31,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "noOp",
+    "rssFeedRead",
+    "scheduleTrigger",
+    "set",
+    "slack",
+    "stickyNote",
+    "textClassifier"
+   ]
+  },
+  {
+   "name": "Creating a AI Slack Bot with Google Gemini",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 10,
+   "nodeTypes": [
+    "agent",
+    "lmChatGoogleGemini",
+    "memoryBufferWindow",
+    "slack",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Customer Support Channel and Ticketing System with Slack and Linear",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "if",
+    "linear",
+    "lmChatOpenAi",
+    "merge",
+    "outputParserStructured",
+    "scheduleTrigger",
+    "set",
+    "slack",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Enhance Security Operations with the Qualys Slack Shortcut Bot!",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "executeWorkflow",
+    "httpRequest",
+    "respondToWebhook",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "IT Ops AI SlackBot Workflow - Chat with your knowledge base",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "agent",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "noOp",
+    "respondToWebhook",
+    "slack",
+    "stickyNote",
+    "toolWorkflow",
+    "webhook"
+   ]
+  },
+  {
+   "name": "My workflow 6",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 11,
+   "nodeTypes": [
+    "chainLlm",
+    "lmChatOpenAi",
+    "slack",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "piepdrive-test",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "markdown",
+    "openAi",
+    "pipedrive",
+    "pipedriveTrigger",
+    "slack",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Sentiment Analysis Tracking on Support Issues with Linear and Slack",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 19,
+   "nodeTypes": [
+    "airtable",
+    "airtableTrigger",
+    "graphql",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "removeDuplicates",
+    "scheduleTrigger",
+    "set",
+    "slack",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "switch"
+   ]
+  },
+  {
+   "name": "Venafi Cloud Slack Cert Bot",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "executeWorkflow",
+    "httpRequest",
+    "if",
+    "merge",
+    "noOp",
+    "openAi",
+    "respondToWebhook",
+    "set",
+    "slack",
+    "stickyNote",
+    "switch",
+    "venafiTlsProtectCloud",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Agentic Telegram AI bot with LangChain nodes and new tools",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "stickyNote",
+    "telegram",
+    "telegramTool",
+    "telegramTrigger",
+    "toolHttpRequest"
+   ]
+  },
+  {
+   "name": "AI-Powered Children_s Arabic Storytelling on Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "chainSummarization",
+    "lmChatOpenAi",
+    "openAi",
+    "scheduleTrigger",
+    "stickyNote",
+    "telegram",
+    "textSplitterRecursiveCharacterTextSplitter"
+   ]
+  },
+  {
+   "name": "AI-Powered Children_s English Storytelling on Telegram with OpenAI",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 14,
+   "nodeTypes": [
+    "chainSummarization",
+    "lmChatOpenAi",
+    "openAi",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "telegram",
+    "textSplitterRecursiveCharacterTextSplitter"
+   ]
+  },
+  {
+   "name": "Angie, Personal AI Assistant with Telegram Voice and Text",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "baserowTool",
+    "gmailTool",
+    "googleCalendarTool",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "openAi",
+    "set",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Automated AI image analysis and response via Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 8,
+   "nodeTypes": [
+    "openAi",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger",
+    "wait"
+   ]
+  },
+  {
+   "name": "Bitcoin price alert to Telegram with CoinPaprika",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "scheduleTrigger",
+    "stickyNote",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Chat with OpenAIs GPT via a simple Telegram Bot",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Detect toxic language in Telegram messages",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "googlePerspective",
+    "if",
+    "noOp",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Image Creation with OpenAI and Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 12,
+   "nodeTypes": [
+    "aggregate",
+    "merge",
+    "openAi",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Internship Informer",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 30,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "dataTable",
+    "dataTableTool",
+    "executeWorkflow",
+    "googleCalendar",
+    "googleSheets",
+    "httpRequest",
+    "httpRequestTool",
+    "if",
+    "lmChatGroq",
+    "lmChatOpenAi",
+    "merge",
+    "splitInBatches",
+    "telegram",
+    "telegramTrigger",
+    "wait"
+   ]
+  },
+  {
+   "name": "JSON Feed Watcher → Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 4,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "scheduleTrigger",
+    "telegram"
    ]
   },
   {
@@ -715,31 +5777,275 @@
    ]
   },
   {
-   "name": "Vision-Based AI Agent Scraper - with Google Sheets, ScrapingBee, and Gemini",
-   "category": "Google_Drive_and_Google_Sheets",
+   "name": "Play with Spotify from Telegram",
+   "category": "Telegram",
    "tags": [],
-   "nodeCount": 29,
+   "nodeCount": 14,
    "nodeTypes": [
-    "agent",
-    "executeWorkflowTrigger",
-    "googleSheets",
-    "httpRequest",
-    "lmChatGoogleGemini",
-    "manualTrigger"
+    "if",
+    "merge",
+    "openAi",
+    "set",
+    "spotify",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger"
    ]
   },
   {
-   "name": "Actioning Your Meeting Next Steps using Transcripts and AI",
-   "category": "OpenAI_and_LLMs",
+   "name": "ResumeBot",
+   "category": "Telegram",
    "tags": [],
-   "nodeCount": 28,
+   "nodeCount": 98,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "extractFromFile",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "ssh",
+    "supabase",
+    "switch",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Send a random recipe once a day to Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "airtable",
+    "cron",
+    "httpRequest",
+    "if",
+    "set",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Simple Telegram AI Bot (Lite)",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 5,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "TeleBot_KnowledgeHub",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsHuggingFaceInference",
+    "formTrigger",
+    "lmChatGroq",
+    "memoryBufferWindow",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStoreInMemory"
+   ]
+  },
+  {
+   "name": "Telegram AI Langchain bot",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 12,
    "nodeTypes": [
     "agent",
     "executeWorkflowTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "set",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger",
+    "toolWorkflow"
+   ]
+  },
+  {
+   "name": "Telegram AI multi-format chatbot",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 15,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "openAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Telegram AI-bot",
+   "category": "Telegram",
+   "tags": [
+    "tutorial"
+   ],
+   "nodeCount": 16,
+   "nodeTypes": [
+    "merge",
+    "openAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Telegram Bot with Supabase memory and OpenAI assistant integration",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 17,
+   "nodeTypes": [
+    "httpRequest",
+    "if",
+    "merge",
+    "stickyNote",
+    "supabase",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Telegram RAG pdf",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 20,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "if",
+    "limit",
+    "lmChatGroq",
+    "retrieverVectorStore",
+    "stickyNote",
+    "stopAndError",
+    "telegram",
+    "telegramTrigger",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "vectorStorePinecone"
+   ]
+  },
+  {
+   "name": "Translate Telegram audio messages with AI (55 supported languages) v1",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 13,
+   "nodeTypes": [
+    "chainLlm",
+    "lmChatOpenAi",
+    "openAi",
+    "set",
+    "stickyNote",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "🐋🤖 DeepSeek AI Agent + Telegram + LONG TERM Memory 🧠",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 23,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "googleDocs",
+    "googleDocsTool",
+    "if",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "merge",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "webhook"
+   ]
+  },
+  {
+   "name": "🤖 Telegram Messaging Agent for Text/Audio/Images",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "convertToFile",
     "extractFromFile",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "openAi",
+    "set",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "textClassifier",
+    "webhook"
+   ]
+  },
+  {
+   "name": "🤖🧠 AI Agent Chatbot + LONG TERM Memory + Note Storage + Telegram",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 21,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "googleDocs",
+    "googleDocsTool",
+    "lmChatOpenAi",
+    "memoryBufferWindow",
+    "merge",
+    "set",
+    "stickyNote",
+    "telegram"
+   ]
+  },
+  {
+   "name": "Automate Sales Meeting Prep with AI & APIFY Sent To WhatsApp",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 61,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "gmail",
     "googleCalendar",
-    "googleDrive",
-    "httpRequest"
+    "html",
+    "httpRequest",
+    "if",
+    "informationExtractor",
+    "lmChatOpenAi",
+    "merge",
+    "scheduleTrigger",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "whatsApp"
    ]
   },
   {
@@ -753,21 +6059,170 @@
     "embeddingsOpenAi",
     "extractFromFile",
     "httpRequest",
-    "lmChatOpenAi"
+    "lmChatOpenAi",
+    "manualTrigger",
+    "memoryBufferWindow",
+    "stickyNote",
+    "switch",
+    "textSplitterRecursiveCharacterTextSplitter",
+    "toolVectorStore",
+    "vectorStoreInMemory",
+    "whatsApp",
+    "whatsAppTrigger"
    ]
   },
   {
-   "name": "Microsoft Outlook AI Email Assistant",
-   "category": "Gmail_and_Email_Automation",
+   "name": "Business WhatsApp AI RAG Chatbot",
+   "category": "WhatsApp",
    "tags": [],
-   "nodeCount": 28,
+   "nodeCount": 24,
    "nodeTypes": [
     "agent",
-    "airtable",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "googleDrive",
+    "httpRequest",
     "if",
     "lmChatOpenAi",
     "manualTrigger",
-    "markdown"
+    "memoryBufferWindow",
+    "respondToWebhook",
+    "stickyNote",
+    "textSplitterTokenSplitter",
+    "vectorStoreQdrant",
+    "webhook",
+    "whatsApp"
+   ]
+  },
+  {
+   "name": "Capture WhatsApp Leads to Google Sheets with Instant Hebrew Auto-Reply",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 7,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "stickyNote",
+    "webhook"
+   ]
+  },
+  {
+   "name": "LeadBot 24h — WhatsApp AI Lead Qualification Bot",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "webhook",
+    "whatsApp"
+   ]
+  },
+  {
+   "name": "Qualify WhatsApp leads with an AI agent on the Meta Cloud API with handoff and follow-ups",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 47,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "noOp",
+    "respondToWebhook",
+    "scheduleTrigger",
+    "set",
+    "stickyNote",
+    "switch",
+    "webhook"
+   ]
+  },
+  {
+   "name": "Receive and Send Messages Across WhatsApp, Instagram and Facebook Messenger with Fiwano",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 6,
+   "nodeTypes": [
+    "fiwano",
+    "fiwanoTrigger",
+    "if",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Respond to WhatsApp Messages with AI Like a Pro!",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 35,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "memoryBufferWindow",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "switch",
+    "toolWikipedia",
+    "wait",
+    "whatsApp",
+    "whatsAppTrigger"
+   ]
+  },
+  {
+   "name": "Send Escalating WhatsApp Invoice Reminders from Google Sheets (Hebrew)",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "scheduleTrigger",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Auto categorize wordpress template",
+   "category": "WordPress",
+   "tags": [],
+   "nodeCount": 9,
+   "nodeTypes": [
+    "agent",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "stickyNote",
+    "wordpress"
+   ]
+  },
+  {
+   "name": "Auto-Tag Blog Posts in WordPress with AI",
+   "category": "WordPress",
+   "tags": [
+    "marketing"
+   ],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "filter",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "outputParserAutofixing",
+    "outputParserStructured",
+    "rssFeedReadTrigger",
+    "set",
+    "splitInBatches",
+    "splitOut",
+    "stickyNote",
+    "wordpress"
    ]
   },
   {
@@ -781,94 +6236,81 @@
     "html",
     "httpRequest",
     "informationExtractor",
-    "limit"
+    "limit",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown",
+    "merge",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "wordpress"
    ]
   },
   {
-   "name": "Building RAG Chatbot for Movie Recommendations with Qdrant and Open AI",
-   "category": "AI_Research_RAG_and_Data_Analysis",
+   "name": "Automate Content Generator for WordPress with DeepSeek R1",
+   "category": "WordPress",
    "tags": [],
-   "nodeCount": 27,
+   "nodeCount": 17,
+   "nodeTypes": [
+    "googleSheets",
+    "httpRequest",
+    "manualTrigger",
+    "openAi",
+    "set",
+    "stickyNote",
+    "wordpress"
+   ]
+  },
+  {
+   "name": "RAG & GenAI App With WordPress Content",
+   "category": "WordPress",
+   "tags": [],
+   "nodeCount": 53,
    "nodeTypes": [
     "agent",
     "aggregate",
     "chatTrigger",
     "documentDefaultDataLoader",
     "embeddingsOpenAi",
-    "executeWorkflowTrigger"
-   ]
-  },
-  {
-   "name": "HR & IT Helpdesk Chatbot with Audio Transcription",
-   "category": "HR_and_Recruitment",
-   "tags": [],
-   "nodeCount": 27,
-   "nodeTypes": [
-    "agent",
-    "documentDefaultDataLoader",
-    "embeddingsOpenAi",
-    "extractFromFile",
+    "filter",
     "httpRequest",
-    "lmChatOpenAi"
-   ]
-  },
-  {
-   "name": "OpenAI-model-examples",
-   "category": "OpenAI_and_LLMs",
-   "tags": [],
-   "nodeCount": 27,
-   "nodeTypes": [
-    "code",
-    "html",
-    "httpRequest",
+    "lmChatOpenAi",
     "manualTrigger",
-    "openAi",
-    "readBinaryFiles"
+    "markdown",
+    "memoryPostgresChat",
+    "merge",
+    "postgres",
+    "respondToWebhook",
+    "scheduleTrigger",
+    "set",
+    "splitInBatches",
+    "stickyNote",
+    "supabase",
+    "switch",
+    "textSplitterTokenSplitter",
+    "vectorStoreSupabase",
+    "wordpress"
    ]
   },
   {
-   "name": "Email AI Auto-responder. Summerize and send email",
-   "category": "OpenAI_and_LLMs",
+   "name": "Write a WordPress post with AI (starting from a few keywords)",
+   "category": "WordPress",
    "tags": [],
-   "nodeCount": 26,
-   "nodeTypes": [
-    "agent",
-    "chainLlm",
-    "chainSummarization",
-    "documentDefaultDataLoader",
-    "emailReadImap",
-    "emailSend"
-   ]
-  },
-  {
-   "name": "Invoice data extraction with LlamaParse and OpenAI",
-   "category": "PDF_and_Document_Processing",
-   "tags": [],
-   "nodeCount": 26,
-   "nodeTypes": [
-    "aggregate",
-    "chainLlm",
-    "gmail",
-    "gmailTrigger",
-    "googleSheets",
-    "httpRequest"
-   ]
-  },
-  {
-   "name": "Printify Automation - Update Title and Description - AlexK1919",
-   "category": "Other_Integrations_and_Use_Cases",
-   "tags": [
-    "{'id': 'NBHymnfw5EIluMXO', 'name': 'Printify', 'createdAt': '2024-11-27T18:26:34.584Z', 'updatedAt': '2024-11-27T18:26:34.584Z'}",
-    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}"
-   ],
-   "nodeCount": 26,
+   "nodeCount": 37,
    "nodeTypes": [
     "code",
-    "googleSheets",
-    "googleSheetsTrigger",
+    "formTrigger",
     "httpRequest",
     "if",
-    "manualTrigger"
+    "merge",
+    "openAi",
+    "respondToWebhook",
+    "set",
+    "splitOut",
+    "stickyNote",
+    "toolWikipedia",
+    "wordpress"
    ]
   }
  ],

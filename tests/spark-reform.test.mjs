@@ -147,3 +147,24 @@ test('Pipeline ISO 3952 : lecture animée des 7 étapes (highlight + scroll + co
   const shim = read('src/lib/lucide-react-direct.ts');
   assert.ok(shim.includes('as Pause'), 'shim : Pause exporté');
 });
+
+test('Page Spark fonctionnelle : drop d’image → vision + Modeling Agents enrichis', () => {
+  const ws = read('src/components/workshops/CinematicsSparkWorkshop.tsx');
+  // Drop + sélecteur d’image sur le bloc prompt
+  assert.ok(ws.includes('onDrop={(e) => {'), 'zone de drop active');
+  assert.ok(ws.includes('void handleVisionImage(e.dataTransfer.files?.[0])'), 'drop → handleVisionImage');
+  assert.ok(ws.includes("accept=\"image/png,image/jpeg,image/webp\""), 'sélecteur PNG/JPEG/WebP');
+  assert.ok(ws.includes('Déposez l’image — PNG · JPEG · WebP'), 'overlay de drop visible');
+  assert.ok(ws.includes('visionFileRef.current?.click()'), 'bouton Image');
+  // Appel du endpoint vision + remplissage du prompt + bannière honnête
+  assert.ok(ws.includes("'/api/v1/spark/vision-to-schema'"), 'POST vision-to-schema');
+  assert.ok(ws.includes('if (data.hintPrompt) setPrompt(data.hintPrompt)'), 'prompt rempli par la vision');
+  assert.ok(ws.includes('repli honnête'), 'fallback honnête affiché');
+  assert.ok(ws.includes('GEMINI_API_KEY serveur non configurée'), 'transparence clé serveur');
+  // Modeling Agents : extraction intégrale + attribution correcte
+  const data = JSON.parse(read('src/data/modelingAgents.json'));
+  assert.ok(data.n8nAgentTemplates.length >= 300, `>=300 workflows n8n (got ${data.n8nAgentTemplates.length})`);
+  assert.ok(data.generatedFrom.n8n.includes('CC-BY-4.0'), 'attribution licence CC-BY-4.0');
+  const panel = read('src/components/system-design/ModelingAgentsPanel.tsx');
+  assert.ok(panel.includes('n8nAgentTemplates'), 'panneau toujours branché');
+});
