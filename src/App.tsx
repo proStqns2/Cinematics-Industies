@@ -251,14 +251,17 @@ export const App: React.FC = () => {
 
   // ── Intro plein écran par page (titre + animation technique), jouée une fois par page/session ──
   const [pageTitleIntro, setPageTitleIntro] = useState<{ id: string; key: number } | null>(null);
+  // /spark : séquence imposée Doom (SparkIntroGate) -> titre -> page (une seule entrée SI-Spark).
+  const [sparkIntroDone, setSparkIntroDone] = useState(false);
   useEffect(() => {
     if (activeWorkshop === 'home' || activeWorkshop === 'settings') return;
+    if (activeWorkshop === 'spark' && !sparkIntroDone) return; // Doom d'abord, puis la carte titre
     try {
       if (window.sessionStorage.getItem(`page-intro-${activeWorkshop}`) === '1') return;
     } catch { /* sessionStorage indisponible : on laisse jouer */ }
     setPageTitleIntro({ id: activeWorkshop, key: Date.now() });
     try { window.sessionStorage.setItem(`page-intro-${activeWorkshop}`, '1'); } catch { /* ignore */ }
-  }, [activeWorkshop]);
+  }, [activeWorkshop, sparkIntroDone]);
   // TanStack Router (ADR-001) : autorité typée pour l'URL/historique.
   // Repli pushState conservé via le listener `popstate` plus bas (R9).
   const navigate = useNavigate();
@@ -1179,7 +1182,7 @@ export const App: React.FC = () => {
       {developerPageOpen && <DeveloperPage onClose={() => setDeveloperPageOpen(false)} />}
       <VersionBadge />
       <ApiStatusPill />
-      {activeWorkshop === 'spark' && <SparkIntroGate />}
+      {activeWorkshop === 'spark' && <SparkIntroGate onComplete={() => setSparkIntroDone(true)} />}
 
       {pageTitleIntro && (
         <PageTitleIntro

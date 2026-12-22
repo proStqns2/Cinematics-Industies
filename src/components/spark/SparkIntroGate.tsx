@@ -43,7 +43,7 @@ function shouldPlayIntro(): boolean {
   }
 }
 
-export const SparkIntroGate: React.FC = () => {
+export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComplete }) => {
   const [phase, setPhase] = useState<IntroPhase>(() => (shouldPlayIntro() ? 'gate' : 'done'));
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [poster, setPoster] = useState<string>('');
@@ -58,6 +58,17 @@ export const SparkIntroGate: React.FC = () => {
   const fallbackTimerRef = useRef<number | null>(null);
   const gateButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Notifie App une seule fois quand la séquence est terminée (ou jamais jouée) :
+  // /spark enchaîne Doom -> titre « SI-Spark Studio » -> page (entrée SI-Spark unique).
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const notifiedRef = useRef(false);
+  useEffect(() => {
+    if (phase !== 'done' || notifiedRef.current) return;
+    notifiedRef.current = true;
+    onCompleteRef.current?.();
+  }, [phase]);
 
   const clearFallback = useCallback(() => {
     if (fallbackTimerRef.current !== null) {
@@ -260,7 +271,7 @@ export const SparkIntroGate: React.FC = () => {
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Introduction vidéo SI-Spark — Dr Doom"
+      aria-label="Introduction vidéo — Dr Doom"
       onKeyDown={handleFocusTrap}
       className={`fixed inset-0 z-[200] flex items-center justify-center bg-black ${phase === 'fading' ? 'pointer-events-none' : ''}`}
       style={{ transition: 'opacity 720ms ease', opacity: phase === 'fading' ? 0 : 1 }}
@@ -283,7 +294,7 @@ export const SparkIntroGate: React.FC = () => {
         reduced ? (
           <div className="relative z-10 mx-4 w-full max-w-lg rounded-3xl border border-white/15 bg-[#070b0a]/85 px-8 py-10 text-center shadow-[0_30px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-amber-100/80">
-              SI-SPARK · LATVERIA ENGINE
+              LATVERIA ENGINE · INTRODUCTION
             </p>
             <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               Version statique
@@ -295,7 +306,7 @@ export const SparkIntroGate: React.FC = () => {
             {poster && (
               <img
                 src={poster}
-                alt="Aperçu statique de l’introduction SI-Spark"
+                alt="Aperçu statique de l’introduction"
                 className="mx-auto mt-5 max-h-48 rounded-2xl border border-white/15 object-cover"
               />
             )}
@@ -318,7 +329,7 @@ export const SparkIntroGate: React.FC = () => {
         ) : (
           <div className="relative z-10 mx-4 w-full max-w-lg rounded-3xl border border-white/15 bg-[#070b0a]/85 px-8 py-10 text-center shadow-[0_30px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-amber-100/80">
-              SI-SPARK · LATVERIA ENGINE
+              LATVERIA ENGINE · INTRODUCTION
             </p>
             <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               Introduction — Dr Doom
