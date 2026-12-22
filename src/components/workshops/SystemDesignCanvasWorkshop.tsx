@@ -4,7 +4,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Box, Download, Layers3, Plus, Save, Trash2 } from 'lucide-react';
 import type { GeminiConfig, MechaProject } from '../../types/mecha';
 import type { SystemDesignBlueprint } from '../../types/systemDesign';
-import { createEmptySystemDesignBlueprint, SystemDesignVisualStudio } from '../system-design/SystemDesignVisualStudio';
+import { createEmptySystemDesignBlueprint, createStarterSystemDesignBlueprint, SystemDesignVisualStudio } from '../system-design/SystemDesignVisualStudio';
 import { SystemDesignLive3D } from '../system-design/SystemDesignLive3D';
 
 const STORAGE_KEY = 'mecha_core_sd_canvas_v2';
@@ -29,7 +29,8 @@ function readWorkspace(): SystemDesignBlueprint {
   } catch {
     // A new empty canvas is safer than displaying a broken or example project.
   }
-  return createEmptySystemDesignBlueprint();
+  // Premier chargement (aucun canvas sauvegardé) : exemple 5 blocs, pas un écran vide.
+  return createStarterSystemDesignBlueprint();
 }
 
 export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProps> = ({ onToast }) => {
@@ -105,6 +106,15 @@ export const SystemDesignCanvasWorkshop: React.FC<SystemDesignCanvasWorkshopProp
             </span>
           </div>
           <p className="mt-0.5 text-xs text-white/45">{view === '2d' ? 'Ajoutez des composants, déplacez-les et reliez-les.' : 'Vue 3D générée à partir des blocs et connexions de votre canvas.'}</p>
+          {blueprint.nodes.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setBlueprint(createStarterSystemDesignBlueprint())}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-1.5 text-xs font-medium text-cyan-100 transition hover:bg-cyan-400/20"
+            >
+              <Layers3 size={13} /> Charger l’exemple d’architecture (5 blocs)
+            </button>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <div className="inline-flex items-center rounded-lg border border-white/10 bg-black/20 p-0.5" role="group" aria-label="Vue du système">

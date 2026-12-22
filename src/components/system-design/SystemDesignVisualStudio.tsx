@@ -244,6 +244,45 @@ export function createEmptySystemDesignBlueprint(name = 'Nouvelle architecture')
   };
 }
 
+/**
+ * Exemple initialisé (5 blocs réels du stack SI-STUDIO) — évite l'écran
+ * « 0 blocs » au premier chargement. Le bouton « Nouveau » reste vierge.
+ */
+export function createStarterSystemDesignBlueprint(): SystemDesignBlueprint {
+  const base = createBlankSystemDesignBlueprint('Architecture SI-STUDIO · démonstration');
+  const nodes: SDNode[] = [
+    { id: 'sd-st-web', kind: 'client', label: 'Web App (SPA)', tech: 'React / Vite', role: 'Interface client navigateur', x: 70, y: 150, width: 185, height: 82, capMode: 'Edge', replicas: 2 },
+    { id: 'sd-st-gw', kind: 'gateway', label: 'API Gateway', tech: 'Express 5 · /api/v1', role: 'Routage, rate-limit, BYOK', x: 330, y: 150, width: 185, height: 82, capMode: 'Stateless', replicas: 2 },
+    { id: 'sd-st-svc', kind: 'service', label: 'Moteur SI-STUDIO', tech: 'Node.js · solveurs', role: 'Cinématique, SysML, CSG manifold', x: 590, y: 60, width: 185, height: 82, capMode: 'Stateless', replicas: 2 },
+    { id: 'sd-st-llm', kind: 'service', label: 'Routeur LLM', tech: '/api/v1/llm/route', role: 'Smart-router multi-fournisseurs', x: 590, y: 250, width: 185, height: 82, capMode: 'Stateless', replicas: 2 },
+    { id: 'sd-st-db', kind: 'sql_db', label: 'Projets & snapshots', tech: 'Files JSON persistées', role: 'Persistance projets & canvas', x: 850, y: 150, width: 185, height: 82, capMode: 'CP', replicas: 1 },
+  ];
+  const edges: SDEdge[] = [
+    { id: 'sd-st-e1', from: 'sd-st-web', to: 'sd-st-gw', protocol: 'HTTPS', flowKind: 'write', label: 'REST + WS', encrypted: true },
+    { id: 'sd-st-e2', from: 'sd-st-gw', to: 'sd-st-svc', protocol: 'HTTPS', flowKind: 'read', label: '/api/v1', encrypted: true },
+    { id: 'sd-st-e3', from: 'sd-st-gw', to: 'sd-st-llm', protocol: 'HTTPS', flowKind: 'async', label: '/llm/route', encrypted: true },
+    { id: 'sd-st-e4', from: 'sd-st-svc', to: 'sd-st-db', protocol: 'SQL', flowKind: 'write', label: 'snapshots' },
+  ];
+  return {
+    ...base,
+    subtitle: 'Exemple 5 blocs prêt à explorer — remplacez ou étendez-le',
+    nodes,
+    edges,
+    flows: [
+      {
+        id: 'sd-st-f1',
+        name: 'Génération Spark',
+        kind: 'write',
+        steps: [
+          { nodeId: 'sd-st-web', title: 'Prompt Forge', detail: 'Saisie utilisateur' },
+          { nodeId: 'sd-st-gw', title: 'Routage', detail: 'rate-limit + validation Zod' },
+          { nodeId: 'sd-st-llm', title: 'Inférence', detail: 'provider disponible (auto)' },
+        ],
+      },
+    ],
+  };
+}
+
 export function createBlankSystemDesignBlueprint(name = 'Mon Architecture System Design'): SystemDesignBlueprint {
   return {
     id: `sd-custom-${Date.now().toString(36)}`,
