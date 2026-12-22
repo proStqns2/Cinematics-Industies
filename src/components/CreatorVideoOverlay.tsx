@@ -38,6 +38,11 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/**
+ * Lecteur vidéo créateur (Iron Man 1111 / Dr. Doom 2222) PLEIN ÉCRAN bord à bord.
+ * Barre haute et contrôles flottants au-dessus de la vidéo (object-cover) ;
+ * échelle z-index : z-intro (500) — au-dessus du chrome (pills), sous le gate (600).
+ */
 export const CreatorVideoOverlay: React.FC<CreatorVideoOverlayProps> = ({ character, source, onClose }) => {
   const theme = THEME[character];
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -106,85 +111,92 @@ export const CreatorVideoOverlay: React.FC<CreatorVideoOverlayProps> = ({ charac
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex flex-col bg-black/92 backdrop-blur-md"
+      className="fixed inset-0 z-intro bg-black"
       role="dialog"
       aria-modal="true"
       aria-label={`Lecteur vidéo ${theme.label}`}
     >
-      <div className={`flex items-center justify-between gap-3 border-b ${theme.bar} bg-black/40 px-4 py-3`}>
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs text-white/85 backdrop-blur transition hover:border-white/50 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" /> Retour à la carte
-        </button>
-        <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${theme.badge}`}>
-          {theme.label}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fermer le lecteur"
-          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs text-white/85 backdrop-blur transition hover:border-white/50 hover:text-white"
-        >
-          <X className="h-4 w-4" /> Fermer
-        </button>
-      </div>
+      {/* ── Vidéo PLEIN ÉCRAN bord à bord (object-cover, zéro marge, zéro padding) ── */}
+      {source.type === 'direct' && effectiveUrl && (
+        <video
+          ref={videoRef}
+          className="absolute inset-0 h-full w-full object-cover bg-black"
+          src={effectiveUrl}
+          poster={theme.poster}
+          muted={muted}
+          playsInline
+          controls={false}
+          onClick={togglePlay}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onTimeUpdate={handleTimeUpdate}
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onError={handleDirectError}
+          onEnded={onClose}
+        />
+      )}
 
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-4 sm:p-8">
-        {source.type === 'none' && (
+      {source.type === 'drive' && (
+        <iframe
+          title={`Vidéo ${theme.label}`}
+          src={source.embedUrl}
+          className="absolute inset-0 h-full w-full border-0"
+          allow="autoplay; fullscreen"
+          allowFullScreen
+        />
+      )}
+
+      {source.type === 'none' && (
+        <div className="absolute inset-0 flex items-center justify-center p-6">
           <div className="max-w-md rounded-2xl border border-white/15 bg-white/5 px-6 py-8 text-center">
             <p className="text-sm font-semibold text-white/90">
               Vidéo {character === 'ironman' ? '1111' : '2222'} à configurer
             </p>
             <p className="mt-2 text-xs leading-6 text-white/60">
               Renseignez la variable d'environnement{' '}
-              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[11px] text-amber-200">{theme.codeVar}</code>{' '}
+              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[11px] text-amber-200">{theme.codeVar}</code>
               (.env local ou Vercel) avec le lien Google Drive ou le .mp4 direct, puis relancez le déploiement.
             </p>
           </div>
-        )}
+        </div>
+      )}
 
-        {source.type === 'direct' && effectiveUrl && (
-          <video
-            ref={videoRef}
-            className="max-h-full w-auto max-w-full rounded-xl bg-black"
-            src={effectiveUrl}
-            poster={theme.poster}
-            muted={muted}
-            playsInline
-            controls={false}
-            onClick={togglePlay}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onTimeUpdate={handleTimeUpdate}
-            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-            onError={handleDirectError}
-            onEnded={onClose}
-          />
-        )}
+      {/* ── Voiles de lisibilité haut/bas (pointer-events-none : la vidéo reste cliquable) ── */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/85 via-black/35 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
 
-        {source.type === 'drive' && (
-          <iframe
-            title={`Vidéo ${theme.label}`}
-            src={source.embedUrl}
-            className="h-full w-full rounded-xl border-0"
-            allow="autoplay; fullscreen"
-            allowFullScreen
-          />
-        )}
+      {/* ── Barre haute flottante OVERLAY ── */}
+      <div className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b ${theme.bar} bg-gradient-to-b from-black/75 to-transparent px-4 py-3`}>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3 py-1.5 text-xs text-white/85 backdrop-blur transition hover:border-white/50 hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" /> Retour à la carte
+        </button>
+        <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] backdrop-blur ${theme.badge}`}>
+          {theme.label}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fermer le lecteur"
+          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3 py-1.5 text-xs text-white/85 backdrop-blur transition hover:border-white/50 hover:text-white"
+        >
+          <X className="h-4 w-4" /> Fermer
+        </button>
       </div>
 
       {source.type === 'direct' && isSharedFallback && (
-        <div className={`flex items-center gap-2 border-t ${theme.bar} bg-black/30 px-4 py-2 text-[11px] text-white/55`}>
+        <div className={`absolute inset-x-0 bottom-16 z-10 flex items-center justify-center gap-2 border-y ${theme.bar} bg-black/55 px-4 py-1.5 text-center text-[11px] text-white/60 backdrop-blur`}>
           <Info className="h-3.5 w-3.5 shrink-0" />
           Cinématique partagée (MMM). Configurez <code className="rounded bg-black/40 px-1 text-amber-200">{theme.codeVar}</code> pour la vidéo dédiée 1111 / 2222.
         </div>
       )}
 
+      {/* ── Contrôles flottants bas OVERLAY ── */}
       {source.type === 'direct' && (
-        <div className={`flex items-center gap-3 border-t ${theme.bar} bg-black/40 px-4 py-3`}>
+        <div className={`absolute inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t ${theme.bar} bg-black/55 px-4 py-3 backdrop-blur-md`}>
           <button
             type="button"
             onClick={togglePlay}

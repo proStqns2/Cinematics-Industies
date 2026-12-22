@@ -259,7 +259,7 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
       <button
         type="button"
         onClick={replay}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)] z-[120] rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)] z-chrome rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300"
       >
         Revoir l’intro
       </button>
@@ -273,7 +273,7 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
       aria-modal="true"
       aria-label="Introduction vidéo — Dr Doom"
       onKeyDown={handleFocusTrap}
-      className={`fixed inset-0 z-[200] flex items-center justify-center bg-black ${phase === 'fading' ? 'pointer-events-none' : ''}`}
+      className={`fixed inset-0 z-gate flex items-center justify-center bg-black ${phase === 'fading' ? 'pointer-events-none' : ''}`}
       style={{ transition: 'opacity 720ms ease', opacity: phase === 'fading' ? 0 : 1 }}
     >
       {poster && (
@@ -371,7 +371,7 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
               autoPlay
               muted={muted}
               playsInline
-              className="absolute inset-0 h-full w-full bg-black object-contain object-center"
+              className="absolute inset-0 h-full w-full bg-black object-cover object-center"
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 v.playbackRate = 1.08;

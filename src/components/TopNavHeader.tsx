@@ -160,7 +160,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 shrink-0 border-b backdrop-blur-md transition-colors duration-300 no-print ${
+      className={`sticky top-0 z-sticky shrink-0 border-b backdrop-blur-md transition-colors duration-300 no-print ${
         isDoomActive
           ? 'border-[#D4AF37]/20 bg-[#020a06]/65 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
           : 'top-nav-glass border-slate-800/80'
@@ -841,7 +841,7 @@ const DropdownPanel: React.FC<{
     animate={{ opacity: 1, y: 0, scale: 1 }}
     exit={{ opacity: 0, y: 6, scale: 0.98 }}
     transition={{ duration: 0.15, ease: 'easeOut' }}
-    className={`absolute left-0 top-full z-50 mt-2 ${widthClass} rounded-xl border p-2 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.92)] backdrop-blur-xl ${
+    className={`absolute left-0 top-full z-chrome mt-2 ${widthClass} rounded-xl border p-2 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.92)] backdrop-blur-xl ${
       doom
         ? 'border-[#303943] bg-[#0B0F13]/98'
         : 'border-slate-700/80 bg-[#07101f]/98'

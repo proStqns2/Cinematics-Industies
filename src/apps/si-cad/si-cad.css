@@ -231,7 +231,7 @@
 .sicad-ai-assembly-summary span { padding-top: 4px; border-top: 1px solid #ffffff12; color: #c6d4da; font-size: 8px; line-height: 1.5; }
 .sicad-build-assembly { display: flex; width: calc(100% - 22px); min-height: 37px; align-items: center; justify-content: center; gap: 7px; margin: 6px 11px 9px; border: 1px solid #6ad59e; border-radius: 6px; color: #071b12; background: linear-gradient(135deg, #7be7ad, #45c986); font: 700 10px Inter, sans-serif; cursor: pointer; }
 .sicad-build-assembly:hover { filter: brightness(1.08); }
-.sicad-key-dialog { position: fixed; z-index: 200; inset: 50% auto auto 50%; width: min(520px, calc(100vw - 28px)); max-height: 85vh; overflow: auto; transform: translate(-50%, -50%); padding: 16px; border: 1px solid #425b52; border-radius: 10px; color: #e8f0ed; background: #111a1b; box-shadow: 0 22px 80px #000d; }
+.sicad-key-dialog { position: fixed; z-index: var(--z-modal); inset: 50% auto auto 50%; width: min(520px, calc(100vw - 28px)); max-height: 85vh; overflow: auto; transform: translate(-50%, -50%); padding: 16px; border: 1px solid #425b52; border-radius: 10px; color: #e8f0ed; background: #111a1b; box-shadow: 0 22px 80px #000d; }
 .sicad-key-dialog::backdrop { background: #000b; backdrop-filter: blur(4px); }
 .sicad-key-dialog-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .sicad-key-dialog-head > div { display: grid; gap: 5px; }

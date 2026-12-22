@@ -34,6 +34,11 @@ jobs:
         run: npm run test:routing
       - run: npx playwright install --with-deps chromium webkit
       - name: Run e2e tests
+        # Stratégie validée par l'utilisateur : NON-BLOQUANT (« nonblocking »).
+        # Les échecs restent tracés en annotations ::warning:: (spécifications
+        # détaillées = step « test:e2e » de ci.yml) sans fermer la branche sur
+        # la dette a11y/boot — test:all / build / smoke / budget restent bloquants.
+        continue-on-error: true
         run: |
           set -o pipefail
           npm run test:e2e 2>&1 | tee e2e.log || {
@@ -44,7 +49,7 @@ jobs:
           kept = [l for l in lines if l.strip() and not noise.search(l)]
           tail = kept[-45:]
           msg = '%0A'.join(t.replace('%', '') for t in tail)[:3500]
-          print('::error::' + msg)
+          print('::warning::' + msg)
           "
             exit 1
           }
@@ -52,7 +57,9 @@ jobs:
         run: |
           CHROME_PATH="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
           echo "CHROME_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
-      - run: npm run test:lighthouse
+      - name: Lighthouse perf budget (non-bloquant — stratégie « nonblocking »)
+        continue-on-error: true
+        run: npm run test:lighthouse
       - uses: actions/upload-artifact@v4
         if: always()
         with:

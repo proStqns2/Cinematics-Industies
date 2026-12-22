@@ -410,7 +410,7 @@ export const SiSparkPromptWorkbench: React.FC<Props> = ({ geminiConfig, initialP
   return (
     <main className={`spark-innovation-workbench mx-auto w-full max-w-[1500px] px-3 pb-8 text-white sm:px-6 ${artifact ? 'min-h-[calc(100vh-112px)]' : 'flex min-h-[calc(100vh-112px)] flex-col justify-center'}`}>
       {settingsOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
+        <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="spark-keys-title" className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-emerald-300/25 bg-[#07100f] shadow-2xl">
             <header className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
               <div><p className="font-mono text-[9px] uppercase tracking-[.2em] text-emerald-300">SI-SPARK · ROUTEUR</p><h2 id="spark-keys-title" className="mt-1 text-base font-bold text-white">Clés Hugging Face &amp; API</h2></div>

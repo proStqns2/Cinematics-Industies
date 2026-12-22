@@ -63,7 +63,7 @@ export function GuideSpotlightButton() {
         <Crosshair className="h-3.5 w-3.5" strokeWidth={1.35} />
       </button>
       {open && (
-        <div className="absolute right-0 top-9 z-[70] w-72 rounded-2xl border border-slate-800 bg-slate-950/95 p-3 shadow-2xl backdrop-blur">
+        <div className="absolute right-0 top-9 z-overlay w-72 rounded-2xl border border-slate-800 bg-slate-950/95 p-3 shadow-2xl backdrop-blur">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-cyan-300">
               Repères guidés · {anchors.length}/{GUIDE_ANCHORS.length} câblés

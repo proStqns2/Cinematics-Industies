@@ -690,7 +690,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
         )}
         {!minimal && <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#070d1b]/90 px-3 py-1 font-mono text-[9.5px] text-slate-300 backdrop-blur"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /><span>{blueprint.nodes.length} nœuds · {blueprint.edges.length} flux</span><span className="text-slate-600">|</span><span className="text-cyan-300">Glissez une poignée ● → ● pour relier</span></div>}
         {minimal && blueprint.nodes.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center px-8 text-center">
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-8 text-center">
             <div className="max-w-sm rounded-2xl border border-white/[.08] bg-[#242529]/85 px-7 py-6 shadow-2xl backdrop-blur-sm">
               <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-white/60"><Plus size={20} /></div>
               <h2 className="text-sm font-semibold text-white/90">Votre canvas est vide</h2>
