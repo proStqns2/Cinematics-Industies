@@ -5,7 +5,7 @@
  * GET  /api/hf-text-to-3d  -> état de configuration (clés présentes ?)
  * POST /api/hf-text-to-3d  -> { prompt, model? } -> appelle le worker GPU ou l'Inference API HF
  */
-export const config = { runtime: 'nodejs20.x' };
+export const config = { runtime: 'nodejs' };
 
 const HF_TOKEN = () => (process.env.HF_TOKEN || '').trim();
 const WORKER_URL = () => (process.env.HF_GPU_WORKER_URL || '').trim();

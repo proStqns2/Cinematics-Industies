@@ -9,7 +9,7 @@
   "description": "MECHA-CORE // SysML Studio — Atelier multimodal d'analyse cinématique ISO 3952 et d'ingénierie système SysML v1.6 orchestré par Gemini",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
-    "build": "node --max-old-space-size=1900 ./node_modules/typescript/bin/tsc -b && node --max-old-space-size=1900 ./node_modules/vite/bin/vite.js build",
+    "build": "node --max-old-space-size=3000 ./node_modules/typescript/bin/tsc -b && node --max-old-space-size=3000 ./node_modules/vite/bin/vite.js build",
     "postbuild": "node scripts/check-initial-bundle-budget.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "server": "node src/server/expressServer.mjs",

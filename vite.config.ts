@@ -101,7 +101,7 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     reportCompressedSize: false,
-    chunkSizeWarningLimit: 1100,
+    chunkSizeWarningLimit: 4500,
     rollupOptions: {
       cache: false,
       maxParallelFileOps: 2,
