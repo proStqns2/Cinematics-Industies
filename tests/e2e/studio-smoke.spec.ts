@@ -30,8 +30,8 @@ test.describe('Studio routes — browser smoke, accessibility, and evidence scre
       await expect(page.locator('body')).not.toBeEmpty();
       await page.waitForTimeout(1_250);
       if (route.path === '/') {
-        const throne = page.locator('picture img[fetchpriority="high"]');
-        await expect(throne).toHaveAttribute('width', '1920');
+        const throne = page.locator('img[fetchpriority="high"]').first();
+        await expect(throne).toHaveAttribute('width', '1174');
         await expect.poll(() => throne.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
       }
 

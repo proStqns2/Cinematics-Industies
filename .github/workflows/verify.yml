@@ -18,7 +18,13 @@ jobs:
           node-version: ${{ inputs.node-version }}
           cache: npm
       - run: npm ci
-      - run: npm run test:all
+      - name: Run tests
+        run: |
+          set -o pipefail
+          npm run test:all 2>&1 | tee test-all.log || {
+            grep -E 'not ok [0-9]+ - ' test-all.log | head -40 | while IFS= read -r l; do printf '::error::%s\n' "$l"; done
+            exit 1
+          }
       - run: npm run build
       - name: Post-build smoke test (served SPA + API canary)
         run: npm run test:smoke
@@ -27,7 +33,13 @@ jobs:
       - name: Route registry unit test (P2-d extraction)
         run: npm run test:routing
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - name: Run e2e tests
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee e2e.log || {
+            grep -E '^\s+[0-9]+\)|Error:|failed' e2e.log | head -60 | while IFS= read -r l; do printf '::error::%s\n' "$l"; done
+            exit 1
+          }
       - name: Select the Playwright Chromium binary for Lighthouse
         run: |
           CHROME_PATH="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"

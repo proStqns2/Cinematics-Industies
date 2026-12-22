@@ -25,6 +25,8 @@ export function HomeHeroV2({ onNavigate, onStartBlankBuilder }: HomeHeroV2Props)
         aria-hidden="true"
         fetchPriority="high"
         decoding="async"
+        width={1174}
+        height={670}
         className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
         style={{ filter: 'saturate(1.06) contrast(1.04) brightness(1.04)' }}
       />
