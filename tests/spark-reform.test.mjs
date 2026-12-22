@@ -125,3 +125,25 @@ test('Simulation de flow : lecteur, highlights et scénario de démonstration br
   // Le scénario de démonstration porte ses edgeId (fallback arête source→cible sinon)
   assert.ok(vis.includes("edgeId: 'sd-st-e1'") && vis.includes("edgeId: 'sd-st-e3'"), 'starter : edgeId sur les étapes');
 });
+
+test('Pipeline ISO 3952 : lecture animée des 7 étapes (highlight + scroll + compteur)', () => {
+  const pipe = read('src/spark/KinematicAnalysisPipeline.tsx');
+  // État + avance 1,6 s/étape, arrêt en 7
+  assert.ok(pipe.includes('const [activeStep, setActiveStep] = useState(1)'), 'état activeStep');
+  assert.ok(pipe.includes('setActiveStep((s) => Math.min(7, s + 1))'), 'avance bornée à 7');
+  assert.ok(pipe.includes('if (activeStep >= 7) {\n      setPlaying(false);'), 'arrêt en fin de course');
+  // Scroll de la carte active en vue
+  assert.ok(pipe.includes('scrollIntoView({ behavior: \'smooth\', block: \'center\' })'), 'scroll auto de l\'étape active');
+  // Ancrage par carte + carte active en surbrillance
+  assert.ok(pipe.includes('id={`ka-step-${step.n}`}'), 'id d\'ancrage par StepCard');
+  assert.ok(pipe.includes('border-emerald-400/55 bg-[#03120b]/90'), 'carte active surbrillée');
+  // Les 7 cartes branchées
+  const wired = pipe.match(/active=\{activeStep === \d\}/g) || [];
+  assert.ok(wired.length === 7, `7 cartes branchées (trouvé ${wired.length})`);
+  // Bouton lecture + pause + compteur dans l'en-tête
+  assert.ok(pipe.includes('onClick={togglePlay}'), 'bouton play/pause présent');
+  assert.ok(pipe.includes("Pause className=\"h-3.5 w-3.5\""), 'icône Pause (shim lucide)');
+  assert.ok(pipe.includes('{activeStep}/7'), 'compteur n/7');
+  const shim = read('src/lib/lucide-react-direct.ts');
+  assert.ok(shim.includes('as Pause'), 'shim : Pause exporté');
+});

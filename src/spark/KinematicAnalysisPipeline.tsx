@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Camera,
@@ -6,6 +6,7 @@ import {
   GitBranch,
   Layers,
   ListChecks,
+  Pause,
   Play,
   Share2,
   Spline,
@@ -216,7 +217,7 @@ function StepCard({
   active?: boolean;
 }) {
   return (
-    <li className="relative pl-12">
+    <li id={`ka-step-${step.n}`} className="relative pl-12">
       <span
         className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-bold ${
           active ? 'border-emerald-300 bg-emerald-400/20 text-emerald-200' : 'border-emerald-400/30 bg-[#04140e]/80 text-emerald-300/80'
@@ -228,7 +229,13 @@ function StepCard({
       {step.n < 7 && (
         <span className="absolute left-4 top-9 h-[calc(100%+8px)] w-px bg-gradient-to-b from-emerald-400/40 to-transparent" aria-hidden="true" />
       )}
-      <div className="rounded-2xl border border-white/[0.07] bg-[#03120b]/55 p-4 backdrop-blur">
+      <div
+        className={`rounded-2xl border p-4 backdrop-blur transition ${
+          active
+            ? 'border-emerald-400/55 bg-[#03120b]/90 shadow-[0_0_28px_-8px_rgba(52,211,153,0.55)]'
+            : 'border-white/[0.07] bg-[#03120b]/55'
+        }`}
+      >
         <div className="flex items-center gap-2">
           {step.n === 1 && <Target className="h-3.5 w-3.5 text-cyan-300" />}
           {step.n === 2 && <Layers className="h-3.5 w-3.5 text-cyan-300" />}
@@ -251,6 +258,32 @@ function StepCard({
 export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNotify }: KinematicAnalysisPipelineProps) {
   const [vision, setVision] = useState<VisionState>({ status: 'idle' });
   const fileRef = useRef<HTMLInputElement>(null);
+  // ── Lecture animée des 7 étapes (ISO 3952) ──
+  const [activeStep, setActiveStep] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (activeStep >= 7) {
+      setPlaying(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setActiveStep((s) => Math.min(7, s + 1)), 1600);
+    return () => window.clearTimeout(timer);
+  }, [playing, activeStep]);
+  useEffect(() => {
+    if (!playing) return;
+    document
+      .getElementById(`ka-step-${activeStep}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeStep, playing]);
+  const togglePlay = () => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (activeStep >= 7) setActiveStep(1);
+    setPlaying(true);
+  };
 
   const simplifications = useMemo(() => computeSimplifications(project.joints), [project.joints]);
   const axesUsed = useMemo(() => Array.from(new Set(project.joints.map((j) => j.axis))).join(', ') || '—', [project.joints]);
@@ -339,6 +372,21 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
             <Camera className="h-3.5 w-3.5" />
             {vision.status === 'loading' ? 'Analyse…' : 'Analyser une image'}
           </button>
+          <button
+            type="button"
+            onClick={togglePlay}
+            aria-pressed={playing}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-400/20"
+          >
+            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {playing ? 'Pause' : activeStep >= 7 ? 'Rejouer' : 'Parcourir les 7 étapes'}
+          </button>
+          <span
+            aria-live="polite"
+            className="min-w-[34px] rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-center font-mono text-[10px] font-bold text-emerald-300"
+          >
+            {activeStep}/7
+          </span>
         </div>
       </div>
 
@@ -358,7 +406,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
 
       <ol className="space-y-3">
         {/* Étape 1 — repère & rôle */}
-        <StepCard step={STEPS[0]} active>
+        <StepCard step={STEPS[0]} active={activeStep === 1}>
           <div className="grid gap-2 text-[11px] sm:grid-cols-3">
             <div className="rounded-lg bg-black/25 p-2">
               <span className="font-mono text-[9px] uppercase tracking-wider text-slate-500">Rôle</span>
@@ -379,7 +427,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 2 — classes d'équivalence */}
-        <StepCard step={STEPS[1]}>
+        <StepCard step={STEPS[1]} active={activeStep === 2}>
           <ul className="flex flex-wrap gap-2">
             {project.solids.map((s: SolidClass) => (
               <li
@@ -401,7 +449,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 3 — contacts & liaisons */}
-        <StepCard step={STEPS[2]}>
+        <StepCard step={STEPS[2]} active={activeStep === 3}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[10.5px]">
               <thead>
@@ -438,7 +486,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 4 — graphe des liaisons */}
-        <StepCard step={STEPS[3]}>
+        <StepCard step={STEPS[3]} active={activeStep === 4}>
           <svg viewBox="0 0 720 340" className="w-full rounded-xl border border-white/[0.06] bg-black/30" role="img" aria-label="Graphe des liaisons">
             {project.joints.map((j) => {
               const a = project.solids.find((s) => s.id === j.solid1);
@@ -476,7 +524,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 5 — simplification */}
-        <StepCard step={STEPS[4]}>
+        <StepCard step={STEPS[4]} active={activeStep === 5}>
           <ul className="space-y-1.5">
             {simplifications.map((f, i) => (
               <li key={i} className="flex items-start gap-2 text-[11px] leading-5 text-slate-300">
@@ -488,7 +536,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 6 — schéma cinématique */}
-        <StepCard step={STEPS[5]}>
+        <StepCard step={STEPS[5]} active={activeStep === 6}>
           <svg viewBox="0 0 720 380" className="w-full rounded-xl border border-white/[0.06] bg-black/30" role="img" aria-label="Schéma cinématique normalisé">
             {/* grille de repère */}
             <defs>
@@ -528,7 +576,7 @@ export function KinematicAnalysisPipeline({ project, analysis, onAnimate, onNoti
         </StepCard>
 
         {/* Étape 7 — vérification & simulation */}
-        <StepCard step={STEPS[6]}>
+        <StepCard step={STEPS[6]} active={activeStep === 7}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { k: 'm (mobilité)', v: String(analysis.m) },
