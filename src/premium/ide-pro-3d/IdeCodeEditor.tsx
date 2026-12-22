@@ -2,6 +2,8 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { Code2, Search, Sparkles, X } from 'lucide-react';
 import { LatticeLoader } from '../../components/ui/LatticeLoader';
 import type { IdeDiagnostic } from './ideProSchema';
+// Monaco LOCAL (npm) : configure loader + workers AVANT le premier rendu.
+import './monacoLocal';
 
 const LazyMonaco = lazy(() => import('@monaco-editor/react'));
 
