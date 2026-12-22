@@ -12,13 +12,13 @@ interface PageTitleIntroProps {
  * Jouée une seule fois par page/session. Respecte prefers-reduced-motion (version statique courte).
  * Durée 1,6–2,2 s puis transition vers le contenu (Règle : intro de page de l'ancien modèle).
  */
-const TITLES: Record<string, { eyebrow: string; title: string; sub: string }> = {
+const TITLES: Record<string, { eyebrow: string; title: string; sub: string; logo?: string }> = {
   'si-cad': { eyebrow: 'SI-CAD · MODÉLISATION PARAMÉTRIQUE', title: 'ISI CAD', sub: 'Solides CSG · inspection Three.js · IDE Pro 3D' },
   'sysml-advanced': { eyebrow: 'INGÉNIERIE SYSTÈME', title: 'SysML Advanced', sub: 'Sept vues · matrice de traçabilité · copilot IA' },
   'kinematics': { eyebrow: 'MÉCANIQUE DU SOLIDE', title: 'Cinématique', sub: 'Liaisons · torseurs · solveurs de mobilité m et h' },
   'system-design': { eyebrow: 'ARCHITECTURE SYSTÈME', title: 'System Design', sub: 'Canevas 2D React Flow · inspection 3D WebGL' },
   'modeling': { eyebrow: 'ADVANCED MODELING · PRO', title: 'Advanced Modeling', sub: 'CSG · SimLab · IDE 3D · Arduino' },
-  'spark': { eyebrow: 'SYNTHÈSE MULTIMODALE', title: 'SI-Spark Studio', sub: 'Texte + croquis → schémas ISO, SysML, architecture' },
+  'spark': { eyebrow: 'SYNTHÈSE MULTIMODALE', title: 'SI-Spark Studio', sub: 'Texte + croquis → schémas ISO, SysML, architecture', logo: '/images/spark-logo.png' },
   'workspace': { eyebrow: 'HUB PROJET', title: 'Workspace', sub: 'Projets · pipelines · collaboration live' },
   'ingestion': { eyebrow: 'INGESTION', title: 'Ingestion Studio', sub: 'Données · datasets · connecteurs' },
   'freecad-tech': { eyebrow: 'FREECADE', title: 'FreeCad Tech', sub: 'Conception paramétrique assistée' },
@@ -57,7 +57,7 @@ export function PageTitleIntro({ workshopId, dismissKey, onDone }: PageTitleIntr
       role="dialog"
       aria-label={`Introduction — ${meta.title}`}
       onClick={finish}
-      className={`fixed inset-0 z-intro flex items-center justify-center bg-[#050810] ${leaving ? 'pointer-events-none' : 'cursor-pointer'}`}
+      className={`fixed inset-0 z-intro flex items-center justify-center overflow-hidden bg-[#050810] ${leaving ? 'pointer-events-none' : 'cursor-pointer'}`}
       style={{ transition: 'opacity 440ms ease', opacity: leaving ? 0 : 1 }}
     >
       <style>{`
@@ -67,7 +67,16 @@ export function PageTitleIntro({ workshopId, dismissKey, onDone }: PageTitleIntr
         @keyframes ptiGrid { from { opacity: 0.05; } to { opacity: 0.16; } }
       `}</style>
       <TechnicalBackdrop />
-      <div className="relative z-10 flex flex-col items-center px-6 text-center">
+      <div className="relative z-10 flex max-h-full flex-col items-center overflow-y-auto px-6 pb-6 text-center">
+        {meta.logo && (
+          <img
+            src={meta.logo}
+            alt=""
+            aria-hidden="true"
+            className="mb-5 h-28 w-28 select-none object-contain drop-shadow-[0_0_34px_rgba(0,229,255,0.35)] sm:h-36 sm:w-36"
+            style={{ animation: 'ptiFadeUp 600ms ease-out both' }}
+          />
+        )}
         <p className="font-mono text-[10px] uppercase tracking-[0.5em] text-cyan-200/80" style={{ animation: 'ptiFadeUp 700ms ease-out both' }}>
           {meta.eyebrow}
         </p>

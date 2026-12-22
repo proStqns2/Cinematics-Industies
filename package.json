@@ -46,7 +46,7 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:bundle": "node scripts/bundle-report.mjs",
     "test:routing": "node --experimental-strip-types --test tests/workspaceRouting.test.ts",
-    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:netlify-adapter && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops && npm run test:gltf-validator && npm run test:guide-anchors && npm run test:z-index && npm run test:sicad-manifold",
+    "test:all": "npm run test:express && npm run test:v8 && npm run test:v10 && npm run test:v12-step1 && npm run test:v12-sysml && npm run test:home-navigation && npm run test:si-spark-phase1 && npm run test:netlify-adapter && npm run test:developer-intro && npm run test:sysml-advanced && npm run test:si-cad && npm run test:si-simlab && npm run test:si-systems && npm run test:mecascan && npm run test:multiwork && npm run test:ops && npm run test:gltf-validator && npm run test:guide-anchors && npm run test:z-index && npm run test:sicad-manifold && npm run test:spark-reform",
     "test:e2e": "playwright test",
     "test:e2e:chromium": "playwright test --project=chromium",
     "test:e2e:webkit": "playwright test --project=webkit",
@@ -57,7 +57,8 @@
     "deps:check": "depcruise src --config .dependency-cruiser.cjs --output-type err",
     "test:guide-anchors": "node --test tests/guide-anchors.test.mjs",
     "test:z-index": "node --test tests/z-index-scale.test.mjs",
-    "test:sicad-manifold": "node --test tests/sicad-manifold.test.mjs"
+    "test:sicad-manifold": "node --test tests/sicad-manifold.test.mjs",
+    "test:spark-reform": "node --test tests/spark-reform.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",

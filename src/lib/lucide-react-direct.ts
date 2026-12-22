@@ -3,6 +3,9 @@
  * The upstream barrel eagerly exposes >1,500 icon modules and inflates Rollup's graph.
  */
 export { default as Activity } from 'lucide-react/dist/esm/icons/activity.js';
+export { default as ListChecks } from 'lucide-react/dist/esm/icons/list-checks.js';
+export { default as Spline } from 'lucide-react/dist/esm/icons/spline.js';
+export { default as Target } from 'lucide-react/dist/esm/icons/target.js';
 export { default as AlertCircle } from 'lucide-react/dist/esm/icons/circle-alert.js';
 export { default as AlertOctagon } from 'lucide-react/dist/esm/icons/octagon-alert.js';
 export { default as AlertTriangle } from 'lucide-react/dist/esm/icons/triangle-alert.js';

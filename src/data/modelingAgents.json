@@ -1,0 +1,1010 @@
+{
+ "generatedFrom": {
+  "n8n": "github.com/enescingoz/awesome-n8n-templates (280+ templates communautaires)",
+  "freeLlm": "github.com/mnfst/awesome-free-llm-apis (CC0-1.0)",
+  "newflow": "github.com/TocharianOU/newflow (fork n8n agent-first — contexte, sans extraction de code)",
+  "extractedAt": "2026-12-19"
+ },
+ "n8nAgentTemplates": [
+  {
+   "name": "Automate Sales Meeting Prep with AI & APIFY Sent To WhatsApp",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 61,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "gmail",
+    "googleCalendar"
+   ]
+  },
+  {
+   "name": "Docsify example",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 60,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "convertToFile",
+    "executeCommand",
+    "extractFromFile",
+    "html"
+   ]
+  },
+  {
+   "name": "RAG & GenAI App With WordPress Content",
+   "category": "WordPress",
+   "tags": [],
+   "nodeCount": 53,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "filter"
+   ]
+  },
+  {
+   "name": "AI Data Extraction with Dynamic Prompts and Airtable",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 51,
+   "nodeTypes": [
+    "airtable",
+    "chainLlm",
+    "code",
+    "extractFromFile",
+    "filter",
+    "httpRequest"
+   ]
+  },
+  {
+   "name": "BambooHR AI-Powered Company Policies and Benefits Chatbot",
+   "category": "HR_and_Recruitment",
+   "tags": [],
+   "nodeCount": 50,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "bambooHr",
+    "chainLlm",
+    "chatTrigger",
+    "documentDefaultDataLoader"
+   ]
+  },
+  {
+   "name": "🤖🧑‍💻 AI Agent for Top n8n Creators Leaderboard Reporting",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 49,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chainLlm",
+    "convertToFile",
+    "executeWorkflowTrigger",
+    "gmail"
+   ]
+  },
+  {
+   "name": "Hacker News to Video Template - AlexK1919",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "{'id': '04PL2irdWYmF2Dg3', 'name': 'RunwayML', 'createdAt': '2024-11-15T05:55:30.783Z', 'updatedAt': '2024-11-15T05:55:30.783Z'}",
+    "{'id': 'yrY6updwSCXMsT0z', 'name': 'Video', 'createdAt': '2024-11-15T05:55:34.333Z', 'updatedAt': '2024-11-15T05:55:34.333Z'}",
+    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}",
+    "{'id': 'lvPj9rYRsKOHCi4J', 'name': 'Creatomate', 'createdAt': '2024-11-19T15:59:16.134Z', 'updatedAt': '2024-11-19T15:59:16.134Z'}",
+    "{'id': '9LXACqpQLNtrM6or', 'name': 'Leonardo', 'createdAt': '2024-11-19T15:59:21.368Z', 'updatedAt': '2024-11-19T15:59:21.368Z'}"
+   ],
+   "nodeCount": 48,
+   "nodeTypes": [
+    "agent",
+    "dropbox",
+    "googleDrive",
+    "hackerNews",
+    "httpRequest",
+    "if"
+   ]
+  },
+  {
+   "name": "[2/3] Set up medoids (2 types) for anomaly detection (crops dataset)",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "{'id': 'spMntyrlE9ydvWFA', 'name': 'anomaly-detection', 'createdAt': '2024-12-08T22:05:15.945Z', 'updatedAt': '2024-12-09T12:50:19.287Z'}"
+   ],
+   "nodeCount": 48,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "manualTrigger",
+    "merge",
+    "set",
+    "splitOut"
+   ]
+  },
+  {
+   "name": "Qualify WhatsApp leads with an AI agent on the Meta Cloud API with handoff and follow-ups",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 47,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "noOp",
+    "respondToWebhook"
+   ]
+  },
+  {
+   "name": "AI Data Extraction with Dynamic Prompts and Baserow",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 45,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "extractFromFile",
+    "filter",
+    "httpRequest",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "AI Logo Sheet Extractor to Airtable",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 44,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "crypto",
+    "formTrigger",
+    "html"
+   ]
+  },
+  {
+   "name": "Generate Instagram Content from Top Trends with AI Image Generation",
+   "category": "Instagram_Twitter_Social_Media",
+   "tags": [],
+   "nodeCount": 44,
+   "nodeTypes": [
+    "code",
+    "facebookGraphApi",
+    "httpRequest",
+    "if",
+    "merge",
+    "openAi"
+   ]
+  },
+  {
+   "name": "🔥📈🤖 AI Agent for n8n Creators Leaderboard - Find Popular Workflows",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 43,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "convertToFile",
+    "executeWorkflowTrigger",
+    "filter"
+   ]
+  },
+  {
+   "name": "AI Agent to chat with Airtable and analyze data",
+   "category": "Airtable",
+   "tags": [],
+   "nodeCount": 41,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "airtable",
+    "chatTrigger",
+    "executeWorkflowTrigger",
+    "httpRequest"
+   ]
+  },
+  {
+   "name": "AI-powered WooCommerce Support-Agent",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 40,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "code",
+    "dhl",
+    "executeWorkflowTrigger"
+   ]
+  },
+  {
+   "name": "Conversational Interviews with AI Agents and n8n Forms",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 40,
+   "nodeTypes": [
+    "agent",
+    "crypto",
+    "form",
+    "formTrigger",
+    "googleSheets",
+    "html"
+   ]
+  },
+  {
+   "name": "AI-Powered Candidate Shortlisting Automation for ERPNext",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "agent",
+    "code",
+    "erpNext",
+    "extractFromFile",
+    "httpRequest",
+    "if"
+   ]
+  },
+  {
+   "name": "Advanced AI Demo (Presented at AI Developers #14 meetup)",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "agent",
+    "chainRetrievalQa",
+    "chatTrigger",
+    "code",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi"
+   ]
+  },
+  {
+   "name": "Content to 9:16 Aspect Image Generator v1",
+   "category": "OpenAI_and_LLMs",
+   "tags": [
+    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}",
+    "{'id': '04PL2irdWYmF2Dg3', 'name': 'RunwayML', 'createdAt': '2024-11-15T05:55:30.783Z', 'updatedAt': '2024-11-15T05:55:30.783Z'}",
+    "{'id': 'yrY6updwSCXMsT0z', 'name': 'Video', 'createdAt': '2024-11-15T05:55:34.333Z', 'updatedAt': '2024-11-15T05:55:34.333Z'}",
+    "{'id': 'lvPj9rYRsKOHCi4J', 'name': 'Creatomate', 'createdAt': '2024-11-19T15:59:16.134Z', 'updatedAt': '2024-11-19T15:59:16.134Z'}",
+    "{'id': '9LXACqpQLNtrM6or', 'name': 'Leonardo', 'createdAt': '2024-11-19T15:59:21.368Z', 'updatedAt': '2024-11-19T15:59:21.368Z'}",
+    "{'id': '2DYOnQD6moK2E2VF', 'name': 'App 2', 'createdAt': '2024-12-19T04:43:15.771Z', 'updatedAt': '2024-12-19T04:43:15.771Z'}"
+   ],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "airtable",
+    "filter",
+    "httpRequest",
+    "limit",
+    "manualTrigger",
+    "openAi"
+   ]
+  },
+  {
+   "name": "🤖 Telegram Messaging Agent for Text/Audio/Images",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 39,
+   "nodeTypes": [
+    "convertToFile",
+    "extractFromFile",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "openAi"
+   ]
+  },
+  {
+   "name": "Autonomous AI crawler",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "filter",
+    "html",
+    "httpRequest",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Build a Tax Code Assistant with Qdrant, Mistral.ai and OpenAI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "compression",
+    "documentDefaultDataLoader",
+    "embeddingsMistralCloud",
+    "executeWorkflowTrigger"
+   ]
+  },
+  {
+   "name": "Spot Workplace Discrimination Patterns with AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [
+    "{'id': '76EYz9X3GU4PtgSS', 'name': 'human_resources', 'createdAt': '2025-01-30T18:52:17.614Z', 'updatedAt': '2025-01-30T18:52:17.614Z'}",
+    "{'id': 'ey2Mx4vNaV8cKvao', 'name': 'openai', 'createdAt': '2024-12-23T07:10:13.400Z', 'updatedAt': '2024-12-23T07:10:13.400Z'}"
+   ],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "html",
+    "httpRequest",
+    "informationExtractor",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "mails2notion V2",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 38,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "filter",
+    "gmail",
+    "gmailTrigger"
+   ]
+  },
+  {
+   "name": "Write a WordPress post with AI (starting from a few keywords)",
+   "category": "WordPress",
+   "tags": [],
+   "nodeCount": 37,
+   "nodeTypes": [
+    "code",
+    "formTrigger",
+    "httpRequest",
+    "if",
+    "merge",
+    "openAi"
+   ]
+  },
+  {
+   "name": "Auto Categorise Outlook Emails with AI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "filter",
+    "if",
+    "lmChatOllama",
+    "manualTrigger",
+    "markdown"
+   ]
+  },
+  {
+   "name": "Automate Customer Support Issue Resolution using AI Text Classifier",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "if"
+   ]
+  },
+  {
+   "name": "Enrich FAQ sections on your website pages at scale with AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "googleDrive",
+    "googleSheets"
+   ]
+  },
+  {
+   "name": "HR Job Posting and Evaluation with AI",
+   "category": "HR_and_Recruitment",
+   "tags": [
+    "{'id': '9ZApRtWeNXlymyQ6', 'name': 'HR', 'createdAt': '2025-01-08T08:47:43.054Z', 'updatedAt': '2025-01-08T08:47:43.054Z'}"
+   ],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "airtableTool",
+    "emailSend",
+    "extractFromFile",
+    "form"
+   ]
+  },
+  {
+   "name": "Handling Appointment Leads and Follow-up With Twilio, Cal.com and AI",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "chainLlm",
+    "lmChatOpenAi",
+    "outputParserAutofixing",
+    "outputParserStructured"
+   ]
+  },
+  {
+   "name": "News Extraction",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 36,
+   "nodeTypes": [
+    "code",
+    "html",
+    "httpRequest",
+    "itemLists",
+    "merge",
+    "nocoDb"
+   ]
+  },
+  {
+   "name": "Proxmox AI Agent with n8n and Generative AI Integration",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 35,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "code",
+    "gmailTrigger",
+    "httpRequest",
+    "if"
+   ]
+  },
+  {
+   "name": "Respond to WhatsApp Messages with AI Like a Pro!",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 35,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "memoryBufferWindow",
+    "set"
+   ]
+  },
+  {
+   "name": "OpenAI Assistant for Hubspot Chat",
+   "category": "Airtable",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "airtable",
+    "code",
+    "httpRequest",
+    "if",
+    "openAi",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "RAG on living data",
+   "category": "Notion",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "limit",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Score inbound leads with AI, reply by SMS or WhatsApp, book calendar slots and alert sales",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "code",
+    "errorTrigger",
+    "httpRequest",
+    "if",
+    "set",
+    "stickyNote"
+   ]
+  },
+  {
+   "name": "Visual Regression Testing with Apify and AI Vision Model",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 34,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "filter",
+    "googleDrive",
+    "googleSheets",
+    "httpRequest"
+   ]
+  },
+  {
+   "name": "AI Agent To Chat With Files In Supabase Storage",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 33,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile"
+   ]
+  },
+  {
+   "name": "AI-Generated Summary Block for WordPress Posts - with OpenAI, WordPress, Google Sheets & Slack",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "dateTime",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "Auto-Tag Blog Posts in WordPress with AI",
+   "category": "WordPress",
+   "tags": [
+    "{'id': 'ijuVOmJpw5mCrzQX', 'name': 'marketing', 'createdAt': '2025-01-28T16:42:03.029Z', 'updatedAt': '2025-01-28T16:42:03.029Z'}"
+   ],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "code",
+    "executeWorkflow",
+    "executeWorkflowTrigger",
+    "filter"
+   ]
+  },
+  {
+   "name": "Email Subscription Service with n8n Forms, Airtable and AI",
+   "category": "Forms_and_Surveys",
+   "tags": [],
+   "nodeCount": 32,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "code",
+    "editImage",
+    "executeWorkflow",
+    "executeWorkflowTrigger"
+   ]
+  },
+  {
+   "name": "AI-Powered Information Monitoring with OpenAI, Google Sheets, Jina AI and Slack",
+   "category": "Slack",
+   "tags": [],
+   "nodeCount": 31,
+   "nodeTypes": [
+    "chainLlm",
+    "code",
+    "googleSheets",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Effortless Email Management with AI",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 31,
+   "nodeTypes": [
+    "agent",
+    "chainSummarization",
+    "documentDefaultDataLoader",
+    "emailReadImap",
+    "emailSend",
+    "embeddingsOpenAi"
+   ]
+  },
+  {
+   "name": "AI Agent to chat with you Search Console Data, using OpenAI and Postgres",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 30,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryPostgresChat"
+   ]
+  },
+  {
+   "name": "Build a Financial Documents Assistant using Qdrant and Mistral.ai",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "chainRetrievalQa",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsMistralCloud",
+    "httpRequest",
+    "if"
+   ]
+  },
+  {
+   "name": "Enrich Property Inventory Survey with Image Recognition and AI Agent",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "if",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Extract insights & analyse YouTube comments via AI Agent chat",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "executeWorkflowTrigger",
+    "httpRequest",
+    "lmChatOpenAi",
+    "memoryPostgresChat"
+   ]
+  },
+  {
+   "name": "Generate SQL queries from schema only - AI-powered",
+   "category": "Database_and_Storage",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "chatTrigger",
+    "convertToFile",
+    "extractFromFile",
+    "if",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "NeurochainAI Basic API Integration",
+   "category": "Telegram",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "code",
+    "httpRequest",
+    "stickyNote",
+    "switch",
+    "telegram",
+    "telegramTrigger"
+   ]
+  },
+  {
+   "name": "Vision-Based AI Agent Scraper - with Google Sheets, ScrapingBee, and Gemini",
+   "category": "Google_Drive_and_Google_Sheets",
+   "tags": [],
+   "nodeCount": 29,
+   "nodeTypes": [
+    "agent",
+    "executeWorkflowTrigger",
+    "googleSheets",
+    "httpRequest",
+    "lmChatGoogleGemini",
+    "manualTrigger"
+   ]
+  },
+  {
+   "name": "Actioning Your Meeting Next Steps using Transcripts and AI",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 28,
+   "nodeTypes": [
+    "agent",
+    "executeWorkflowTrigger",
+    "extractFromFile",
+    "googleCalendar",
+    "googleDrive",
+    "httpRequest"
+   ]
+  },
+  {
+   "name": "Building Your First WhatsApp Chatbot",
+   "category": "WhatsApp",
+   "tags": [],
+   "nodeCount": 28,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile",
+    "httpRequest",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "Microsoft Outlook AI Email Assistant",
+   "category": "Gmail_and_Email_Automation",
+   "tags": [],
+   "nodeCount": 28,
+   "nodeTypes": [
+    "agent",
+    "airtable",
+    "if",
+    "lmChatOpenAi",
+    "manualTrigger",
+    "markdown"
+   ]
+  },
+  {
+   "name": "Automate Blog Creation in Brand Voice with AI",
+   "category": "WordPress",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "html",
+    "httpRequest",
+    "informationExtractor",
+    "limit"
+   ]
+  },
+  {
+   "name": "Building RAG Chatbot for Movie Recommendations with Qdrant and Open AI",
+   "category": "AI_Research_RAG_and_Data_Analysis",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "agent",
+    "aggregate",
+    "chatTrigger",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "executeWorkflowTrigger"
+   ]
+  },
+  {
+   "name": "HR & IT Helpdesk Chatbot with Audio Transcription",
+   "category": "HR_and_Recruitment",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "agent",
+    "documentDefaultDataLoader",
+    "embeddingsOpenAi",
+    "extractFromFile",
+    "httpRequest",
+    "lmChatOpenAi"
+   ]
+  },
+  {
+   "name": "OpenAI-model-examples",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 27,
+   "nodeTypes": [
+    "code",
+    "html",
+    "httpRequest",
+    "manualTrigger",
+    "openAi",
+    "readBinaryFiles"
+   ]
+  },
+  {
+   "name": "Email AI Auto-responder. Summerize and send email",
+   "category": "OpenAI_and_LLMs",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "agent",
+    "chainLlm",
+    "chainSummarization",
+    "documentDefaultDataLoader",
+    "emailReadImap",
+    "emailSend"
+   ]
+  },
+  {
+   "name": "Invoice data extraction with LlamaParse and OpenAI",
+   "category": "PDF_and_Document_Processing",
+   "tags": [],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "aggregate",
+    "chainLlm",
+    "gmail",
+    "gmailTrigger",
+    "googleSheets",
+    "httpRequest"
+   ]
+  },
+  {
+   "name": "Printify Automation - Update Title and Description - AlexK1919",
+   "category": "Other_Integrations_and_Use_Cases",
+   "tags": [
+    "{'id': 'NBHymnfw5EIluMXO', 'name': 'Printify', 'createdAt': '2024-11-27T18:26:34.584Z', 'updatedAt': '2024-11-27T18:26:34.584Z'}",
+    "{'id': 'QsH2EXuw2e7YCv0K', 'name': 'OpenAI', 'createdAt': '2024-11-15T04:05:20.872Z', 'updatedAt': '2024-11-15T04:05:20.872Z'}"
+   ],
+   "nodeCount": 26,
+   "nodeTypes": [
+    "code",
+    "googleSheets",
+    "googleSheetsTrigger",
+    "httpRequest",
+    "if",
+    "manualTrigger"
+   ]
+  }
+ ],
+ "freeLlmApis": [
+  {
+   "name": "Aion Labs",
+   "url": "https://www.aionlabs.ai/app/api-keys/",
+   "baseUrl": "https://api.aionlabs.ai/v1",
+   "description": "Permanent free tier. API access requires verifying a payment card, which is never charged. 15 RPM, 20K tokens/day. Specialized for roleplay and storytelling.",
+   "category": "provider_api"
+  },
+  {
+   "name": "Cohere",
+   "url": "https://dashboard.cohere.com/api-keys",
+   "baseUrl": "https://api.cohere.com/v2",
+   "description": "Free \"Trial\" API key, no credit card. 1,000 API calls/month. Non-commercial use only.",
+   "category": "provider_api"
+  },
+  {
+   "name": "Google Gemini",
+   "url": "https://aistudio.google.com/app/apikey",
+   "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+   "description": "Free tier, no credit card. Free-tier prompts may be used by Google to improve products.",
+   "category": "provider_api"
+  },
+  {
+   "name": "Z AI (Zhipu AI)",
+   "url": "https://open.bigmodel.cn/usercenter/apikeys",
+   "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+   "description": "Permanent free models, no credit card required.",
+   "category": "provider_api"
+  },
+  {
+   "name": "AxForge",
+   "url": "https://console.axforge.ai/",
+   "baseUrl": "https://api.axforge.ai/v1",
+   "description": "Permanent free tier: 3M tokens every 30 days, shared across models, after a card check (nothing charged). Open models hosted in the EU (Stockholm, Sweden). OpenAI SDK-compatible.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "CLōD",
+   "url": "https://app.clod.io",
+   "baseUrl": "https://api.clod.io/v1",
+   "description": "Permanent free tier, no credit card: 50 requests and 200K tokens per day, shared across the free text models. Open models hosted on CLōD's own infrastructure. OpenAI SDK-compatible.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Cloudflare Workers AI",
+   "url": "https://dash.cloudflare.com/profile/api-tokens",
+   "baseUrl": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run",
+   "description": "10,000 Neurons/day free, no credit card required. 60+ models available on the free tier.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Gonka Broker",
+   "url": "https://app.gonkabroker.com/signup",
+   "baseUrl": "https://proxy.gonkabroker.com/v1",
+   "description": "Permanent free tier, no credit card required; phone verification required. ~1M tokens/month (shared, varies by model), resets monthly. Model lineup rotates with network governance — live list at /v1/models.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Groq",
+   "url": "https://console.groq.com/keys",
+   "baseUrl": "https://api.groq.com/openai/v1",
+   "description": "Free tier, no credit card. Ultra-fast LPU inference.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Inpherio",
+   "url": "https://inpherio.co.uk/register",
+   "baseUrl": "https://inpherio.co.uk/v1",
+   "description": "Permanent free tier, no credit card: an account with a verified email and two-factor sign-in (2FA) can call the models marked Free*, up to 25 free calls a day across them. A UK marketplace where independent hosts serve o",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Kilo Code",
+   "url": "https://app.kilo.ai/profile",
+   "baseUrl": "https://api.kilo.ai/api/gateway",
+   "description": "Free models with no credit card and no API key required. `kilo-auto/free` auto-router dynamically routes to models in the free pool.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "LLM7.io",
+   "url": "https://token.llm7.io",
+   "baseUrl": "https://api.llm7.io/v1",
+   "description": "API gateway whose `turbo` models answer with no key and no account. LLM7 no longer documents this free access or its limits, so it can end without notice.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "ModelScope",
+   "url": "https://modelscope.cn/my/myaccesstoken",
+   "baseUrl": "https://api-inference.modelscope.cn/v1",
+   "description": "Free API-Inference for registered users. Requires Alibaba Cloud account binding + real-name verification.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "NVIDIA NIM",
+   "url": "https://build.nvidia.com/explore/discover",
+   "baseUrl": "https://integrate.api.nvidia.com/v1",
+   "description": "Free with NVIDIA Developer Program membership. 100+ models. Rate-limited per model.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "OpenRouter",
+   "url": "https://openrouter.ai/keys",
+   "baseUrl": "https://openrouter.ai/api/v1",
+   "description": "17 free models (marked with `:free` suffix). OpenAI SDK-compatible.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "OVHcloud AI Endpoints",
+   "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "baseUrl": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "description": "Free anonymous tier (no API key, no signup): 2 RPM per IP per model. 20+ open-weight models hosted in EU. OpenAI SDK-compatible.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Runcrate",
+   "url": "https://www.runcrate.ai/dashboard/api-keys",
+   "baseUrl": "https://api.runcrate.ai/v1",
+   "description": "Free usage on five open models with a GitHub sign-in, no credit card required (the no-card free usage applies to GitHub sign-ins only; a Google sign-up needs a card on file). One allowance per GitHub account at least 30 ",
+   "category": "inference_provider"
+  },
+  {
+   "name": "SiliconFlow",
+   "url": "https://cloud.siliconflow.cn/account/ak",
+   "baseUrl": "https://api.siliconflow.cn/v1",
+   "description": "Permanently free models, no credit card required. Identity verification required. 100+ models in the catalog, most of them paid.",
+   "category": "inference_provider"
+  },
+  {
+   "name": "Vaaya",
+   "url": "https://vaaya.ai/free-llm-api/key",
+   "baseUrl": "https://vaaya.ai/api/llm/v1",
+   "description": "Permanent free tier, no credit card. 200,000 tokens/day and 30 RPM per account on open-weight models, plus 1,000,000 embedding tokens/day. Sign-up needs a GitHub account at least 90 days old.",
+   "category": "inference_provider"
+  }
+ ]
+}

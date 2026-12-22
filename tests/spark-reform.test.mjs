@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+/**
+ * Réforme SI-Spark (session 2026-12-19) :
+ *  - intro plein écran avec le NOUVEAU logo (logo.png fourni) ;
+ *  - pipeline d'analyse 7 étapes ISO 3952 branché dans la Forge ;
+ *  - sous-page Modeling Agents (n8n templates + APIs gratuites) dans System Design ;
+ *  - extraction open source tracée (attribution dans le JSON).
+ */
+const ROOT = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('nouveau logo SI-Spark embarqué et utilisé par l’intro plein écran', () => {
+  const logo = path.join(ROOT, 'public/images/spark-logo.png');
+  assert.ok(fs.existsSync(logo), 'public/images/spark-logo.png doit exister');
+  const magic = fs.readFileSync(logo).subarray(0, 8);
+  assert.deepEqual([...magic], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'logo = PNG valide');
+
+  const intro = read('src/components/PageTitleIntro.tsx');
+  assert.match(intro, /logo: '\/images\/spark-logo\.png'/, 'entry spark référence le logo');
+  assert.match(intro, /fixed inset-0 z-intro/, 'intro plein écran (fixed inset-0)');
+  assert.match(intro, /overflow-hidden/, 'intro sans débordement');
+  assert.match(intro, /meta\.logo/, 'le logo est rendu dans l’intro');
+
+  const workshop = read('src/components/workshops/CinematicsSparkWorkshop.tsx');
+  assert.ok(
+    (workshop.match(/\/images\/spark-logo\.png/g) ?? []).length >= 2,
+    'le workshop affiche le nouveau logo aux 2 emplacements d’identité'
+  );
+});
+
+test('pipeline d’analyse 7 étapes : composant réel + endpoint vision', () => {
+  const pipeline = read('src/spark/KinematicAnalysisPipeline.tsx');
+  const stepTitles = [
+    'Analyse du rôle & repère',
+    'Classes d’équivalence cinématique',
+    'Contacts & liaisons normalisées',
+    'Graphe des liaisons',
+    'Simplification (schéma minimal)',
+    'Schéma cinématique',
+    'Vérification & simulation',
+  ];
+  for (const t of stepTitles) assert.ok(pipeline.includes(t), `étape manquante : ${t}`);
+  assert.match(pipeline, /vision-to-schema/, 'analyse d’image via endpoint serveur');
+  assert.match(pipeline, /computeSimplifications/, 'simplification série/parallèle réelle');
+  assert.match(pipeline, /analysis\.(m|h|Ic|gamma)/, 'vérification = solveur de mobilité réel');
+  assert.match(pipeline, /Lancer la simulation/, 'étape 7 déclenche l’animation');
+
+  const workshop = read('src/components/workshops/CinematicsSparkWorkshop.tsx');
+  assert.match(workshop, /\| 'analyse'/, 'mode analyse dans SparkStudioMode');
+  assert.match(workshop, /Analyse ISO 7 Étapes/, 'entrée de navigation présente');
+  assert.match(workshop, /studioMode === 'analyse'/, 'branche de rendu câblée');
+  assert.match(workshop, /LazyKinematicAnalysisPipeline/, 'composant lazy importé');
+});
+
+test('sous-page Modeling Agents : données extraites + panneau câblé', () => {
+  const data = JSON.parse(read('src/data/modelingAgents.json'));
+  assert.ok(data.n8nAgentTemplates.length >= 40, `>=40 workflows n8n (got ${data.n8nAgentTemplates.length})`);
+  assert.ok(data.freeLlmApis.length >= 15, `>=15 APIs gratuites (got ${data.freeLlmApis.length})`);
+  assert.match(data.generatedFrom.n8n, /awesome-n8n-templates/, 'attribution n8n');
+  assert.match(data.generatedFrom.freeLlm, /awesome-free-llm-apis/, 'attribution free-llm (CC0)');
+  assert.match(data.generatedFrom.newflow, /newflow/, 'contexte newflow tracé');
+  for (const t of data.n8nAgentTemplates) {
+    assert.ok(t.name && t.nodeCount > 0, `workflow incomplet : ${JSON.stringify(t).slice(0, 80)}`);
+  }
+
+  const panel = read('src/components/system-design/ModelingAgentsPanel.tsx');
+  assert.match(panel, /n8nAgentTemplates/, 'panneau lit les workflows');
+  assert.match(panel, /freeLlmApis/, 'panneau lit les APIs');
+  assert.match(panel, /aucun code copié/i, 'mention d’honnêteté d’extraction');
+
+  const vs = read('src/components/system-design/SystemDesignVisualStudio.tsx');
+  assert.match(vs, /ModelingAgentsPanel/, 'panneau importé');
+  assert.match(vs, /asideTab/, 'onglet palette/agents');
+  assert.match(vs, /addAgentNodeToCanvas/, 'ajout réel au canevas');
+});

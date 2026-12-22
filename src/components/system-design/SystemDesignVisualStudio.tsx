@@ -50,6 +50,8 @@ import type {
   SystemDesignBlueprint,
 } from '../../types/systemDesign';
 
+import { ModelingAgentsPanel } from './ModelingAgentsPanel';
+
 interface PaletteTemplate {
   key: string;
   category: 'edge' | 'network' | 'compute' | 'data' | 'async';
@@ -356,6 +358,7 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
   onNotify,
 }) => {
   const [cat, setCat] = useState<'all' | 'edge' | 'network' | 'compute' | 'data' | 'async'>('all');
+  const [asideTab, setAsideTab] = useState<'palette' | 'agents'>('palette');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -479,6 +482,20 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
     [blueprint.nodes, onChangeBlueprint]
   );
 
+  const addAgentNodeToCanvas = (info: { name: string; category: string; nodeCount: number; nodeTypes: string[] }) => {
+    addNodeFromTemplate({
+      key: `agent-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
+      category: 'compute',
+      kind: 'service',
+      label: info.name.length > 30 ? `${info.name.slice(0, 29)}…` : info.name,
+      tech: `n8n workflow · ${info.nodeCount} nœuds`,
+      role: `Agent ${info.category.replace(/_/g, ' ')}${info.nodeTypes.length ? ` · ${info.nodeTypes.slice(0, 2).join(', ')}` : ''}`,
+      capMode: 'Stateless',
+      replicas: 1,
+      color: '#A78BFA',
+    });
+  };
+
   const addNodeFromTemplate = (tpl: PaletteTemplate, pos?: { x: number; y: number }) => {
     const id = createCanvasId(`n-${tpl.key}`);
     const idx = blueprint.nodes.length;
@@ -546,9 +563,27 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
       {/* Standard full palette is retained for the advanced workshop. */}
       {!minimal && <aside className="flex w-60 shrink-0 flex-col border-r border-slate-800 bg-[#070d1b]">
         <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-            24 Composants IT
-          </span>
+          <div className="flex gap-1" role="tablist" aria-label="Panneau System Design">
+            {([
+              ['palette', 'Composants'],
+              ['agents', 'Modeling Agents'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={asideTab === id}
+                onClick={() => setAsideTab(id)}
+                className={`rounded-md px-1.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider transition ${
+                  asideTab === id
+                    ? 'border border-cyan-400/60 bg-cyan-500/20 text-white'
+                    : 'border border-transparent text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -574,6 +609,9 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
           </div>
         </div>
 
+        {asideTab === 'agents' && <ModelingAgentsPanel onAddAgentNode={addAgentNodeToCanvas} />}
+        {asideTab === 'palette' && (
+        <>
         {/* Category Filter */}
         <div className="grid grid-cols-3 gap-1 border-b border-slate-800 p-2 font-mono text-[9px]">
           {(
@@ -632,6 +670,8 @@ export const SystemDesignVisualStudio: React.FC<SystemDesignVisualStudioProps> =
             </button>
           ))}
         </div>
+        </>
+        )}
       </aside>}
 
       {/* Center React Flow Interactive Canvas */}
