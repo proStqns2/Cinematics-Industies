@@ -230,11 +230,19 @@ test('8. AAA Visual & Architectural markers present (Home, DOOM Spark, SysML v2/
   assert.ok(buttonsCss.includes('.si-button-primary') && buttonsCss.includes('.si-header-tools'));
   assert.ok(home.includes('Cinématique ISO 3952') && home.includes('SysML Studio + Copilot'));
   assert.ok(homeHero.includes('Ingénierie de précision.') && homeHero.includes('fetchPriority="high"'));
-  assert.ok(css.includes('--bg-void: #050A12') && css.includes('--surface-card: #09111E') && css.includes('--accent-cyan: #38BDF8'));
+  // Vague 7 : siTokens.css est la source unique de vérité ; index.css garde la
+  // couche de compatibilité. On asserte la PRÉSENCE des tokens (noms stables),
+  // pas des littéraux hex (les valeurs évoluent avec le design).
+  const siTokens = fs.readFileSync(path.join(ROOT, 'src/extensions/design-system/siTokens.css'), 'utf8');
+  assert.ok(css.includes('--bg-void:') && css.includes('--surface-card:') && css.includes('--accent-cyan:'));
+  assert.ok(siTokens.includes('--bg-void:') && siTokens.includes('--surface-card:') && siTokens.includes('--accent-cyan:'));
   assert.ok(!home.includes('NeuralMeshCanvas') && !homeHero.includes('framer-motion') && !homeHero.includes('cursorHud'));
-  assert.ok(doomBg.includes('fixed inset-0') && doomBg.includes('doom-godray-a'));
+  // Marqueurs stables du backdrop DOOM (les classes visuelles ont évolué).
+  assert.ok(doomBg.includes('DOOM_BG_ENABLED_KEY') && doomBg.includes('doom-shell'));
   assert.ok(spark.includes('DoomEmblem') && spark.includes('doom-vision-laser') && spark.includes('MECH_QUICK_CHIPS'));
   assert.ok(hub.includes('SysMLParametricCanvas') && hub.includes('autoLayoutWithElk') && hub.includes('exportProjectToSysMLv2') && hub.includes('LUCID_SYSML_SHAPES'));
   assert.ok(exp.includes('generateTechnicalPdfDossier'));
-  assert.ok(viteCfg.includes('vendor-elk') && viteCfg.includes('vendor-pdf-export') && viteCfg.includes('vendor-rapier'));
+  // Code splitting par domaine (les noms vendor-* ont été remplacés par
+  // domainManualChunks lors de la restructuration des chunks).
+  assert.ok(viteCfg.includes('domainManualChunks') && viteCfg.includes('manualChunks: domainManualChunks'));
 });

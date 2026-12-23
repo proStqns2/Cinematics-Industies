@@ -55,13 +55,23 @@ export default defineConfig({
     tailwindcss(),
     wasm(),
     // Rapport de poids du bundle (Section 7 — preuve) ; activé via VITE_BUNDLE_REPORT=1 pour ne pas ralentir le build de prod.
+    // Phase 1 : sortie double — treemap HTML (lecture) + raw-data JSON
+    // (consommé par scripts/bundle-top.mjs : top 20 modules, doublons).
     process.env.VITE_BUNDLE_REPORT
-      ? visualizer({
-          filename: 'dist/bundle-report.html',
-          gzipSize: true,
-          brotliSize: true,
-          template: 'treemap',
-        })
+      ? [
+          visualizer({
+            filename: 'dist/bundle-report.html',
+            gzipSize: true,
+            brotliSize: true,
+            template: 'treemap',
+          }),
+          visualizer({
+            filename: 'dist/bundle-stats.json',
+            gzipSize: true,
+            brotliSize: true,
+            template: 'raw-data',
+          }),
+        ]
       : undefined,
   ].filter(Boolean),
   resolve: {

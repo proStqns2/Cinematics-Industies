@@ -20,7 +20,7 @@
 - **Couche optionnelle Rust/Wasm & Elixir Phoenix (`repli local automatique`) :**
   - Crate Rust `wasm-bindgen` prêt à compiler (`wasm/si_cad_kernel/`) + pont navigateur (`src/premium/shared/wasmKernelBridge.ts`).
   - Adaptateur **Phoenix Channels v2** WebSocket (`src/live/phoenixLiveAdapter.ts`) avec bascule automatique sur `BroadcastChannel` multi-onglets.
-  - Sous-routeur Express 5 dédié (`src/server/routes/premiumCadIdeRouter.mjs`) monté sur `/api/v1` + suite **`npm run test:v10`**.
+  - Sous-routeur Express 5 dédié (`src/server/routes/premiumCadIdeRouter.mjs`) monté sur `/api/v1` + suite **`npm run test:si-cad-ide3d-api`**.
 
 ### SI-Spark Prompt → Résultat (refonte V14)
 - **Écran de création simplifié** : une barre de prompt, cible d’ingénierie, choix de modèle, pièces jointes PNG/JPG/WebP et aperçu intégré. Après génération, l’espace devient un workbench conversationnel 35/65 avec aperçu, données JSON, export, itération et action « Appliquer à l’Atelier ».
@@ -51,7 +51,7 @@
   - **Eraser Studio & LangGraph StateGraph Runner** (`src/components/system-design/EraserAndLangGraphStudio.tsx`) : vue split **`Document | Both | Canvas`** (exemple `Instagram Home Feed Load`, DSL bidirectionnel vers 2D/3D) + exécuteur visuel de graphe à états (`__start__ → ingest_brief → pick_database → design_topology → check_spof ⇄ patch_redundancy → compile_blueprint → __end__`) avec `Step`, `Run Graph`, checkpoint JSON et patch redondance `replicas >= 2`.
 - **Google Antigravity CLI + IDE Schémas par Code (`◈ Antigravity IDE` dans la console inférieure) :**
   - À côté de `▸ Muse CLI` : commande locale Windows PowerShell copiable (`irm https://antigravity.google/cli/install.ps1 | iex` — non exécutée dans le navigateur) + **IDE intégré 3 langages DSL** (`System Design DSL` compilé vers 2D/3D via `si:load-sd-blueprint`, `SysML v1.6 DSL` → Mermaid, `ISO 3952 DSL` → validation des 20 liaisons & mobilité/hyperstaticité).
-- **Suite de tests automatisés V8 (`npm run test:v8`) :** 13 tests couvrant les 8 étapes MBSE, rejet Zod, JSON IA invalide, clé absente, `401`, `429` rate limit, erreur réseau, SSRF, masquage de secrets et garde-fou `par`.
+- **Suite de tests automatisés V8 (`npm run test:llm-gateway`) :** 13 tests couvrant les 8 étapes MBSE, rejet Zod, JSON IA invalide, clé absente, `401`, `429` rate limit, erreur réseau, SSRF, masquage de secrets et garde-fou `par`.
 
 ### Nouveautés majeures V7
 - **Renommage officiel :** site renommé **`SI-Spark`**, page IA renommée **`Doom Spark` — `DOOM INTELLIGENCE LAB`** (signature `Développement de RYAD YAZIDI` conservée).
@@ -246,7 +246,7 @@ npm run api:express
 npm run typecheck
 
 # 5. Tests automatisés du noyau & du serveur HTTP Express 5 (12 tests)
-npm run test:express
+npm run test:server-api
 
 # 6. Vérification syntaxique de tous les sous-projets Nx
 npm run nx:check-all
@@ -271,7 +271,7 @@ npm run build
 
 - **Code source uniquement** (`.ts`, `.tsx`, `.mjs`, `.py`, `.rs`, `.sql`, `.css`, `.html`, hors `node_modules`/`dist`/lockfiles) : **82 671 lignes** réparties sur **153 fichiers** (vs 69 937 avant la réforme V6, soit **+12 734 lignes fonctionnelles réelles**, sans remplissage ni commentaires factices).
 - **Bundle principal Vite** : `index-*.js` optimisé à **609 kB** (en baisse de 24 % par rapport aux 800 kB V5 grâce au chunking fonctionnel et au lazy loading des ateliers).
-- **Tests Express 5 & solveurs** : **12 / 12 validés** (`npm run test:express`), `tsc -b --noEmit` à **0 erreur**, Nx `syntax-check` **4 / 4 validés**.
+- **Tests Express 5 & solveurs** : **12 / 12 validés** (`npm run test:server-api`), `tsc -b --noEmit` à **0 erreur**, Nx `syntax-check` **4 / 4 validés**.
 
 ---
 
