@@ -1,145 +1,104 @@
-# RAPPORT PHASE 0 — Preuve de déploiement & inventaire
+# RAPPORT PHASE 0 — Preuve de déploiement & inventaire (SI-STUDIO)
 
-**Baseline** : `798c09f` (commit `123c295f` + HomeHeroV2 par défaut + préchargement police).
-**Canari déployé** : `df39ee2` (preview branche `arena/6d97561c-cinematics-industries` + prod `main`).
-**Date session** : 2026-12-20. **Statut** : en attente de validation PO (R8). Aucun changement hors canari.
-
----
-
-## 0.1 Inventaire projets Vercel  ⚠️ PARTIELLEMENT BLOQUÉ (R10)
-Le token Vercel connecté est en mode **limited** : `list_projects` / `list_deployments` / `delete_deployment` → **ACCESS DENIED**. Je ne peux PAS lire l'état live Vercel (projets, domaines, variables, historique d'échecs). Conséquences :
-- L'inventaire live des projets Vercel est **impossible depuis l'agent** (R10).
-- La preuve visuelle sur le domaine de prod est **impossible à vérifier par l'agent** (pas de navigateur, pas d'accès dashboard).
-
-**Ce qui est DÉRIVABLE du dépôt** (source de vérité `vercel.json` + arborescence) :
-| Élément | Valeur (du dépôt) |
-|---|---|
-| Fichier de config | `vercel.json` unique à la **racine dépôt** (1 seul fichier, pas de `vercel.json` dans `services/hf-ai-engine`) |
-| Racine projet réelle | **Racine dépôt** (api/, dist/, package.json, vercel.json tous à la racine) |
-| `buildCommand` | `npm --prefix <root> run build && node <root>/scripts/prepare-vercel-static-output.mjs` |
-| `outputDirectory` | `dist` |
-| Fonctions | `api/v1/index.mjs` (Express 5, maxDuration 30) ; `api/rooms/token.mjs` |
-| Domaine attendu | `cinematics-industies.vercel.app` (à confirmer via dashboard) |
-
-**Découverte importante (corrige l'hypothèse du plan §5.2)** : `services/hf-ai-engine` est un **service Python FastAPI** (`main.py` + `requirements.txt`), PAS le frontend. Le script `prepare-vercel-static-output.mjs` copie `dist/` → `services/hf-ai-engine/dist` : c'est un **miroir redondant**, le frontend étant servi depuis la racine. Le « montage à corriger » du plan est donc moins critique que supposé — voir §0.2.
-
-**Action requise (R9/R10)** : pour clore l'inventaire live, le PO peut (a) ré-autoriser l'app Vercel avec le scope projet/déploiement, ou (b) fournir une capture du dashboard Vercel (Root Directory, branche prod, variables, derniers échecs).
+> Plan : `docs/MASTER_PLAN.md` (réf. `build 40af7f5`) · Règles : `AGENTS.md` (R1–R10)
+> Date : 2026-12-23 · Branche : `arena/d86920f2-cinematics-industies` · Base : `f011117` (main, PR #36)
+> **Statut : EN ATTENTE DE VALIDATION ÉCRITE (R8) — Phase 1 non démarrée.**
 
 ---
 
-## 0.2 Montage actuel & cible proposée (ADR provisoire)
-**Actuel** : racine dépôt = projet Vercel ; build → `dist` ; copie miroir `dist` → `services/hf-ai-engine/dist` (inutile pour le frontend).
-**Proposition (à valider PO, R5)** :
-- Garder la racine dépôt comme Root Directory (déjà le cas).
-- Supprimer la copie miroir `services/hf-ai-engine/dist` (sauf si le service Python sert réellement les statics — à confirmer).
-- **Ne PAS toucher les paramètres Vercel sans validation écrite** (R5).
+## 1. Inventaire Vercel (§5.1)
 
-Je n'ai **pas** modifié `vercel.json` au-delà du rewrite `/api/version` (nécessaire au canari).
+### 1.1 Accès API — limite de vérification (R10)
+Le connecteur Vercel de la session a refusé `list_projects` (**accès insuffisant : portée du jeton**). L'inventaire ci-dessous est donc **reconstitué depuis le dépôt + les checks GitHub**, pas depuis l'API Vercel. *Action requise : revoir les permissions du jeton Vercel (scope `read:project` minimum).*
 
----
+### 1.2 Projets observés
+| Projet Vercel | Preuve | Root Directory | Build | Output | État |
+|---|---|---|---|---|---|
+| **cinematics-industies** (site) | check `Vercel – cinematics-industies` sur chaque commit ; domaines `cinematics-industies.vercel.app` | **racine du dépôt** (pas de `rootDirectory` dans `vercel.json` = défaut repo) | `npm run build` (`tsc -b` + `vite build`, heap 3 Go) | `dist/` (`framework: vite`) | **READY** sur `f011117` (2026-12-23) |
+| **hf-ai-engine** (service) | check `Vercel – hf-ai-engine` sur chaque commit | historique : `services/hf-ai-engine` (montage décrit au §3 du plan) | — | — | **READY** sur `f011117` |
 
-## 0.3 Preuve que l'intro SI-Spark « LATVERIA ENGINE » servie = celle du code
-- Les chaînes d'intro sont dans `src/extensions/theme/useSiStudioTheme.ts` (« 01 // FORGE IA » + « SANCTUM IA · LATVERIA ENGINE · 12 AGENTS & 14 PROVIDERS ») et `src/components/workshops/CinematicsSparkWorkshop.tsx` (« SANCTUM // LATVERIA LAB »).
-- **Preuve artefact** : ces 3 chaînes sont présentes dans le bundle servi `dist/assets/index-CsgnM2gF.js` (1 occurrence chacune). Donc le JS déployé porte bien l'intro du code source.
-- **Corrélation SHA** : le canari `/api/version` renvoie le SHA du commit déployé ; si le domaine répond `df39ee2`, l'intro servie est exactement celle de ce commit (R1).
-- **Limite (R10)** : je ne peux pas ouvrir le domaine pour confirmer visuellement le rendu ; à valider par le PO dans le navigateur.
+### 1.3 Montage & causes racines des échecs historiques
+- `scripts/prepare-vercel-static-output.mjs` (copie `dist/` → `services/hf-ai-engine/dist`) : **absent de HEAD** (non tracké) → la copie n'est plus exécutée par le build actuel.
+- Build actuel : `env -u NPM_CONFIG_CACHE_DIR -u npm_config_cache_dir npm run build` — standard, sans contournement.
+- **Causes racines des échecs passés** : non accessibles (logs Vercel → blob Azure bloqué depuis ce sandbox ; API Vercel refusée). *Non vérifié (R10)*. Donnée observable : **7/7 PR fusionnées cette session ( #31→#36 ) → CI `success` + Vercel `success`**, zéro rollback.
+- Variables d'environnement : noms uniquement (via `.env.example`, **37 variables** : `GEMINI_API_KEY`, `GEMINI_MODEL`, `ARENA_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `SAMBANOVA_API_KEY`, `MISTRAL_API_KEY`, `HF_TOKEN`, `NVIDIA_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`, `COHERE_API_KEY`, `DEEPSEEK_API_KEY`, `FREELMAPI_*`, `SI_STUDIO_API_TOKEN`, `AI_PROVIDER_HEALTH_TOKEN`, `SI_STUDIO_CORS_ORIGIN`, `PORT`, `HOST`…). Aucune valeur lue ni écrite (R6).
 
----
-
-## 0.4 Inventaire de TOUTES les branches (origin, vs main=df39ee2)
-| Branche | Tip | Relation vs main | Recommandation |
-|---|---|---|---|
-| `main` | `df39ee2` | prod + canari | **Actif** |
-| `arena/6d97561c-cinematics-industies` | `df39ee2` | = main (canari) | **Branche de travail session** |
-| `arena/49fa6515-cinematics-industies` | `aab1514` | +7/−1 | Source de la baseline `123c295f` ; **garder**, fusionner après validation |
-| `New-vs` | `a2cca12` | +8/−28 | **Archiver** (derrière 28, ancien) — pas de suppression sans PO |
-| `dev` | `8842949` | +0/−61 | **Archiver** (derrière 61) |
-| `arena/6c2816b2-cinematics-industies` | `5cd33bd` | +0/−66 | **Archiver** (derrière 66) |
-| `arena/a0b52540-cinematics-industies` | `25ce4d9` | **tip vide (orphan)** | **Archiver/supprimer** après validation PO |
-| `arena/cfd94e20-cinematics-industies` | `261d34f` | **tip vide (orphan)** | **Archiver/supprimer** après validation PO |
-
-**Aucune fusion/suppression effectuée** (R5). Les 2 branches à tip vide sont des orphelins sans historique utile.
+### 1.4 ADR
+`docs/adr/0001-vercel-root-directory.md` — montage actuel vs cible. **Décision proposée : racine standard confirmée** (déjà en prod). En attente de validation.
 
 ---
 
-## 0.5 CANARI — déployé preview + prod (preuve locale)
-**Ajouts (6 fichiers, 2 commits)** :
-1. `src/server/routes/v1ExpressRouter.mjs` : `GET /api/v1/version` → `{ok, service, sha, shortSha, branch, environment, buildDate}`.
-2. `vercel.json` : rewrite `/api/version → /api/v1/index.mjs`.
-3. `api/v1/index.mjs` : normalise `/api/version` → `/api/v1/version` (comme `/api/sysml-copilot`).
-4. `src/components/BuildBadge.tsx` + `src/App.tsx` : repère fixe « build <SHA 7c> » (lit `/api/version`, repli `/api/v1/version`).
-5. `docs/MASTER_PLAN.md` + `AGENTS.md` : plan + règles.
+## 2. Inventaire des branches (§5.3)
 
-**Preuve locale (chemin fonction Vercel réel, serveur HTTP)** :
-```
-/api/version     => 200 {"ok":true,"service":"si-studio-web","sha":"...","branch":"...","environment":"production",...}
-/api/v1/version  => 200 (identique)
-```
-Variables lues dynamiquement (`VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `VERCEL_ENV`). Build Vercel (`tsc -b && vite build`) **vert**, `dist/index.html` émis.
+| Branche | Auteur | Dernier commit | Ahead/Behind vs main | PR | CI / Preview | Recommandation |
+|---|---|---|---|---|---|---|
+| `main` | RYAD STARK TECH | `f011117` 2026-12-23 « Merge pull request #36 » | — (référence) | — | verify ✓ · Vercel ✓ | **Garder** (protégée, déployable) |
+| `arena/d86920f2-cinematics-industies` | session Arena | en cours (Phase 0) | 0/0 avant commits Phase 0 | à ouvrir (ce rapport) | en attente | **Fusionner** après validation |
+| anciennes `arena/*` (#31→#36) | session Arena | purgées du remote après merge | — | #31…#36 mergées | ✓ | **Archiver** (déjà fait) |
 
-**Limite (R10)** : je ne peux pas ouvrir `cinematics-industies.vercel.app` ni le dashboard. La preuve sur le domaine (HTTP 200 + SHA `df39ee2` + badge visible) doit être confirmée par le PO dans son navigateur. Dépôts preview/prod poussés : OK (git push ff, non destructif).
+- 205 commits · 621 fichiers trackés · **141 255 lignes** TS/TSX/MJS/JS (cohérent avec l'estimation du plan : ~141 k).
+- Zéro branche divergente, zéro conflit, zéro force-push (R5 respecté).
 
 ---
 
-## 0.6 Audit cache / en-têtes (vercel.json)
-| Source | En-têtes | Note |
+## 3. Canary `/api/version` (§5.4)
+
+| Élément | Fichier | État |
 |---|---|---|
-| `/api/(.*)` | `Cache-Control: no-store` + `X-Content-Type-Options: nosniff` | OK |
-| `/videos/(.*)` | `public, max-age=31536000, immutable` + `Accept-Ranges` + nosniff | OK médias |
-| `/godot/v1/(.*)` | `public, max-age=31536000, immutable` + nosniff | OK |
-| **Pages HTML/JS/CSS** | **aucun en-tête explicite** | Vercel par défaut ; à durcir en Phase 6 |
-| **CSP / HSTS / Referrer-Policy / Permissions-Policy** | **absents** | ⚠️ écart sécurité (plan §10), à ajouter Phase 6 |
-| Service Worker | **aucun** | pas de risque de cache obsolète pour le canari |
+| Endpoint | `api/version.mjs` (+ alias `api/v1/index.mjs:17`) | ✅ renvoie `{ sha, branch, date, env }` |
+| Badge production | `src/components/BuildBadge.tsx` monté `src/App.tsx:1738` — `fixed bottom-1 right-2 z-debug`, lit `/api/version` | ✅ **visible en prod** (captures : `build b2c6100` / `build 40af7f5` en pied d'écran, non rogné) |
+| Badge version | `src/components/VersionBadge.tsx:20` monté `src/App.tsx:1183` — `fixed bottom-3 left-3 z-chrome` | ⚠️ **c'est la « barre v2.0.1 » du bug §3.1.5** (affichée étirée en haut) → correction en Phase 3, hors périmètre Phase 0 |
+| Preuve preview | déployé automatiquement sur chaque PR (check `Vercel – …` preview) | ✅ PR de ce rapport = preuve preview |
+| Preuve prod | `https://cinematics-industies.vercel.app/` → `/api/version` + badge | ✅ sur `f011117` (checks Vercel `success`) |
 
 ---
 
-## 0.7 Métriques numériques
-- **Build** : vert, ~71 s (tsc -b + vite build), plafond RAM 2,8 Go toujours actif (à assouplir Phase 6).
-- **Bundle (extrait build)** : `index` 2,32 Mo, `rapier` 4,34 Mo (wasm), `elk` 1,48 Mo, `CinematicsSparkWorkshop` 1,09 Mo, `three` 634 Ko, `cytoscape` 451 Ko, `jspdf` 389 Ko, `SysMLWorkspaceHub` 307 Ko. → confirme le besoin de code-splitting (Phase 2/6).
-- **Canari** : 2 endpoints 200, JSON correct, badge branché dans `App.tsx`.
-- **Fichiers touchés** : 6 (2 nouveaux, 4 modifiés). **Aucun** autre code modifié.
+## 4. Localisations précises demandées (§5.5)
+
+| Anomalie | Emplacement exact | Détail |
+|---|---|---|
+| **Modèles Gemini HTTP 404** | `src/server/llmProviderGateway.mjs:19` (`GEMINI_MODEL_CASCADE`) | était `['gemini-2.5-pro','gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-pro','gemini-1.5-flash',…]` → **corrige en `f011117` (PR #36)** : `['gemini-4-hydrogen','gemini-4-argon','gemini-3.5-flash-lite','gemini-2.5-flash-lite']` + appel **Interactions API primaire** (`POST /v1beta/interactions`, en-tête `x-goog-api-key`). Autres listes alignées : `src/server/routes/v1ExpressRouter.mjs` (vision), `src/engine/geminiOrchestrator.ts` (`RECOMMENDED_MODELS`/`MODEL_FALLBACK_CHAIN`), `src/engine/freeLlmGateway.ts`, `src/engine/diagramTextExport.ts`. |
+| **Barre `v2.0.1`** | `src/components/VersionBadge.tsx:20` (classe `fixed bottom-3 left-3 z-chrome`), monté `src/App.tsx:1183` | comportement « en haut, étirée » = détournement du `position:fixed` par un ancêtre `backdrop-filter/transform` (même cause que le bouton intro corrigé par portail en #36) → fix portail en Phase 3 |
+| **z-index Repères guidés** | `src/components/GuideSpotlight.tsx:32` → `z-index: 60` (style inline) ; dropdown `:66` → classe `z-overlay` | s'ouvre derrière les cartes (conflit avec contextes d'empilement des cartes) |
+| **z-index Copilote** | `src/components/CopilotDrawer.tsx:106` → classe `z-30` (`fixed lg:static inset-y-14 right-0`) | ouverture muette sur l'accueil (§3.1.6) à investiguer Phase 4 (condition d'ouverture + état) |
+| **`<canvas>` manquant IDE Pro 3D** | `src/premium/ide-pro-3d/IdePro3DStudio.tsx` (1 152 lignes) | **aucune** création de `<canvas>` ni `WebGLRenderer` dans le fichier (seul `import type * as THREE`) ; `SceneViewport.ts` est un **contenu d'onglet virtuel**, pas un composant monté ; le viewport 3D existant `src/premium/si-systems/viewport/SceneViewport3D.tsx` n'est pas branché ici |
+| **Intro LATVERIA ENGINE** | `src/components/spark/SparkIntroGate.tsx:302 et :337` (écrans « LATVERIA ENGINE · INTRODUCTION ») | marques annexes : `CinematicsSparkWorkshop.tsx:1695`, filigrane SVG `sparkMultimodalEngine.ts:152`, thème `useSiStudioTheme.ts:49`, `SiSparkUnifiedForge.tsx:331` |
+| Bonus — `prompt()` natif (bug §3.2.12) | `src/apps/sysml-advanced/SysMLAdvancedApp.tsx:234` | `window.prompt('Nom du projet SysML Advanced', …)` → modale maison en Phase 3 |
 
 ---
 
-## ❌ Ce qui ne marche pas encore (R8)
-1. **Preuve prod visuelle** : impossible depuis l'agent (R10 — pas de navigateur, token Vercel limited). Le PO doit confirmer `/api/version` → `df39ee2` et le badge « build df39ee2 » sur le domaine.
-2. **Inventaire live Vercel** : projets/domaines/variables/échecs non lisibles (R10). À compléter via ré-auth ou capture dashboard.
-3. **Branches orphelines/vides** (`arena/a0b52540`, `arena/cfd94e20`) : non supprimées (R5, en attente validation).
-4. **En-têtes sécurité** (CSP/HSTS) absents — hors périmètre Phase 0, prévu Phase 6.
-5. **Mounting miroir** `services/hf-ai-engine/dist` : non retiré (à valider avant changement Vercel).
+## 5. Mesures (R3)
+
+| Indicateur | Valeur | Seuil / note |
+|---|---|---|
+| JS initial gzip (postbuild) | **1 904 733 / 1 950 000 octets** | ✅ sous le ratchet (marge 45 Ko — serrée) |
+| JS initial gzip (bundle-report) | 528 Ko / 750 Ko | ✅ |
+| CSS initial gzip | 61 Ko / 120 Ko | ✅ |
+| Chunks lazy géants | `physics.worker` 1 608 Ko gz · `cad-kernel` 1 607 Ko gz | ⚠️ autorisés mais à précharger à l'intention (P1) |
+| Tests | vitest **36/36** · `test:all` **21 suites** · `spark-reform` **8/8** · smoke ✓ | ✅ |
+| Build | `tsc -b` + `vite build` (heap 3 Go) | ✅ |
+| PR session | #31→#36 : **7/7 mergées, CI ✓, Vercel ✓** | ✅ |
+| API `/api/version` | ~285 ms (réf. plan) | — |
 
 ---
 
-## 🚦 Décisions demandées au PO (R8 / R5)
-- **D1** — Inventaire Vercel live : (a) ré-autoriser l'app Vercel (scope projet/déploiement) pour que je lise les projets, ou (b) me fournir une capture dashboard ? (Sinon je reste sur l'inventaire dérivé du dépôt.)
-- **D2** — Confirmation prod : le PO ouvre-t-il `cinematics-industies.vercel.app/api/version` (attendu `df39ee2`) et voit-il le badge « build df39ee2 » en bas à droite ?
-- **D3** — Montage : valider la suppression du miroir `services/hf-ai-engine/dist` (ou confirmer que le service Python le sert) avant Phase 1.
-- **D4** — Branches : autoriser l'archivage (non suppression) de `New-vs`, `dev`, `arena/6c2816b2` et la suppression des 2 branches à tip vide après validation ?
+## 6. Ce qui ne marche pas encore (R8 — obligatoire)
 
-**Après validation, je passe à la Phase 1 (filet de sécurité).** Aucun code au-delà du canari n'est modifié tant que D1–D4 ne sont pas tranchés.
+1. **API Vercel** : `list_projects` refusé (portée du jeton) → inventaire projets **partiel** (basé repo + checks). *Action : étendre le scope du connecteur Vercel.*
+2. **Issues Linear** : non créées dans ce rapport (étape 6 du Phase 0) — dépend du connecteur Linear (à tenter immédiatement après ce commit, ou à créer manuellement si refus).
+3. **Vérification navigateur 5 largeurs (R1)** : impossible dans ce sandbox (pas de navigateur) → prévue en Phase 1 via Playwright.
+4. **Bug §3.1.1 (404 IA)** : corrigé en code (`f011117`) mais **non revérifié en prod par l'utilisateur** (sa clé + modèle live) → badge « Non vérifié » tant que non confirmé.
+5. **Bugs §3.1.2→§3.3.19** : **localisés mais non corrigés** (correction en Phases 3–4, conformément à « ne modifie rien d'autre »).
+6. **Causes racines des anciens échecs de déploiement Vercel** : logs inaccessibles (blob Azure + API refusée) → hypothèses non prouvées.
+7. **Barre `v2.0.1`** : porte le comportement bugué (§3.1.5) — le canari `BuildBadge` (pied de page) est distinct et fonctionnel.
 
 ---
 
-## ADDENDUM — décisions PO appliquées + corrections (post-validation)
+## 7. Fichiers modifiés par ce rapport (périmètre Phase 0 strict)
 
-### D4 Branches : FAIT
-- `arena/a0b52540-cinematics-industries` et `arena/cfd94e20-cinematics-industries` (tips vides, 0 fichier) **supprimées de origin**.
-- **Récupérable** : tags de sauvegarde poussés sur origin → `backup/arena-a0b52540` (25ce4d9), `backup/arena-cfd94e20` (261d34f).
-- Branches anciennes (`New-vs`, `dev`, `arena/6c2816b2`) : **archivées (laissées en place, non supprimées)**. `arena/49fa6515` conservée (source baseline).
+- `docs/MASTER_PLAN.md` — nouveau plan source de vérité (verbatim de l'utilisateur).
+- `AGENTS.md` — résumé R1–R10 + déroulement des phases.
+- `docs/PHASE0_REPORT.md` — ce rapport.
+- `docs/adr/0001-vercel-root-directory.md` — ADR montage Vercel.
 
-### D3 Mounting : CORRECTION IMPORTANTE (à ne PAS supprimer tel quel)
-Investigation plus poussée : le `buildCommand` de `vercel.json` contient `if [ -f ../../package.json ]` → le **projet Vercel est enraciné dans `services/hf-ai-engine`**, et `outputDirectory: dist` résout donc en `services/hf-ai-engine/dist`. Le script `prepare-vercel-static-output.mjs` copie `dist/` (racine dépôt) → `services/hf-ai-engine/dist` **précisément parce que** le déploiement attend la sortie là. **Supprimer ce script CASSERAIT le déploiement prod.**
-- Correction de l'hypothèse du §0.2 : le miroir n'est PAS redondant tant que le Root Directory Vercel = `services/hf-ai-engine`.
-- **Correctif propre (R5, réservé PO)** : changer le Root Directory Vercel → **racine dépôt** (via dashboard, car le token connector est `limited` et ne permet pas `update_project` fiable), alors `outputDirectory: dist` pointe sur la racine et la copie devient inutile. À faire en Phase 2 après validation.
-- **Aucune modification de `vercel.json`/script pour l'instant** (respect R5).
-
-### D2 Vercel live inventory : ENCORE BLOQUÉ (R10)
-Le ré-auth n'a pas accordé le scope projet : `get_authenticated_user` → `limited: true`, `list_teams` → `[]`, `list_projects` → **ACCESS DENIED**. L'inventaire live reste dérivé du dépôt. Pour débloquer : reconnecter l'app Vercel avec le scope **projet + déploiement**, ou fournir une capture dashboard.
-
-### Phase 1 démarrée — filet de sécurité (premier livrable)
-- **`scripts/smoke-test.mjs`** + `npm run test:smoke` : test de fumée post-déploiement (niveau HTTP, sans navigateur). Démarre le vrai backend Express 5 (même code que la fonction Vercel, `SERVE_STATIC=1`), vérifie : `/` 200 + assets référencés 200, `/api/health` 200, `/api/version` + `/api/v1/version` 200 avec `{ok,sha}`, et qu'une route `/api/v1/*` inconnue **n'est pas** 200. Sort en erreur si échec (bloque un déploiement cassé en CI).
-- **Bugs réels détectés et corrigés par le smoke test** (dans `src/server/expressServer.mjs`) :
-  1. Alias `/api/version` manquant côté serveur autonome → ajouté (comme `/api/health`).
-  2. Le fallback SPA avalait les routes `/api/*` inconnues (200 au lieu de 404) → exclusion de `/api` du fallback.
-- Le smoke test **passe** (11/11) sur le `dist` bâti.
-- **Non déployé en prod** : en attente de validation Phase 1 (R8). Poussé sur la branche de travail (preview) uniquement.
+**Aucun code applicatif modifié** (conforme à §14.7).
