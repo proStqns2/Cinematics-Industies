@@ -33,7 +33,15 @@ test('signed room capabilities are origin-bound, role-scoped and reject tamperin
   const token = await signCollaborationClaims({ kind: 'session', room, role: 'reader', origin, sub: 'test-member', iat: now, exp: now + 60 }, secret);
   assert.equal((await verifyCollaborationToken(token, secret, { room, origin, kind: 'session' })).role, 'reader');
   assert.equal(await verifyCollaborationToken(token, secret, { room, origin: 'https://wrong.example' }), null);
-  assert.equal(await verifyCollaborationToken(`${token.slice(0, -1)}x`, secret), null);
+  // Altération déterministe : forgery de claims (escalade reader -> owner) avec
+  // la même signature. L'ancien test (dernier char base64url remplacé par 'x')
+  // était non canonique : ~7 % des signatures restaient valides après « tamper »
+  // (bits de padding ignorés au décodage) → flake CI (6/100 en local).
+  const [bodyPart, sigPart] = token.split('.');
+  const claims = JSON.parse(Buffer.from(bodyPart, 'base64url').toString('utf8'));
+  claims.role = 'owner';
+  const forged = `${Buffer.from(JSON.stringify(claims)).toString('base64url')}.${sigPart}`;
+  assert.equal(await verifyCollaborationToken(forged, secret), null);
   const expired = await signCollaborationClaims({ kind: 'invite', room, role: 'editor', origin, sub: 'test', iat: now - 90, exp: now - 1 }, secret);
   assert.equal(await verifyCollaborationToken(expired, secret), null);
   assert.notEqual(newSecureRoomId(), newSecureRoomId());
