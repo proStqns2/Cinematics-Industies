@@ -380,13 +380,13 @@ export function createV1ExpressRouter(options = {}) {
     const { prompt, imageName, mimeType, imageBase64 } = parsed.data;
 
     if (geminiApiKey && imageBase64 && mimeType) {
-      const serverModels = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+      const serverModels = ['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
       for (const mId of serverModels) {
         try {
-          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent`;
           const gRes = await fetch(apiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKey },
             body: JSON.stringify({
               contents: [
                 {
