@@ -14,8 +14,32 @@ import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const PORT = Number(process.env.SMOKE_PORT || 8788);
-const BASE = `http://localhost:${PORT}`;
+// Mode distant (Phase 1) : SMOKE_BASE_URL=https://… exécute la même batterie
+// contre une preview Vercel ou la prod, sans démarrer le serveur local.
+const REMOTE = (process.env.SMOKE_BASE_URL || '').replace(/\/+$/, '');
+const BASE = REMOTE || `http://localhost:${PORT}`;
 const SHA = process.env.GIT_SHA || 'local-smoke';
+
+// Toutes les routes SPA du plan (§7.2) + freecad-tech : deep-link HTTP200.
+const ROUTES = [
+  '/',
+  '/spark',
+  '/cinematique',
+  '/liaisons',
+  '/sysml',
+  '/sysml-advanced',
+  '/si-cad',
+  '/ide-3d',
+  '/si-systems',
+  '/si-simlab',
+  '/freecad-tech',
+  '/system-design',
+  '/system-design/modeling-agents',
+  '/multi-work',
+  '/exports',
+  '/settings',
+  '/status',
+];
 
 function startServer() {
   const env = {
@@ -53,14 +77,18 @@ function check(name, cond, detail = '') {
 }
 
 async function main() {
-  const server = startServer();
-  server.stderr.on('data', (d) => process.stderr.write(`[server] ${d}`));
-
-  const up = await waitReady();
-  if (!up) {
-    console.error('Smoke test: server did not become ready');
-    server.kill('SIGTERM');
-    process.exit(2);
+  let server = null;
+  if (REMOTE) {
+    console.log(`Smoke test (remote): ${BASE}`);
+  } else {
+    server = startServer();
+    server.stderr.on('data', (d) => process.stderr.write(`[server] ${d}`));
+    const up = await waitReady();
+    if (!up) {
+      console.error('Smoke test: server did not become ready');
+      server.kill('SIGTERM');
+      process.exit(2);
+    }
   }
 
   try {
@@ -90,8 +118,22 @@ async function main() {
 
     const bad = await fetch(`${BASE}/api/v1/does-not-exist-xyz`);
     check('unknown /api/v1/* is NOT 200', bad.status !== 200, `status=${bad.status}`);
+
+    // Phase 1 — toutes les routes : deep-link HTTP servi en 200 HTML SPA
+    // (échec sur 4xx/5xx ou fallback SPA cassé). Le rendu navigateur
+    // (console, <canvas>, glyphes) reste couvert par tests/e2e (CI).
+    for (const p of ROUTES) {
+      const r = await fetch(`${BASE}${p}`);
+      const type = r.headers.get('content-type') || '';
+      const body = await r.text();
+      const ok =
+        r.status === 200 &&
+        type.includes('text/html') &&
+        (body.includes('id="root"') || body.includes('id="app"'));
+      check(`route ${p} -> 200 SPA`, ok, `status=${r.status} type=${type}`);
+    }
   } finally {
-    server.kill('SIGTERM');
+    if (server) server.kill('SIGTERM');
   }
 
   console.log(

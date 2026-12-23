@@ -32,6 +32,13 @@ jobs:
         run: npm run test:bundle
       - name: Route registry unit test (P2-d extraction)
         run: npm run test:routing
+      # Phase 1 — cache des binaires Playwright (téléchargement ~150 Mo à chaque
+      # run sinon ; la clé suit le lockfile où la version est épinglée).
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
       - name: Run e2e tests
         # Stratégie validée par l'utilisateur : NON-BLOQUANT (« nonblocking »).

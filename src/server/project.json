@@ -4,7 +4,12 @@
   "projectType": "application",
   "root": "src/server",
   "sourceRoot": "src/server",
-  "tags": ["tier:1", "scope:backend", "framework:express-5", "framework:node-rest-sse"],
+  "tags": [
+    "tier:1",
+    "scope:backend",
+    "framework:express-5",
+    "framework:node-rest-sse"
+  ],
   "targets": {
     "serve": {
       "executor": "nx:run-commands",
@@ -21,7 +26,7 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --test tests/v6-express-and-solvers.test.mjs"
+        "command": "node --test tests/server-kernel-and-api.test.mjs"
       }
     },
     "syntax-check": {
