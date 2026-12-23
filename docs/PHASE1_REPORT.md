@@ -16,6 +16,7 @@
 | 4 | **3 suites orphelines branchées** | `v13/v14/v15` n'étaient lancées **nulle part** (ni `test:all`, ni CI) → rattachées. Assertion obsolète rafraîchie (tokens Vague 7, marqueurs DOOM/vite — 3 asserts mis à jour vers la vérité actuelle, aucune assertion perdue). |
 | 5 | **CI : cache Playwright** | `verify.yml` : `actions/cache` sur `~/.cache/ms-playwright` (clé = lockfile, version épinglée) avant `playwright install` — suppression du re-téléchargement ~150 Mo à chaque run. |
 | 6 | **Analyse bundle outillée** | Sortie double du visualizer (treemap HTML + **raw-data JSON**) + `npm run analyze:bundle` → `scripts/bundle-top.mjs` : top 20 modules gzip, modules multi-chunks, doublons d'arbre, top 10 chunks. |
+| 7 | **Flake CI éliminé (PR #39)** | `tests/multiwork-collaboration.test.mjs` : le tamper par remplacement du dernier char base64url était **non déterministe** (~7 % de signatures encore valides, bits de padding ignorés) → **6/100 échecs locaux, 2/2 échecs CI** sur `6f7c94d`. Fix : forgery de claims déterministe (même assertion) → **0/100**. |
 
 ## 2. Déjà en place (cycles antérieurs, conservé)
 
@@ -41,7 +42,9 @@
 | 2026-12-22 21:42 | 8 min 36 s |
 | 2026-12-22 21:10 | 9 min 08 s |
 | **Moyenne de référence** | **~10 min** |
-| Après (PR de ce rapport) | **mesuré en fin de PR** (cache Playwright actif) |
+| Après — run main `3f8c223` (PR #39, cache Playwright **1er run = miss**) | **9 min 02 s** ✓ success |
+
+*Le cache Playwright se remplit au premier run (miss) : le gain net (~1–2 min) se mesure au run suivant. Vercel : `success` sur `3f8c223` (les 2 projets).*
 
 *Affected-only / parallélisme : non pertinent ici — mono-projet, `test:all` = 24 s < `npm ci` = 34 s (le temps CI domine sur install + Playwright + Lighthouse, d'où le cache). Build : `maxParallelFileOps: 2`, heap 3 Go (mesuré ~100 s).*
 
@@ -76,7 +79,7 @@
 ## 5. Fichiers modifiés (périmètre Phase 1)
 
 - `scripts/smoke-test.mjs` (+17 routes, mode remote) · `scripts/bundle-top.mjs` (nouveau)
-- `tests/*.test.mjs` : 8 renommages · `tests/engineering-pipeline.test.mjs` : 3 asserts rafraîchis
+- `tests/*.test.mjs` : 8 renommages · `tests/engineering-pipeline.test.mjs` : 3 asserts rafraîchis · `tests/multiwork-collaboration.test.mjs` : tamper déterministe (PR #39)
 - `package.json` (scripts, `analyze:bundle`, `test:all` 24 suites) · `README.md` · `src/server/project.json`
 - `.github/workflows/verify.yml` (cache Playwright) · `vite.config.ts` (2e sortie visualizer)
 - `docs/PHASE1_REPORT.md` (ce rapport)
