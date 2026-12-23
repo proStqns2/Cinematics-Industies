@@ -81,7 +81,8 @@ test('sous-page Modeling Agents : données extraites + panneau câblé', () => {
 test('Corrections visibles : bouton intro ancré, pastilles honnêtes, badge logo, blueprint démo', () => {
   // 1. Le bouton « Revoir l'intro » ne doit plus dériver en haut (calc CSS avec espaces valides).
   const gate = read('src/components/spark/SparkIntroGate.tsx');
-  assert.ok(gate.includes("style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)', right: 'calc(env(safe-area-inset-right) + 1rem)' }}"), 'style inline bottom/right avec espaces dans le calc');
+  assert.ok(gate.includes("style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))', right: 'max(1rem, env(safe-area-inset-right, 0px))' }}"), 'env() avec fallback 0px (valide hors iOS)');
+  assert.ok(gate.includes('createPortal(') && gate.includes('document.body'), 'bouton porté vers document.body (immunisé backdrop-filter)');
   assert.ok(!gate.includes('bottom-[calc(env(safe-area-inset-bottom)+1rem)]'), 'ancien arbitrary invalide (sans espaces) retiré');
   // 2. État non configuré = ambre « non configuré », rouge réservé aux vraies erreurs.
   const pill = read('src/components/ApiStatusPill.tsx');
@@ -167,4 +168,33 @@ test('Page Spark fonctionnelle : drop d’image → vision + Modeling Agents enr
   assert.ok(data.generatedFrom.n8n.includes('CC-BY-4.0'), 'attribution licence CC-BY-4.0');
   const panel = read('src/components/system-design/ModelingAgentsPanel.tsx');
   assert.ok(panel.includes('n8nAgentTemplates'), 'panneau toujours branché');
+});
+
+test('IA moderne : gemini-4-hydrogen + Interactions API + clé hors URL', () => {
+  // 1. Cascade serveur : hydrogène en tête, modèles morts retirés
+  const gw = read('src/server/llmProviderGateway.mjs');
+  assert.ok(gw.includes("'gemini-4-hydrogen'"), 'cascade serveur contient gemini-4-hydrogen');
+  const cascade = gw.match(/export const GEMINI_MODEL_CASCADE = \[([\s\S]*?)\];/);
+  assert.ok(cascade && cascade[1].trim().startsWith("'gemini-4-hydrogen'"), 'hydrogène en tête de cascade');
+  assert.ok(!cascade[1].includes('gemini-1.5-pro') && !cascade[1].includes('gemini-2.0-flash'), 'modèles 1.5/2.0 morts retirés');
+  // 2. Endpoint Interactions primaire + en-tête x-goog-api-key (jamais en URL)
+  assert.ok(gw.includes('/v1beta/interactions'), 'endpoint Interactions appelé');
+  assert.ok(gw.includes("x-goog-api-key"), 'clé via en-tête (R6 : jamais en URL)');
+  assert.ok(gw.includes('extractInteractionsText'), 'parsing tolérant de la réponse Interactions');
+  assert.ok(gw.includes('text = await callGeminiInteractions'), 'Interactions primaire dans la boucle gemini');
+  // 3. Vision serveur : modèle moderne + clé hors URL
+  const router = read('src/server/routes/v1ExpressRouter.mjs');
+  assert.ok(router.includes("'gemini-4-hydrogen', 'gemini-4-argon'"), 'vision : modèles modernes');
+  assert.ok(!router.includes('generateContent?key='), 'vision : clé retirée de l\'URL');
+  // 4. Client : cascade + sélecteur + URL sans clé
+  const orch = read('src/engine/geminiOrchestrator.ts');
+  assert.ok(orch.includes("id: 'gemini-4-hydrogen'"), 'sélecteur : Gemini 4 Hydrogen recommandé');
+  assert.ok(orch.includes("'gemini-4-hydrogen',\n  'gemini-4-argon'"), 'chaine fallback client moderne');
+  assert.ok(orch.includes('`https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`'), 'URL AI Studio par défaut sans clé');
+  assert.ok(orch.includes('x-goog-api-key'), 'client : clé en en-tête');
+  // 5. Catalogue + export
+  const free = read('src/engine/freeLlmGateway.ts');
+  assert.ok(free.includes("defaultModel: 'gemini-4-hydrogen'"), 'catalogue : modèle par défaut hydrogène');
+  const dte = read('src/engine/diagramTextExport.ts');
+  assert.ok(dte.includes("model = 'gemini-4-hydrogen'"), 'export diagramme : défaut hydrogène');
 });

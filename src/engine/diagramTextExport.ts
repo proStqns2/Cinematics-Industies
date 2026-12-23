@@ -312,7 +312,7 @@ import { GoogleGenAI } from '@google/genai';
 import { MechaProjectGeminiSchema } from '@/schemas/geminiProjectSchema';
 
 export async function POST(req: NextRequest) {
-  const { prompt, model = 'gemini-2.5-flash' } = await req.json();
+  const { prompt, model = 'gemini-4-hydrogen' } = await req.json();
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'GEMINI_API_KEY manquante' }, { status: 401 });

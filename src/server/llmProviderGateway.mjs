@@ -17,14 +17,10 @@ const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB hard cap
 const DEFAULT_TIMEOUT_MS = 22_000;
 
 export const GEMINI_MODEL_CASCADE = [
-  'gemini-2.5-pro',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-pro',
-  'gemini-1.5-flash',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
   'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite',
-  'gemini-4-argon',
 ];
 
 /**
@@ -506,6 +502,63 @@ export function buildGeminiContents(userPrompt, imageDataUrl = '') {
   return [{ role: 'user', parts: [{ text: userPrompt }, { inlineData: { mimeType: imageMatch[1], data: imageMatch[2] } }] }];
 }
 
+/**
+ * Endpoint Interactions (POST /v1beta/interactions) — shape documenté :
+ *   { model, input } avec en-tête x-goog-api-key (la clé ne passe JAMAIS en URL, R6).
+ * Réponse tolérante : plusieurs formats de texte possibles (extractInteractionsText).
+ */
+export function extractInteractionsText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) {
+    const t = parts.map((p) => p?.text || '').join('\n').trim();
+    if (t) return t;
+  }
+  const candidates = [data?.output, data?.response, data];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim();
+    if (c && typeof c === 'object') {
+      if (typeof c.text === 'string' && c.text.trim()) return c.text.trim();
+      if (typeof c.outputText === 'string' && c.outputText.trim()) return c.outputText.trim();
+      const inner = c.parts ?? c.content?.parts;
+      if (Array.isArray(inner)) {
+        const t = inner.map((p) => p?.text || '').join('\n').trim();
+        if (t) return t;
+      }
+    }
+  }
+  return '';
+}
+
+async function callGeminiInteractions({ apiKey, model, systemInstruction, userPrompt, timeoutMs, signal }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('Délai fournisseur dépassé.')), timeoutMs);
+  const abortFromCaller = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  try {
+    const input = systemInstruction ? `${systemInstruction}\n\n${userPrompt}` : userPrompt;
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': String(apiKey || '').trim() },
+      body: JSON.stringify({ model, input }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => '');
+      const err = new Error(`Interactions HTTP ${res.status} (${model})${bodyText ? ` : ${bodyText.slice(0, 180)}` : ''}`);
+      err.status = res.status;
+      throw err;
+    }
+    const json = await res.json();
+    const text = extractInteractionsText(json).trim();
+    if (!text) throw new Error(`Réponse Interactions vide (${model}).`);
+    return text;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
 async function callGeminiSdk({ apiKey, model, systemInstruction, userPrompt, imageDataUrl = '', expectJson, temperature, timeoutMs, signal }) {
   const ai = new GoogleGenAI({ apiKey });
   const omitTemp = model.startsWith('gemini-3.5') || model.startsWith('gemini-4');
@@ -776,7 +829,7 @@ export async function routeLlmCompletion({
           });
           text = typeof mockOut === 'string' ? mockOut : String(mockOut ?? '');
         } else if (cand.provider.protocol === 'gemini-sdk') {
-          text = await callGeminiSdk({
+          const sdkArgs = {
             apiKey: cand.effectiveKey,
             model,
             systemInstruction,
@@ -786,7 +839,25 @@ export async function routeLlmCompletion({
             temperature,
             timeoutMs,
             signal,
-          });
+          };
+          if (!imageDataUrl) {
+            // Primaire : endpoint Interactions (documenté par l'utilisateur),
+            // repli : generateContent sur le même modèle si l'Interactions API échoue.
+            try {
+              text = await callGeminiInteractions({
+                apiKey: cand.effectiveKey,
+                model,
+                systemInstruction,
+                userPrompt,
+                timeoutMs,
+                signal,
+              });
+            } catch {
+              text = await callGeminiSdk(sdkArgs);
+            }
+          } else {
+            text = await callGeminiSdk(sdkArgs);
+          }
         } else {
           const extraHeaders =
             cand.provider.id === 'openrouter'

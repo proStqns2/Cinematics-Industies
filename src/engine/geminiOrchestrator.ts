@@ -45,10 +45,17 @@ export interface ApiTestResult {
 
 export const RECOMMENDED_MODELS = [
   {
+    id: 'gemini-4-hydrogen',
+    mode: 'flash' as const,
+    label: 'Gemini 4 Hydrogen',
+    badge: 'RECOMMANDÉ',
+    desc: 'Modèle courant Google — texte + vision + JSON structuré (Interactions API)',
+  },
+  {
     id: 'gemini-2.5-flash',
     mode: 'flash' as const,
     label: 'Gemini 2.5 Flash (Universel)',
-    badge: 'RECOMMANDÉ',
+    badge: 'STABLE',
     desc: 'Auto-routé sur Google AI Studio — compatibilité maximale texte + vision',
   },
   {
@@ -82,10 +89,10 @@ export const RECOMMENDED_MODELS = [
 ];
 
 export const MODEL_FALLBACK_CHAIN = [
-  'gemini-2.5-flash',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
   'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
 ];
 
 /** Normalizes unavailable or legacy model IDs to a working candidate list */
@@ -137,7 +144,7 @@ function buildGenerateUrl(
   }
   // Google AI Studio default
   return {
-    url: `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodedKey}`,
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey.trim(),
@@ -399,7 +406,8 @@ export async function testGeminiConnection(config: GeminiConfig): Promise<ApiTes
         if (surface === 'ai-studio') {
           try {
             const listRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=30`
+              `https://generativelanguage.googleapis.com/v1beta/models?pageSize=30`,
+              { headers: { 'x-goog-api-key': apiKey.trim() } }
             );
             if (listRes.ok) {
               const listJson = (await listRes.json()) as {
@@ -450,7 +458,7 @@ export async function testGeminiConnection(config: GeminiConfig): Promise<ApiTes
         ? ' Conseil : les clés préfixées "AQ." existent pour AI Studio ET Vertex AI Express — vérifiez les droits du projet ou basculez le sélecteur de surface.'
         : ' Conseil : vérifiez que la clé API est active et autorisée pour l’API Gemini.';
   } else if (lastStatus === 404) {
-    hint = ` Conseil : le modèle "${config.model}" n’est peut-être pas activé sur votre compte — essayez gemini-2.5-flash, gemini-3.5-flash-lite ou un ID personnalisé.`;
+    hint = ` Conseil : le modèle "${config.model}" n’est peut-être pas activé sur votre compte — essayez gemini-4-hydrogen, gemini-4-argon ou un ID personnalisé.`;
   }
   return {
     ok: false,

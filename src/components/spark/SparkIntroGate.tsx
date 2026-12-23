@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getIntroVideoSources } from '../../config/intro';
 
 /**
@@ -255,15 +256,18 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
   );
 
   if (phase === 'done') {
-    return (
+    // Portail vers document.body : immunisé contre les ancêtres backdrop-filter/transform
+    // qui détournent le position:fixed ; env() avec fallback 0px valide hors iOS.
+    return createPortal(
       <button
         type="button"
         onClick={replay}
-        className="fixed z-chrome rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)', right: 'calc(env(safe-area-inset-right) + 1rem)' }}
+        className="fixed bottom-4 right-4 z-chrome rounded-full border border-white/25 bg-black/45 px-4 py-2 text-xs font-medium tracking-wide text-white/85 shadow-lg backdrop-blur-md transition hover:border-amber-100/60 hover:bg-black/70 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-300"
+        style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))', right: 'max(1rem, env(safe-area-inset-right, 0px))' }}
       >
         Revoir l’intro
-      </button>
+      </button>,
+      document.body,
     );
   }
 

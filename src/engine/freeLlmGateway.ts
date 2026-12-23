@@ -95,8 +95,8 @@ export const STATIC_PROVIDER_CATALOG: FreeLlmProviderInfo[] = [
     protocol: 'gemini-sdk',
     envKey: 'GEMINI_API_KEY',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash',
-    fallbackModels: ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-4-argon'],
+    defaultModel: 'gemini-4-hydrogen',
+    fallbackModels: ['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
     freeQuotaNote: 'Free tier Google AI Studio (Vision + Texte + JSON)',
     signupUrl: 'https://aistudio.google.com/apikey',
     supportsJson: true,
@@ -488,7 +488,7 @@ export async function fetchServerLlmProviders(): Promise<FreeLlmProvidersSnapsho
       return {
         configuredCount: data.configuredCount ?? 0,
         totalProviders: data.totalProviders ?? data.providers.length,
-        activeGeminiModel: data.activeGeminiModel || 'gemini-2.5-flash',
+        activeGeminiModel: data.activeGeminiModel || 'gemini-4-hydrogen',
         referenceRepo: data.referenceRepo || 'https://github.com/tashfeenahmed/freellmapi',
         providers: data.providers,
         serverReachable: true,
@@ -497,7 +497,7 @@ export async function fetchServerLlmProviders(): Promise<FreeLlmProvidersSnapsho
     return {
       configuredCount: 0,
       totalProviders: STATIC_PROVIDER_CATALOG.length,
-      activeGeminiModel: 'gemini-2.5-flash',
+      activeGeminiModel: 'gemini-4-hydrogen',
       referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
       providers: STATIC_PROVIDER_CATALOG,
       serverReachable: false,
@@ -510,7 +510,7 @@ export async function fetchServerLlmProviders(): Promise<FreeLlmProvidersSnapsho
     return {
       configuredCount: 0,
       totalProviders: STATIC_PROVIDER_CATALOG.length,
-      activeGeminiModel: 'gemini-2.5-flash',
+      activeGeminiModel: 'gemini-4-hydrogen',
       referenceRepo: 'https://github.com/tashfeenahmed/freellmapi',
       providers: STATIC_PROVIDER_CATALOG,
       serverReachable: false,
