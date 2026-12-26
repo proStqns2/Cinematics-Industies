@@ -386,3 +386,52 @@ test('8. Arduino Studio project model validates electrical references and persis
   assert.equal(core.validateArduinoStudioProject(broken).ok, false);
   await assert.rejects(() => core.saveArduinoStudioProject(broken), /n’existe pas/);
 });
+
+test('9. FMD validation propagates invalid and approximate states to the store and Muse CLI', async () => {
+  const { useSIStudioStore, executeMuseCliCommand } = core;
+  useSIStudioStore.getState().resetToBlankProject('FMD validation regression');
+  const base = useSIStudioStore.getState().activeProject;
+
+  const invalidProject = {
+    ...base,
+    id: 'fmd-invalid-slider',
+    kinematics: {
+      ...base.kinematics,
+      preset: 'slider-crank',
+      dimensions: { R: 120, L: 60 },
+      segments: [],
+    },
+  };
+  useSIStudioStore.getState().hydrateFromMechaProject(invalidProject, { resetHistory: true, silent: true });
+  const invalid = useSIStudioStore.getState().runFmdSolve(90);
+  assert.equal(invalid.validationStatus, 'invalid');
+  assert.equal(invalid.residualMm, Number.POSITIVE_INFINITY);
+  assert.equal(invalid.converged, false);
+  assert.equal(invalid.solvedJointCount, 0, 'an invalid snapshot must not borrow joints from the PBD fallback');
+  assert.equal(invalid.segmentCount, 0);
+  const invalidCli = await executeMuseCliCommand('solve --fmd --q 90', {});
+  assert.match(invalidCli.lines[0].text, /INVALIDE/);
+  assert.match(invalidCli.lines[0].text, /err=Infinity/);
+
+  const approximateProject = {
+    ...base,
+    id: 'fmd-approximate-slider',
+    kinematics: {
+      ...base.kinematics,
+      preset: 'slider-crank',
+      dimensions: { R: 42, L: 140 },
+      segments: [
+        { solidId: 'S1', from: { x: 0, y: 0, z: 0 }, to: { x: 42, y: 0, z: 0 }, kind: 'bar' },
+        { solidId: 'S2', from: { x: 42, y: 0, z: 0 }, to: { x: 182, y: 0, z: 0 }, kind: 'bar' },
+      ],
+    },
+  };
+  useSIStudioStore.getState().hydrateFromMechaProject(approximateProject, { resetHistory: true, silent: true });
+  const approximate = useSIStudioStore.getState().runFmdSolve(0);
+  assert.equal(approximate.validationStatus, 'approximate');
+  assert.equal(approximate.converged, false, 'a small closure residual does not promote a closed loop to exact FK');
+  assert.ok(approximate.solvedJointCount > 0);
+  assert.ok(approximate.segmentCount > 0);
+  const approximateCli = await executeMuseCliCommand('solve --fmd --q 0', {});
+  assert.match(approximateCli.lines[0].text, /APPROXIMATIF/);
+});

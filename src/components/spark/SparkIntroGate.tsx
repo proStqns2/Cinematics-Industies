@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { getIntroVideoSources } from '../../config/intro';
+import { playIntroWithSound, setVideoMuted } from '../../utils/introPlayback';
 
 /**
  * SparkIntroGate — introduction vidéo plein écran SI-Spark (Dr Doom) affichée
@@ -90,20 +91,26 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
 
   const beginReveal = useCallback(() => {
     clearFallback();
+    videoRef.current?.pause();
     setPhase((p) => (p === 'playing' || p === 'gate' ? 'fading' : p));
   }, [clearFallback]);
+
+  const playIntro = useCallback(async (video: HTMLVideoElement) => {
+    const result = await playIntroWithSound(video);
+    setMuted(video.muted);
+    if (result === 'failed') beginReveal();
+  }, [beginReveal]);
 
   const togglePause = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
-      void v.play().catch(() => {});
-      setPaused(false);
+      if (v.muted) void v.play().catch(() => setPaused(true));
+      else void playIntro(v);
     } else {
       v.pause();
-      setPaused(true);
     }
-  }, []);
+  }, [playIntro]);
 
   // Escape pour passer ; espace/entrée pour pause/reprise.
   useEffect(() => {
@@ -146,23 +153,25 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
       return;
     }
     const sources = getIntroVideoSources();
-    setVideoSrc(sources.primary);
-    setPoster(sources.poster);
-    setPhase('playing');
-    setBuffering(true);
-    setMuted(false);
+    // Mount the lazy video inside the click, then play before the gesture expires.
+    flushSync(() => {
+      setVideoSrc(sources.primary);
+      setPoster(sources.poster);
+      setPhase('playing');
+      setBuffering(true);
+      setMuted(false);
+      setPaused(false);
+    });
     clearFallback();
     fallbackTimerRef.current = window.setTimeout(() => beginReveal(), INTRO_FALLBACK_MS);
-    requestAnimationFrame(() => {
-      const v = videoRef.current;
-      if (v) {
-        v.muted = false; // son activé sur geste utilisateur
-        void v.play().catch(() => {
-          if (videoRef.current) videoRef.current.muted = true;
-        });
-      }
-    });
-  }, [reduced, clearFallback, beginReveal, finish]);
+    const v = videoRef.current;
+    if (!v) {
+      beginReveal();
+      return;
+    }
+    v.muted = false; // son activé sur geste utilisateur
+    void playIntro(v);
+  }, [reduced, clearFallback, beginReveal, finish, playIntro]);
 
   const replay = useCallback(() => {
     try {
@@ -202,12 +211,10 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
 
   const toggleSound = useCallback(() => {
     const v = videoRef.current;
-    setMuted((m) => {
-      const next = !m;
-      if (v) v.muted = next;
-      return next;
-    });
-  }, []);
+    const next = v ? !v.muted : !muted;
+    if (v) setVideoMuted(v, next);
+    setMuted(next);
+  }, [muted]);
 
   const handleWaiting = useCallback(() => {
     setBuffering(true);
@@ -224,6 +231,7 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
 
   const handlePlaying = useCallback(() => {
     setBuffering(false);
+    setPaused(false);
     clearFallback();
   }, [clearFallback]);
 
@@ -373,7 +381,6 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
               ref={videoRef}
               src={videoSrc}
               poster={poster || undefined}
-              autoPlay
               muted={muted}
               playsInline
               className="absolute inset-0 h-full w-full bg-black object-cover object-center"
@@ -384,6 +391,9 @@ export const SparkIntroGate: React.FC<{ onComplete?: () => void }> = ({ onComple
               }}
               onLoadedData={handleProgress}
               onProgress={handleProgress}
+              onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+              onPlay={() => setPaused(false)}
+              onPause={() => setPaused(true)}
               onPlaying={handlePlaying}
               onWaiting={handleWaiting}
               onStalled={handleWaiting}

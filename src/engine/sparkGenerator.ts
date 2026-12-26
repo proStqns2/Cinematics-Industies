@@ -17,6 +17,7 @@ import {
   cloneProject,
 } from '../data/demoSystems';
 import { createJoint } from '../utils/mechanicalCalc';
+import { buildMechanismFromWizard, DEFAULT_WIZARD_PARAMS } from './customMechanismSolver';
 import {
   callGeminiStructured,
   sanitizeAxis,
@@ -725,6 +726,32 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
     return markLocalSparkProject(base);
   }
 
+  const explicitSimple2R = /(?:\b2r\b|2[ -]liaisons? pivot|deux[ -]liaisons? pivot|two[ -]joint)/.test(low)
+    && !/scara|h[ée]lico|glissiere|glissière|\b3r\b|trois[ -]liaisons?/.test(low);
+  const explicitSimple3R = /(?:\b3r\b|3[ -]liaisons? pivot|trois[ -]liaisons? pivot)/.test(low)
+    && !/scara|h[ée]lico|glissiere|glissière/.test(low);
+  if (explicitSimple2R || explicitSimple3R) {
+    const is3R = explicitSimple3R;
+    const cleanTitle = prompt.length > 46 ? `${prompt.slice(0, 44).trim()}…` : prompt;
+    const project = buildMechanismFromWizard({
+      ...DEFAULT_WIZARD_PARAMS,
+      name: cleanTitle,
+      archetype: is3R ? 'arm_3r' : 'arm_2r',
+      l1: 95,
+      l2: 78,
+      l3: 46,
+      material: 'Aluminium 6061-T6',
+    });
+    project.id = `spark-local-${Date.now().toString(36)}`;
+    project.updatedAt = today;
+    project.kinematics.description = `Modèle paramétrique plan ${is3R ? '3R' : '2R'} pour : ${prompt}`;
+    project.pedagogicalNotes += ' Mode local : les longueurs et les angles initiaux sont des hypothèses éditables, pas des dimensions mesurées. Les autres articulations peuvent être réglées indépendamment dans l’atelier.';
+    const marked = markLocalSparkProject(project);
+    marked.subtitle = `Synthèse locale · cinématique directe plan ${is3R ? '3R' : '2R'} exacte pour ce modèle`;
+    marked.sourceSummary = `Prompt Spark (mode local) : « ${prompt} » · hypothèses géométriques explicites`;
+    return marked;
+  }
+
   // Synthesize a crisp articulated SCARA / industrial robot arm (open chain 3D!)
   const is3D = options.level === 'spatial_3d' || /scara|robot|bras|grue|manipulateur|portique/.test(low);
   const solids: SolidClass[] = [
@@ -767,11 +794,17 @@ function synthesizeLocalSparkProject(prompt: string, options: SparkGenerationOpt
         geometricCondition: j.geometricCondition,
       })),
       auditNotes: [
-        'Chaîne ouverte isostatique (γ = 0, h = 0) : configurez votre clé API Gemini pour des mécanismes complexes multi-boucles sur-mesure.',
+        'Chaîne ouverte : la mobilité structurale est la somme des DDL indépendants des liaisons ; elle ne vaut pas validation de la géométrie ou du montage.',
+        'La simulation générique est indicative. Pour une animation exacte, fournissez les axes, les dimensions et un solveur adapté à cette chaîne spatiale.',
       ],
     },
     prompt
   );
+  // An open ideal serial chain has one independent freedom per joint DOF.
+  // Do not leave the normalizer's generic default of mu = 1 on multi-DOF arms.
+  project.mu = project.joints.reduce((sum, joint) => sum + joint.ddl, 0);
+  project.mi = 0;
+  project.pedagogicalNotes += ' Simulation générique non exacte : les coordonnées de dessin ne sont pas des dimensions mesurées et ne prouvent pas la fermeture ou l’isostatisme du montage réel.';
   return markLocalSparkProject(project);
 }
 

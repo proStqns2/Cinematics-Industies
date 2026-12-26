@@ -591,21 +591,37 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
         const customSolved = solveCustomJointPositions(project, q);
         const analysis = computeMechanicalAnalysis(project);
 
-        // Compute deterministic residual (mm) from custom closure or closed-loop telemetry
-        const rawResidual = Number.isFinite(customSolved.residualMm)
-          ? Math.max(0, customSolved.residualMm)
-          : 0;
-        const residualMm = Number(rawResidual.toFixed(6));
-        const converged = residualMm < 0.05;
+        // The snapshot is authoritative when it carries geometric validation:
+        // an approximate or invalid model must not become "converged" merely
+        // because a separate PBD pass happened to return a small residual.
+        const validation = snapshot.validation;
+        const invalid = validation?.status === 'invalid' || validation?.status === 'unsupported';
+        const approximate = validation?.status === 'approximate';
+        const candidateResidual = validation ? validation.residualMm : customSolved.residualMm;
+        const rawResidual = typeof candidateResidual === 'number' && Number.isFinite(candidateResidual)
+          ? Math.max(0, candidateResidual)
+          : Number.POSITIVE_INFINITY;
+        const residualMm = Number.isFinite(rawResidual) ? Number(rawResidual.toFixed(6)) : rawResidual;
+        const converged = !invalid && !approximate && Number.isFinite(rawResidual) && rawResidual < 0.05;
+        const solveLabel = invalid
+          ? 'MODÈLE INVALIDE'
+          : approximate
+            ? 'APPROXIMATIF'
+            : converged
+              ? 'CONVERGÉ'
+              : 'RÉSIDU ÉLEVÉ';
 
         const summary: SIFmdSolveSummary = {
           qAngleDeg: Number(q.toFixed(3)),
           residualMm,
           loopCount: analysis.gamma,
-          solvedJointCount: snapshot.joints.length || customSolved.jointPos.size,
+          solvedJointCount: invalid
+            ? snapshot.joints.length
+            : snapshot.joints.length || customSolved.jointPos.size,
           segmentCount: snapshot.segments.length,
           solvedAt: new Date().toISOString(),
           converged,
+          ...(validation ? { validationStatus: validation.status } : {}),
           telemetryHighlights: snapshot.telemetry.slice(0, 6).map((t) => ({
             label: t.label,
             value: t.value,
@@ -625,7 +641,7 @@ export const useSIStudioStore: SIStudioBoundStore = create<SIStudioStoreState>()
             ...prev.telemetryLogs.slice(-199),
             makeLogEntry(
               'CINÉMATIQUE',
-              `q=${summary.qAngleDeg}° · γ=${summary.loopCount} · err=${summary.residualMm.toFixed(4)} mm · ${summary.solvedJointCount} liaisons (${converged ? 'CONVERGÉ' : 'RÉSIDU ÉLEVÉ'})`,
+              `q=${summary.qAngleDeg}° · γ=${summary.loopCount} · err=${summary.residualMm.toFixed(4)} mm · ${summary.solvedJointCount} liaisons (${solveLabel})`,
               converged ? 'success' : 'warn'
             ),
           ],

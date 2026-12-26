@@ -21,15 +21,15 @@ export function readStoredDoomBgEnabled(): boolean {
   }
 }
 
-export function readStoredDoomBgStyle(): DoomBackdropPreset {
-  if (typeof window === 'undefined') return 'grid';
+export function readStoredDoomBgStyle(fallback: DoomBackdropPreset = 'grid'): DoomBackdropPreset {
+  if (typeof window === 'undefined') return fallback;
   try {
     const v = window.localStorage.getItem(DOOM_BG_STYLE_KEY);
-    if (v === 'cathedral' && !isCathedralBackgroundFeatureEnabled()) return 'grid';
+    if (v === 'cathedral' && !isCathedralBackgroundFeatureEnabled()) return fallback;
     if (v === 'sanctum' || v === 'inferno' || v === 'cathedral' || v === 'grid') return v;
-    return 'grid';
+    return fallback;
   } catch {
-    return 'grid';
+    return fallback;
   }
 }
 
@@ -85,7 +85,7 @@ export const DoomSparkBackdrop: React.FC<DoomSparkBackdropProps> = ({
   const [internalOn, setInternalOn] = useState<boolean>(() => readStoredDoomBgEnabled());
   const [internalPreset, setInternalPreset] = useState<DoomBackdropPreset>(() => {
     if (typeof window === 'undefined') return defaultStyle;
-    return readStoredDoomBgStyle();
+    return readStoredDoomBgStyle(defaultStyle);
   });
   const [internalIntensity, setInternalIntensity] = useState<number>(() => {
     if (typeof window === 'undefined') {
