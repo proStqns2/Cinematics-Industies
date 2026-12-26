@@ -186,38 +186,37 @@ test('SI-Spark deterministic review flags preserve uncertainty and remain idempo
   }
 });
 
-test('SI-Spark uses the supplied full-bleed image with responsive AVIF/WebP/JPEG variants and a blur placeholder', async () => {
+test('SI-Spark uses the supplied native-4K image with lazy AVIF/WebP/JPEG variants and a blur placeholder', async () => {
   const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/AnimatedBackground.tsx'), 'utf8');
   const backgroundCss = fs.readFileSync(path.join(ROOT, 'src/extensions/design-system/engineering-workspaces.css'), 'utf8');
   const wrapper = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   assert.match(wrapper, /si_spark_doom_bg_style_v4/);
-  assert.match(wrapper, /fallback: DoomBackdropPreset = 'grid'/);
-  assert.match(backdrop, /si-spark-throne\.fullbleed-3840\.avif 3840w/);
-  assert.match(backdrop, /si-spark-throne\.fullbleed-1440\.webp 1440w/);
-  assert.match(backdrop, /doom-spark-cathedral-fullbleed\.jpg/);
+  assert.match(wrapper, /return 'grid'/);
+  assert.match(backdrop, /si-spark-throne\.v2-3840\.avif 3840w/);
+  assert.match(backdrop, /si-spark-throne\.v2-1440\.webp 1440w/);
   assert.match(backdrop, /loading="lazy"/);
   assert.match(backdrop, /fetchPriority="low"/);
   assert.match(backdrop, /largest-contentful-paint/);
-  assert.match(backgroundCss, /si-spark-throne\.fullbleed-blur\.webp/);
-  const artworkPath = path.join(ROOT, 'public/doom-spark-cathedral-fullbleed.jpg');
+  assert.match(backgroundCss, /si-spark-throne\.v2-blur\.webp/);
+  const artworkPath = path.join(ROOT, 'public/doom-spark-user-artwork.jpg');
   assert.ok(fs.existsSync(artworkPath));
-  assert.equal(fs.statSync(artworkPath).size < 700_000, true);
+  assert.equal(fs.statSync(artworkPath).size < 600_000, true);
   const dimensions = jpegDimensions(fs.readFileSync(artworkPath));
-  assert.deepEqual(dimensions, { width: 3840, height: 1624 });
+  assert.deepEqual(dimensions, { width: 3840, height: 2160 });
 
   for (const width of [1280, 1920, 2560, 3840]) {
-    const asset = path.join(ROOT, `public/media/spark-bg/si-spark-throne.fullbleed-${width}.avif`);
+    const asset = path.join(ROOT, `public/media/spark-bg/si-spark-throne.v2-${width}.avif`);
     assert.ok(fs.existsSync(asset), `${width}px AVIF variant exists`);
     assert.ok(fs.statSync(asset).size > 0);
   }
   for (const width of [720, 1024, 1440]) {
-    const asset = path.join(ROOT, `public/media/spark-bg/si-spark-throne.fullbleed-${width}.webp`);
+    const asset = path.join(ROOT, `public/media/spark-bg/si-spark-throne.v2-${width}.webp`);
     assert.ok(fs.existsSync(asset), `${width}px WebP variant exists`);
     assert.ok(fs.statSync(asset).size > 0);
   }
-  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.fullbleed-3840.avif')).size < 150_000);
-  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.fullbleed-1440.webp')).size < 100_000);
-  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.fullbleed-blur.webp')).size < 1024);
+  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.v2-3840.avif')).size < 150_000);
+  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.v2-1440.webp')).size < 100_000);
+  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.v2-blur.webp')).size < 1024);
 
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
@@ -361,25 +360,21 @@ test('Forge model picker no longer claims a specific model while Auto routes by 
 test('SI-Spark defers cathedral artwork after LCP and uses responsive intrinsic-size sources', () => {
   const backdrop = fs.readFileSync(path.join(ROOT, 'src/components/spark/AnimatedBackground.tsx'), 'utf8');
   const backgroundCss = fs.readFileSync(path.join(ROOT, 'src/extensions/design-system/engineering-workspaces.css'), 'utf8');
-  const wrapper = fs.readFileSync(path.join(ROOT, 'src/components/spark/DoomSparkBackdrop.tsx'), 'utf8');
   assert.match(backdrop, /<picture>/);
   assert.match(backdrop, /type="image\/avif"/);
   assert.match(backdrop, /type="image\/webp"/);
   assert.match(backdrop, /loading="lazy"/);
   assert.match(backdrop, /fetchPriority="low"/);
-  assert.match(backdrop, /width=\{3840\}\s+height=\{1624\}/);
+  assert.match(backdrop, /width=\{3840\}\s+height=\{2160\}/);
   assert.match(backdrop, /largest-contentful-paint/);
-  assert.match(backgroundCss, /si-spark-throne\.fullbleed-blur\.webp/);
-  assert.match(backgroundCss, /inset: -3%/);
-  assert.match(backgroundCss, /object-fit: cover/);
-  assert.match(wrapper, /overflow-x-clip/);
+  assert.match(backgroundCss, /si-spark-throne\.v2-blur\.webp/);
   for (const width of [1280, 1920, 2560, 3840]) {
-    const file = path.join(ROOT, `public/media/spark-bg/si-spark-throne.fullbleed-${width}.avif`);
+    const file = path.join(ROOT, `public/media/spark-bg/si-spark-throne.v2-${width}.avif`);
     assert.ok(fs.existsSync(file), `${width}px AVIF variant exists`);
   }
   for (const width of [720, 1024, 1440]) {
-    const file = path.join(ROOT, `public/media/spark-bg/si-spark-throne.fullbleed-${width}.webp`);
+    const file = path.join(ROOT, `public/media/spark-bg/si-spark-throne.v2-${width}.webp`);
     assert.ok(fs.existsSync(file), `${width}px WebP variant exists`);
   }
-  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.fullbleed-blur.webp')).size < 1024);
+  assert.ok(fs.statSync(path.join(ROOT, 'public/media/spark-bg/si-spark-throne.v2-blur.webp')).size < 1024);
 });

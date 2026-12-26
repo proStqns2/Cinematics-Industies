@@ -150,10 +150,7 @@
   }
 }
 .si-stage-reveal {
-  /* Do not retain a transform: a transformed ancestor would become the
-     containing block for SI-Spark's fixed, full-viewport background. */
-  animation: siStageReveal var(--si-duration-fast) var(--si-ease-precision) backwards;
-  transform: none;
+  animation: siStageReveal var(--si-duration-fast) var(--si-ease-precision) both;
 }
 
 /* Strict accessibility: respect OS prefers-reduced-motion */

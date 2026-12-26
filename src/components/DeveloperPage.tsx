@@ -7,7 +7,6 @@ import { creatorVideos } from '../config/creatorVideos';
 import { CreatorVideoSplitOrb } from './CreatorVideoSplitOrb';
 import { CreatorVideoOverlay } from './CreatorVideoOverlay';
 import { SiButton } from '../extensions/design-system/SiPrimitives';
-import { playIntroWithSound, setVideoMuted } from '../utils/introPlayback';
 
 interface DeveloperPageProps {
   onClose: () => void;
@@ -39,11 +38,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const bufferingTimerRef = useRef<number | null>(null);
   const [videoBuffering, setVideoBuffering] = useState(() => shouldPlayIntro());
   const [firstFrameVisible, setFirstFrameVisible] = useState(false);
-  // Sound is the default for the Doom intro; an explicit mute choice is still remembered.
-  const [isMuted, setIsMuted] = useState(() => {
-    try { return window.localStorage.getItem('si-intro-muted') === 'true'; } catch { return false; }
-  });
-  const mutePreferenceRef = useRef(isMuted);
+  const [isMuted, setIsMuted] = useState(() => { try { return window.localStorage.getItem('si-intro-muted') !== 'false'; } catch { return true; } });
   const [lastVideoFrame, setLastVideoFrame] = useState<string | null>(null);
   const [videoProgress, setVideoProgress] = useState(0);
   const [atmosphereEnabled, setAtmosphereEnabled] = useState<boolean>(() => {
@@ -64,13 +59,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
   const introIsVisible = introPhase !== 'revealed';
   const [activeVideo, setActiveVideo] = useState<'ironman' | 'doom' | null>(null);
 
-  const playIntro = async (video: HTMLVideoElement) => {
-    const result = await playIntroWithSound(video, mutePreferenceRef.current);
-    // The utility can fall back to mute; never claim sound is on when it is not.
-    setIsMuted(video.muted);
-    if (result === 'failed') beginReveal();
-  };
-
   useEffect(() => {
     if (introPhase !== 'playing') return;
     const posterProbe = new Image();
@@ -86,12 +74,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       setFirstFrameVisible(true);
       if (bufferingTimerRef.current !== null) { window.clearTimeout(bufferingTimerRef.current); bufferingTimerRef.current = null; }
     };
-    let playbackStarted = false;
-    const onCanPlay = () => {
-      if (playbackStarted) return;
-      playbackStarted = true;
-      void playIntro(video);
-    };
+    const onCanPlay = () => { void video.play().catch(() => beginReveal()); };
     video.addEventListener('canplay', onCanPlay, { once: true });
     let frameCallback = 0;
     if ('requestVideoFrameCallback' in video) {
@@ -136,7 +119,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       window.clearTimeout(bufferingTimerRef.current);
       bufferingTimerRef.current = null;
     }
-    videoRef.current?.pause();
     setVideoBuffering(false);
     if (typeof window !== 'undefined') {
       try { window.sessionStorage.setItem(SESSION_INTRO_KEY, '1'); } catch { /* storage may be unavailable */ }
@@ -146,16 +128,6 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
       }
     }
     setIntroPhase((phase) => (phase === 'playing' ? 'fading' : phase));
-  };
-  const toggleSound = () => {
-    const video = videoRef.current;
-    const nextMuted = video ? !video.muted : !isMuted;
-    mutePreferenceRef.current = nextMuted;
-    if (video) setVideoMuted(video, nextMuted);
-    setIsMuted(nextMuted);
-    try { window.localStorage.setItem('si-intro-muted', String(nextMuted)); } catch { /* storage may be unavailable */ }
-    // If autoplay was blocked, this click is also the gesture needed to resume with sound.
-    if (video && !nextMuted && video.paused && introPhase === 'playing') void playIntro(video);
   };
   const handleVideoWaiting = () => {
     setVideoBuffering(true);
@@ -236,7 +208,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             variant="ghost"
             size="sm"
             className="absolute left-5 top-5 z-20 rounded-full bg-black/35 px-4 py-2 text-white/75 backdrop-blur-md hover:text-white"
-            onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void playIntro(video); } }}
+            onClick={() => { usedLegacyFallback.current = false; setFirstFrameVisible(false); setVideoBuffering(true); setIntroPoster(sources.fallbackPoster); setIntroVideoSource(sources.primary); setIntroPhase('playing'); const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }}
             aria-label="Rejouer l’introduction"
           >
             Rejouer l’intro
@@ -327,10 +299,11 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
             className="h-[100dvh] w-full bg-transparent object-contain object-center [object-position:center_var(--intro-video-offset-y)]"
             src={introVideoSource}
                 poster={introPoster}
+            autoPlay
             muted={isMuted}
             playsInline
             preload="auto"
-            onVolumeChange={(event) => setIsMuted(event.currentTarget.muted)}
+            onCanPlay={() => { const video = videoRef.current; if (video && introPhase === 'playing') void video.play().catch(() => beginReveal()); }}
             onLoadedMetadata={handleVideoLoadedMetadata}
             onLoadedData={handleVideoProgress}
             onProgress={handleVideoProgress}
@@ -376,17 +349,7 @@ export const DeveloperPage: React.FC<DeveloperPageProps> = ({ onClose }) => {
               </div>
             </motion.div>
           )}
-          {introPhase === 'playing' && (firstFrameVisible || videoBuffering) && (
-            <button
-              type="button"
-              onClick={toggleSound}
-              className="absolute bottom-6 left-6 rounded-full border border-white/20 bg-black/35 px-3 py-2 text-xs text-white/75 backdrop-blur-md sm:bottom-8 sm:left-8"
-              aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
-              aria-pressed={!isMuted}
-            >
-              {isMuted ? 'Activer le son' : 'Son activé'}
-            </button>
-          )}
+          {firstFrameVisible && <button type="button" onClick={() => { const next = !isMuted; setIsMuted(next); try { window.localStorage.setItem('si-intro-muted', String(next)); } catch { /* storage may be unavailable */ } }} className="absolute bottom-6 left-6 rounded-full border border-white/20 bg-black/35 px-3 py-2 text-xs text-white/75 backdrop-blur-md sm:bottom-8 sm:left-8" aria-label={isMuted ? 'Activer le son' : 'Couper le son'}>{isMuted ? 'Activer le son' : 'Son activé'}</button>}
           <button
             type="button"
             onClick={beginReveal}

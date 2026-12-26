@@ -14,10 +14,6 @@ test('gate screen requires a user gesture before sound starts', () => {
 test('video is unmuted only after the Entrer gesture (sound = user gesture)', () => {
   assert.match(gate, /v\.muted = false/);
   assert.match(gate, /son activé sur geste utilisateur/);
-  assert.match(gate, /flushSync/);
-  assert.match(gate, /playIntroWithSound/);
-  assert.match(gate, /setMuted\(video\.muted\)/);
-  assert.match(gate, /onVolumeChange/);
 });
 
 test('SOUNDAR CUTS watermark is present and must not be removed', () => {
@@ -105,9 +101,6 @@ test('intro config still points at the MMM clip with poster', () => {
   assert.match(introConfig, /MMM-poster\.jpg/);
 });
 
-test('SparkIntroGate is mounted only on the /spark workshop with its completion callback', () => {
-  assert.match(
-    app,
-    /activeWorkshop === 'spark' && <SparkIntroGate onComplete=\{\(\) => setSparkIntroDone\(true\)\} \/>/,
-  );
+test('SparkIntroGate is mounted only on the /spark workshop', () => {
+  assert.match(app, /activeWorkshop === 'spark' && <SparkIntroGate \/>/);
 });

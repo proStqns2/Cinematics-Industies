@@ -113,8 +113,6 @@ export type MechanismPresetKind =
   | 'cam-follower'
   | 'whitworth-quick-return'
   | 'toggle-clamp'
-  | 'serial-2r'
-  | 'serial-3r'
   | 'generic';
 
 export interface KinematicParamDef {
@@ -132,8 +130,6 @@ export interface KinematicParamDef {
 export interface KinematicSchemaConfig {
   preset: MechanismPresetKind;
   inputParam: KinematicParamDef;
-  /** Additional independent coordinates for exact serial-chain solvers. */
-  additionalInputParams?: KinematicParamDef[];
   dimensions: Record<string, number>;
   segments: KinematicLinkSegment[];
   description: string;
