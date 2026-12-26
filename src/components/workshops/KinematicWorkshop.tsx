@@ -34,7 +34,6 @@ import {
   solveKinematics,
   type Camera3D,
   type ProjectionView,
-  type KinematicTelemetryItem,
 } from '../../engine/kinematicEngine';
 import { computeComputationalMechanics } from '../../engine/computationalMechanics';
 import { Iso3952Symbol } from '../../engine/iso3952Symbols';
@@ -104,11 +103,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   onNotify,
 }) => {
   const inputDef = project.kinematics.inputParam;
-  const additionalInputDefs = project.kinematics.additionalInputParams ?? [];
   const [inputVal, setInputVal] = useState(inputDef.defaultValue);
-  const [additionalInputVals, setAdditionalInputVals] = useState<Record<string, number>>(() =>
-    Object.fromEntries(additionalInputDefs.map((def) => [def.id, def.defaultValue]))
-  );
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<ProjectionView>('xy');
@@ -295,7 +290,6 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
   // Reset input & auto-fit scale when project changes
   useEffect(() => {
     setInputVal(project.kinematics.inputParam.defaultValue);
-    setAdditionalInputVals(Object.fromEntries((project.kinematics.additionalInputParams ?? []).map((def) => [def.id, def.defaultValue])));
     dirRef.current = 1;
     const snap = solveKinematics(project, project.kinematics.inputParam.defaultValue);
     const fitScale = Math.max(
@@ -379,21 +373,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     [project.solids]
   );
 
-  const snapshot = useMemo(() => solveKinematics(project, inputVal, additionalInputVals), [project, inputVal, additionalInputVals]);
-  const validationTelemetry: KinematicTelemetryItem[] = snapshot.validation && snapshot.validation.status !== 'exact'
-    ? [{
-        label: 'Validation',
-        value: snapshot.validation.status === 'approximate'
-          ? 'APPROXIMATIF'
-          : snapshot.validation.status === 'invalid'
-            ? 'INVALIDE'
-            : 'NON SUPPORTÉ',
-        unit: snapshot.validation.status === 'approximate'
-          ? 'validation géométrique requise'
-          : 'aucune géométrie exacte affirmée',
-        accent: snapshot.validation.status === 'approximate' ? '#F59E0B' : '#F43F5E',
-      }]
-    : [];
+  const snapshot = useMemo(() => solveKinematics(project, inputVal), [project, inputVal]);
   const compClosure = useMemo(
     () => (showClosureLab ? computeComputationalMechanics(project, inputVal) : null),
     [showClosureLab, project, inputVal]
@@ -431,7 +411,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     const unit = snapshot.telemetry[1]?.unit ?? snapshot.telemetry[0]?.unit ?? '';
     for (let i = 0; i <= N; i++) {
       const t = inputDef.min + ((inputDef.max - inputDef.min) * i) / N;
-      const s = solveKinematics(project, t, additionalInputVals);
+      const s = solveKinematics(project, t);
       const raw = String(s.telemetry[1]?.value ?? s.telemetry[0]?.value ?? '0').replace(/[^0-9eE.+-]/g, '');
       const y = Number.isFinite(Number(raw)) ? Number(raw) : 0;
       pts.push({ t, y });
@@ -440,7 +420,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
     return { pts, minY, maxY: maxY === minY ? minY + 1 : maxY, label, unit };
-  }, [showLiveScope, project, inputDef.min, inputDef.max, additionalInputVals, snapshot.telemetry]);
+  }, [showLiveScope, project, inputDef.min, inputDef.max, snapshot.telemetry]);
 
   const snapCoord = (pt: { x: number; y: number; z: number }) =>
     snapGridMm > 0
@@ -917,7 +897,7 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
       <div className="relative flex-1 min-h-0 overflow-hidden hud-canvas-grid">
         {/* Live Telemetry Floating HUD Ribbon (Top-Left) */}
         <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 pointer-events-none max-w-[78%]">
-          {[...snapshot.telemetry, ...validationTelemetry].map((t) => (
+          {snapshot.telemetry.map((t) => (
             <div
               key={t.label}
               className="px-2.5 py-1 rounded-lg bg-[var(--si-v5-bg-secondary)]/82 backdrop-blur-md border border-slate-800/90 leading-tight"
@@ -1896,28 +1876,6 @@ export const KinematicWorkshop: React.FC<KinematicWorkshopProps> = ({
             {inputVal.toFixed(inputDef.step < 1 ? 1 : 0)} {inputDef.unit}
           </span>
         </div>
-
-        {additionalInputDefs.map((def) => (
-          <div key={def.id} className="flex min-w-[180px] flex-1 items-center gap-2">
-            <span className="hidden text-[10px] font-mono text-slate-300 sm:inline">{def.label}</span>
-            <input
-              aria-label={def.label}
-              type="range"
-              min={def.min}
-              max={def.max}
-              step={def.step || 1}
-              value={additionalInputVals[def.id] ?? def.defaultValue}
-              onChange={(event) => {
-                setPlaying(false);
-                setAdditionalInputVals((current) => ({ ...current, [def.id]: Number(event.target.value) }));
-              }}
-              className="hud-slider flex-1"
-            />
-            <span className="w-16 text-right font-mono text-[10px] font-bold text-[#F59E0B]">
-              {(additionalInputVals[def.id] ?? def.defaultValue).toFixed(0)} {def.unit}
-            </span>
-          </div>
-        ))}
 
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[10px] font-mono text-slate-400">Vitesse</span>

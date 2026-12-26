@@ -156,7 +156,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   );
   const [inspectedAgentId, setInspectedAgentId] = useState<SiSparkAgentId>('orchestre');
   const [doomBgEnabled, setDoomBgEnabled] = useState<boolean>(() => readStoredDoomBgEnabled());
-  const [doomBgPreset, setDoomBgPreset] = useState<DoomBackdropPreset>(() => readStoredDoomBgStyle('cathedral'));
+  const [doomBgPreset, setDoomBgPreset] = useState<DoomBackdropPreset>(() => readStoredDoomBgStyle());
   const [doomBgIntensity, setDoomBgIntensity] = useState<number>(() => readStoredDoomBgIntensity());
   const persistDoomBackgroundEnabled = (next: boolean) => {
     setDoomBgEnabled(next);
@@ -480,7 +480,7 @@ export const CinematicsSparkWorkshop: React.FC<CinematicsSparkWorkshopProps> = (
   return (
     <DoomSparkBackdrop
       defaultMode="balanced"
-      defaultStyle="cathedral"
+      defaultStyle="grid"
       workerLoad={workerLoad}
       workbenchOpen={studioMode !== 'home'}
       enabled={doomBgEnabled}

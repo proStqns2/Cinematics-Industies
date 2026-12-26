@@ -192,7 +192,6 @@ export interface SIFmdSolveSummary {
   segmentCount: number;
   solvedAt: string;
   converged: boolean;
-  validationStatus?: 'exact' | 'approximate' | 'invalid' | 'unsupported';
   telemetryHighlights: Array<{ label: string; value: string; unit: string }>;
 }
 

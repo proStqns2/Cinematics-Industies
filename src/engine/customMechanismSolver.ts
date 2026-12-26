@@ -22,7 +22,6 @@ import type {
   Vec3,
 } from '../types/mecha';
 import { createJoint } from '../utils/mechanicalCalc';
-import { resolveSerialChainAngles, solvePlanarSerialChain } from './serialChainKinematics';
 
 export type MotionLawKind = 'linear' | 'sinusoidal' | 'trapezoidal' | 'poly345';
 
@@ -279,77 +278,35 @@ export function buildMechanismFromWizard(p: WizardBuildParams): MechaProject {
 
   if (p.archetype === 'arm_2r' || p.archetype === 'arm_3r') {
     const is3R = p.archetype === 'arm_3r';
-    const lengths = [p.l1, p.l2, ...(is3R ? [p.l3] : [])];
-    if (lengths.some((length) => !Number.isFinite(length) || length <= 0)) {
-      throw new Error('Les longueurs d’un bras sériel doivent être des nombres strictement positifs.');
-    }
-    const origin = { x: -60, y: 0, z: 0 };
-    const jointPositions = lengths.map((_, index) => ({
-      x: origin.x + lengths.slice(0, index).reduce((sum, length) => sum + length, 0),
-      y: origin.y,
-      z: origin.z,
-    }));
-    const end = {
-      x: origin.x + lengths.reduce((sum, length) => sum + length, 0),
-      y: origin.y,
-      z: origin.z,
-    };
     const solids: SolidClass[] = [
       s0,
-      { id: 'S1', name: 'Bras épaule', shortName: 'Bras 1', color: '#00F5D4', isGround: false, material: mat, massKg: 1.2, parts: [`Segment L1=${lengths[0]}`], role: 'Bras moteur', graphPos: { x: 380, y: 200 } },
-      { id: 'S2', name: 'Avant-bras', shortName: 'Bras 2', color: '#38BDF8', isGround: false, material: mat, massKg: 0.85, parts: [`Segment L2=${lengths[1]}`], role: 'Bras coude', graphPos: { x: 580, y: 200 } },
+      { id: 'S1', name: 'Bras épaule', shortName: 'Bras 1', color: '#00F5D4', isGround: false, material: mat, massKg: 1.2, parts: ['Segment 1'], role: 'Bras moteur', graphPos: { x: 380, y: 200 } },
+      { id: 'S2', name: 'Avant-bras', shortName: 'Bras 2', color: '#38BDF8', isGround: false, material: mat, massKg: 0.85, parts: ['Segment 2'], role: 'Bras coude', graphPos: { x: 580, y: 200 } },
     ];
     const joints: KinematicJoint[] = [
-      createJoint({ id: 'L01', name: 'Pivot épaule', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O', position: jointPositions[0], axis: 'z', isAssumed: true, geometricCondition: 'Axe Z supposé parallèle au plan du schéma.' }),
-      createJoint({ id: 'L12', name: 'Pivot coude', type: 'pivot', solid1: 'S1', solid2: 'S2', centerLabel: 'A', position: jointPositions[1], axis: 'z', isAssumed: true, geometricCondition: 'Axe Z parallèle à l’épaule; centre géométrique paramétrique.' }),
+      createJoint({ id: 'L01', name: 'Pivot épaule', type: 'pivot', solid1: 'S0', solid2: 'S1', centerLabel: 'O', position: { x: -60, y: 0, z: 0 }, axis: 'z' }),
+      createJoint({ id: 'L12', name: 'Pivot coude', type: 'pivot', solid1: 'S1', solid2: 'S2', centerLabel: 'A', position: { x: -60 + p.l1, y: 20, z: 0 }, axis: 'z' }),
     ];
     const segs: KinematicLinkSegment[] = [
-      { solidId: 'S1', from: jointPositions[0], to: jointPositions[1], kind: 'bar', label: `L1=${lengths[0]}` },
-      { solidId: 'S2', from: jointPositions[1], to: is3R ? jointPositions[2] : end, kind: 'bar', label: `L2=${lengths[1]}` },
+      { solidId: 'S1', from: { x: -60, y: 0, z: 0 }, to: { x: -60 + p.l1, y: 20, z: 0 }, kind: 'bar', label: `L1=${p.l1}` },
+      { solidId: 'S2', from: { x: -60 + p.l1, y: 20, z: 0 }, to: { x: -60 + p.l1 + p.l2, y: 20, z: 0 }, kind: 'bar', label: `L2=${p.l2}` },
     ];
     if (is3R) {
-      solids.push({ id: 'S3', name: 'Poignet / Effecteur', shortName: 'Effecteur', color: '#F59E0B', isGround: false, material: mat, massKg: 0.4, parts: [`Segment L3=${lengths[2]}`], role: 'Effecteur terminal', graphPos: { x: 760, y: 270 } });
+      solids.push({ id: 'S3', name: 'Poignet / Effecteur', shortName: 'Effecteur', color: '#F59E0B', isGround: false, material: mat, massKg: 0.4, parts: ['Pince / Outil'], role: 'Effecteur terminal', graphPos: { x: 760, y: 270 } });
       joints.push(
-        createJoint({ id: 'L23', name: 'Pivot poignet', type: 'pivot', solid1: 'S2', solid2: 'S3', centerLabel: 'B', position: jointPositions[2], axis: 'z', isAssumed: true, geometricCondition: 'Axe Z parallèle aux deux pivots précédents.' })
+        createJoint({ id: 'L23', name: 'Pivot poignet', type: 'pivot', solid1: 'S2', solid2: 'S3', centerLabel: 'B', position: { x: -60 + p.l1 + p.l2, y: 20, z: 0 }, axis: 'z' })
       );
-      segs[1].to = jointPositions[2];
-      segs.push({ solidId: 'S3', from: jointPositions[2], to: end, kind: 'bar', label: `L3=${lengths[2]}` });
+      segs.push({ solidId: 'S3', from: { x: -60 + p.l1 + p.l2, y: 20, z: 0 }, to: { x: -60 + p.l1 + p.l2 + p.l3 * 0.55, y: 0, z: 0 }, kind: 'bar', label: `L3=${Math.round(p.l3 * 0.55)}` });
     }
-    const primary: MechaProject['kinematics']['inputParam'] = {
-      id: 'theta1', label: 'Angle épaule θ₁', symbol: 'θ₁', unit: '°', min: -180, max: 180, defaultValue: 25, step: 1, drivenJointId: 'L01',
-    };
-    const additionalInputParams = joints.slice(1).map((joint, index) => ({
-      id: `theta${index + 2}`,
-      label: index === 0 ? 'Angle coude θ₂' : 'Angle poignet θ₃',
-      symbol: index === 0 ? 'θ₂' : 'θ₃',
-      unit: '°' as const,
-      min: -180,
-      max: 180,
-      defaultValue: index === 0 ? 35 : -20,
-      step: 1,
-      drivenJointId: joint.id,
-    }));
-    const project = baseProjectShell(
+    return baseProjectShell(
       p.name || (is3R ? 'Bras Robotique 3R' : 'Bras Robotique 2R'),
       `Chaîne ouverte sérielle ${is3R ? '3R' : '2R'} paramétrique (éditable)`,
       solids,
       joints,
       segs,
-      primary,
-      Object.fromEntries(lengths.map((length, index) => [`L${index + 1}`, length]))
+      { id: 'theta', label: 'Angle épaule θ₁', symbol: 'θ₁', unit: '°', min: -120, max: 120, defaultValue: 25, step: 2, drivenJointId: 'L01' },
+      { L1: p.l1, L2: p.l2, ...(is3R ? { L3: p.l3 } : {}) }
     );
-    return {
-      ...project,
-      // Spatial/open-chain count: m = 6(N-c) - Σ(6-f) = number of R joints.
-      mu: lengths.length,
-      mi: 0,
-      kinematics: {
-        ...project.kinematics,
-        preset: is3R ? 'serial-3r' as const : 'serial-2r' as const,
-        additionalInputParams,
-      },
-      pedagogicalNotes: `Modèle plan ${is3R ? '3R' : '2R'} : axes Z parallèles et angles relatifs à la pose de repos. Les longueurs sont des hypothèses paramétriques, pas des mesures constructeur. Chaîne ouverte : pas d’équation de fermeture de boucle ; le résidu contrôle la conservation des longueurs et la coïncidence des pivots.`,
-    };
   }
 
   if (p.archetype === 'motor_slider') {
@@ -512,34 +469,6 @@ export function solveCustomJointPositions(
   residualMm: number;
 } {
   const param = project.kinematics.inputParam;
-
-  if (project.kinematics.preset === 'serial-2r' || project.kinematics.preset === 'serial-3r') {
-    const exactJointPos = new Map<string, Vec3>();
-    const exactSolidAngles = new Map<string, number>();
-    const exactGearAngles = new Map<string, number>();
-    project.solids.forEach((solid) => {
-      exactSolidAngles.set(solid.id, 0);
-      exactGearAngles.set(solid.id, 0);
-    });
-    project.joints.forEach((joint) => exactJointPos.set(joint.id, { ...joint.position }));
-    try {
-      const resolved = resolveSerialChainAngles(project, inputVal);
-      const pose = solvePlanarSerialChain(resolved.model, resolved.anglesDeg);
-      resolved.model.joints.forEach((joint, index) => {
-        exactJointPos.set(joint.id, { ...pose.jointPositions[index] });
-      });
-      resolved.model.movingSolidIds.forEach((solidId, index) => {
-        exactSolidAngles.set(solidId, pose.solidAngles[index]);
-        exactGearAngles.set(solidId, pose.solidAngles[index]);
-      });
-      return { jointPos: exactJointPos, solidAngles: exactSolidAngles, gearAngles: exactGearAngles, residualMm: pose.residualMm };
-    } catch {
-      // Infinity is intentionally not converted to a successful zero residual;
-      // callers must surface an invalid/unsupported model as non-converged.
-      return { jointPos: exactJointPos, solidAngles: exactSolidAngles, gearAngles: exactGearAngles, residualMm: Number.POSITIVE_INFINITY };
-    }
-  }
-
   const span = Math.max(1e-6, param.max - param.min);
   const u = (inputVal - param.min) / span;
   const shapedVal = param.min + evaluateMotionLaw(u, motionLaw) * span;

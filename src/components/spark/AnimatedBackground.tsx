@@ -4,10 +4,7 @@ import { DoomInfernoCanvas, type DoomVisualStyle } from '../../spark/DoomInferno
 export type SparkBackgroundTheme = 'grid' | 'cathedral' | 'sanctum' | 'inferno';
 
 export function isCathedralBackgroundFeatureEnabled(): boolean {
-  // The cathedral is a decorative, non-secret asset. Keep it available in production
-  // unless the integrator explicitly opts out; the old development-only gate made the
-  // requested full-page background impossible on the deployed SI-Spark page.
-  return import.meta.env.DEV || import.meta.env.VITE_SI_SPARK_CATHEDRAL_BG !== 'false';
+  return import.meta.env.DEV || import.meta.env.VITE_SI_SPARK_CATHEDRAL_BG === 'true';
 }
 
 interface AnimatedBackgroundProps {
@@ -149,19 +146,19 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
               <picture>
                 <source
                   type="image/avif"
-                  srcSet="/media/spark-bg/si-spark-throne.fullbleed-1280.avif 1280w, /media/spark-bg/si-spark-throne.fullbleed-1920.avif 1920w, /media/spark-bg/si-spark-throne.fullbleed-2560.avif 2560w, /media/spark-bg/si-spark-throne.fullbleed-3840.avif 3840w"
+                  srcSet="/media/spark-bg/si-spark-throne.v2-1280.avif 1280w, /media/spark-bg/si-spark-throne.v2-1920.avif 1920w, /media/spark-bg/si-spark-throne.v2-2560.avif 2560w, /media/spark-bg/si-spark-throne.v2-3840.avif 3840w"
                   sizes="100vw"
                 />
                 <source
                   type="image/webp"
-                  srcSet="/media/spark-bg/si-spark-throne.fullbleed-720.webp 720w, /media/spark-bg/si-spark-throne.fullbleed-1024.webp 1024w, /media/spark-bg/si-spark-throne.fullbleed-1440.webp 1440w"
+                  srcSet="/media/spark-bg/si-spark-throne.v2-720.webp 720w, /media/spark-bg/si-spark-throne.v2-1024.webp 1024w, /media/spark-bg/si-spark-throne.v2-1440.webp 1440w"
                   sizes="100vw"
                 />
                 <img
-                  src="/doom-spark-cathedral-fullbleed.jpg"
+                  src="/doom-spark-user-artwork.jpg"
                   alt=""
                   width={3840}
-                  height={1624}
+                  height={2160}
                   loading="lazy"
                   fetchPriority="low"
                   decoding="async"

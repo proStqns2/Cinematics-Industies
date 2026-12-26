@@ -228,27 +228,23 @@
 }
 .si-spark-cathedral-placeholder {
   background-color: var(--si-v5-spark-bg-base);
-  background-image: url('/media/spark-bg/si-spark-throne.fullbleed-blur.webp');
+  background-image: url('/media/spark-bg/si-spark-throne.v2-blur.webp');
   background-position: center;
   background-size: cover;
   filter: saturate(.78) brightness(.58);
 }
 .si-spark-cathedral-art {
-  /* A small bleed prevents parallax or Ken Burns motion from exposing an edge. */
-  inset: -3%;
-  width: auto;
-  height: auto;
   transition: opacity 700ms ease, filter 700ms ease, transform 600ms ease-out;
   will-change: transform;
 }
 .si-spark-cathedral-art img {
   object-fit: cover;
-  object-position: center 48%;
+  object-position: center;
   filter: saturate(.88) brightness(.84);
 }
 .si-spark-background--workbench .si-spark-cathedral-art {
-  opacity: .68;
-  filter: blur(1px) saturate(.72);
+  opacity: .42;
+  filter: blur(2px) saturate(.72);
 }
 .si-spark-cathedral-rays {
   position: absolute;
@@ -294,8 +290,7 @@
   background: linear-gradient(180deg, var(--si-v5-spark-bg-veil), var(--si-v5-spark-bg-veil));
 }
 .si-spark-background--workbench .si-spark-background-veil {
-  /* Keep the AA-safe design-token scrim while letting the full-bleed art read. */
-  background: linear-gradient(180deg, var(--si-v5-spark-bg-veil), var(--si-v5-spark-bg-veil));
+  background: linear-gradient(180deg, rgb(0 0 0 / 72%), rgb(0 0 0 / 72%));
 }
 .si-spark-legacy-atmosphere {
   position: absolute;
@@ -329,7 +324,7 @@
 }
 .si-spark-background--moving .si-spark-cathedral-art picture { animation: siSparkKenBurns 40s ease-in-out infinite alternate; }
 @media (max-width: 699px), (pointer: coarse) {
-  .si-spark-background--workbench .si-spark-cathedral-art { opacity: .56; filter: blur(1px) saturate(.7); }
+  .si-spark-background--workbench .si-spark-cathedral-art { opacity: .34; filter: blur(2px) saturate(.7); }
   .si-spark-cathedral-rays span { filter: blur(52px); opacity: .12; }
   .si-spark-cathedral-ground { opacity: .12; }
   .si-spark-background--moving .si-spark-cathedral-art picture { animation-duration: 60s; }
