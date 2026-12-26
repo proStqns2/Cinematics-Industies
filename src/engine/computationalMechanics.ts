@@ -606,10 +606,13 @@ export function detectGenericFourBarGeometry(project: MechaProject): {
   const e = [0, 1, 2, 3].map((k) => fbCycle.edges[(gIdx + k) % 4].joint);
   const [jO, jA, jB, jD] = e;
 
-  const a = Math.max(12, Math.hypot(jA.position.x - jO.position.x, jA.position.y - jO.position.y));
-  const b = Math.max(18, Math.hypot(jB.position.x - jA.position.x, jB.position.y - jA.position.y));
-  const c = Math.max(18, Math.hypot(jD.position.x - jB.position.x, jD.position.y - jB.position.y));
-  const d = Math.max(18, Math.hypot(jD.position.x - jO.position.x, jD.position.y - jO.position.y));
+  // Preserve the coordinates as declared. Clamping a short or zero-length
+  // link here would silently turn an invalid inferred mechanism into a
+  // different, apparently valid one.
+  const a = Math.hypot(jA.position.x - jO.position.x, jA.position.y - jO.position.y);
+  const b = Math.hypot(jB.position.x - jA.position.x, jB.position.y - jA.position.y);
+  const c = Math.hypot(jD.position.x - jB.position.x, jD.position.y - jB.position.y);
+  const d = Math.hypot(jD.position.x - jO.position.x, jD.position.y - jO.position.y);
 
   return {
     groundId: s[0],
@@ -663,8 +666,10 @@ export function detectGenericSliderCrankGeometry(project: MechaProject): {
   if (!isSlider(e[3].type)) return null;
 
   const [jO, jA, jB, jSlide] = e;
-  const R = Math.max(12, Math.hypot(jA.position.x - jO.position.x, jA.position.y - jO.position.y));
-  const L = Math.max(R + 18, Math.hypot(jB.position.x - jA.position.x, jB.position.y - jA.position.y));
+  // Do not repair an inferred slider-crank by increasing L. The caller must
+  // reject configurations for which the circle/line intersection is real.
+  const R = Math.hypot(jA.position.x - jO.position.x, jA.position.y - jO.position.y);
+  const L = Math.hypot(jB.position.x - jA.position.x, jB.position.y - jA.position.y);
 
   return {
     groundId: s[0],

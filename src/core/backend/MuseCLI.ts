@@ -425,10 +425,17 @@ export async function executeMuseCliCommand(
       };
     }
     const result = useSIStudioStore.getState().runFmdSolve(qOverride);
+    const validationLabel = result.validationStatus === 'approximate'
+      ? 'APPROXIMATIF · validation géométrique requise'
+      : result.validationStatus === 'invalid'
+        ? 'INVALIDE · configuration inaccessible'
+        : result.validationStatus === 'unsupported'
+          ? 'NON SUPPORTÉ · modèle non validé'
+          : 'RÉSIDU DÉTECTÉ';
     const lines: MuseCliOutputLine[] = [
       {
         kind: result.converged ? 'ok' : 'warn',
-        text: `FMD Solveur résolu @ q=${result.qAngleDeg}° · err=${result.residualMm.toFixed(4)} mm · ${result.converged ? 'CONVERGÉ (< 0.05 mm)' : 'RÉSIDU DÉTECTÉ'}`,
+        text: `FMD Solveur résolu @ q=${result.qAngleDeg}° · err=${result.residualMm.toFixed(4)} mm · ${result.converged ? 'CONVERGÉ (< 0.05 mm)' : validationLabel}`,
       },
       {
         kind: 'out',

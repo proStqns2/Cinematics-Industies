@@ -57,3 +57,11 @@ test('developer intro has a clear manual escape and fails open when media cannot
   assert.match(component, /Les étoiles s’alignent/);
   assert.match(component, /Passer l’intro/);
 });
+
+test('developer intro uses the embedded soundtrack with a synchronized sound control', () => {
+  assert.match(component, /playIntroWithSound/);
+  assert.match(component, /setVideoMuted/);
+  assert.match(component, /mutePreferenceRef/);
+  assert.match(component, /onVolumeChange/);
+  assert.match(component, /aria-pressed=\{!isMuted\}/);
+});

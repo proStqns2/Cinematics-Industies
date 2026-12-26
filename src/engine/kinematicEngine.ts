@@ -12,6 +12,13 @@ import {
   solveWhitworthQuickReturn,
 } from './advancedSolvers';
 import { solveCustomJointPositions } from './customMechanismSolver';
+import {
+  resolveSerialChainAngles,
+  solvePlanarSerialChain,
+  transformSerialChainPoint,
+  type SerialChainModel,
+  type SerialChainPose,
+} from './serialChainKinematics';
 
 export type ProjectionView = 'xy' | 'xz' | 'yz' | 'iso';
 
@@ -99,6 +106,14 @@ export interface KinematicTelemetryItem {
   accent?: string;
 }
 
+export interface KinematicValidation {
+  status: 'exact' | 'approximate' | 'invalid' | 'unsupported';
+  solver: string;
+  residualMm?: number;
+  assumptions: string[];
+  errors: string[];
+}
+
 export interface KinematicSnapshot {
   segments: RenderedSegment[];
   polygons: RenderedPolygon[];
@@ -110,6 +125,8 @@ export interface KinematicSnapshot {
   groundSupports: Array<{ pos: Vec3; angleDeg: number }>;
   telemetry: KinematicTelemetryItem[];
   worldBounds: { cx: number; cy: number; cz: number; radius: number };
+  validation?: KinematicValidation;
+  endEffector?: Vec3;
 }
 
 export function axisNameToVec3(axis: string): Vec3 {
@@ -233,7 +250,11 @@ export function buildGearToothPoints(
 }
 
 /** Main kinematics solver dispatching to closed-form or generic BFS mechanism solver */
-export function solveKinematics(project: MechaProject, inputVal: number): KinematicSnapshot {
+export function solveKinematics(
+  project: MechaProject,
+  inputVal: number,
+  inputValues: Record<string, number> = {},
+): KinematicSnapshot {
   switch (project.kinematics.preset) {
     case 'slider-crank':
       return solveSliderCrank(project, inputVal);
@@ -251,6 +272,9 @@ export function solveKinematics(project: MechaProject, inputVal: number): Kinema
       return solveWhitworthQuickReturn(project, inputVal);
     case 'toggle-clamp':
       return solveToggleClamp(project, inputVal);
+    case 'serial-2r':
+    case 'serial-3r':
+      return solveSerialChain(project, inputVal, inputValues);
     default:
       return solveGenericMechanism(project, inputVal);
   }
@@ -272,24 +296,183 @@ function getJointAssumed(project: MechaProject, id: string): boolean {
 /* ============================================================================
  * 1. SLIDER-CRANK (BIELLE-MANIVELLE) — Closed-form exact kinematics
  * ========================================================================== */
-function solveSliderCrank(project: MechaProject, thetaDeg: number): KinematicSnapshot {
-  const crankBlock = project.bddBlocks.find((b) => b.id === 'BLK-CRANK');
-  const rodBlock = project.bddBlocks.find((b) => b.id === 'BLK-ROD');
-  const rVal = Number(crankBlock?.values.find((v) => v.name === 'rayon_R')?.value);
-  const lVal = Number(rodBlock?.values.find((v) => v.name === 'entraxe_L')?.value);
+function readDeclaredDimension(
+  project: MechaProject,
+  blockId: string,
+  valueName: string,
+  dimensionKey: string,
+): number {
+  const block = project.bddBlocks.find((item) => item.id === blockId);
+  const declared = block
+    ? block.values.find((value) => value.name === valueName)?.value
+    : project.kinematics.dimensions[dimensionKey];
+  const value = Number(declared);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Dimension ${dimensionKey} manquante, non numérique ou non positive.`);
+  }
+  return value;
+}
 
-  const R = Number.isFinite(rVal) && rVal > 10 ? rVal : (project.kinematics.dimensions.R ?? 42);
-  const L = Number.isFinite(lVal) && lVal > R + 15 ? lVal : Math.max(R + 30, project.kinematics.dimensions.L ?? 140);
+function isPlanarPivot(joint: MechaProject['joints'][number]): boolean {
+  return joint.type === 'pivot' &&
+    (joint.axis === 'z' || joint.axis === '-z') &&
+    joint.ddl === 1 &&
+    Boolean(joint.dof) &&
+    joint.dof.tx === 0 && joint.dof.ty === 0 && joint.dof.tz === 0 &&
+    joint.dof.rx === 0 && joint.dof.ry === 0 && joint.dof.rz === 1;
+}
+
+function isPlanarSlider(joint: MechaProject['joints'][number]): boolean {
+  return joint.type === 'glissiere' &&
+    (joint.axis === 'x' || joint.axis === '-x') &&
+    joint.ddl === 1 &&
+    Boolean(joint.dof) &&
+    joint.dof.tx === 1 && joint.dof.ty === 0 && joint.dof.tz === 0 &&
+    joint.dof.rx === 0 && joint.dof.ry === 0 && joint.dof.rz === 0;
+}
+
+/**
+ * Check the rest geometry before calling a closed-loop template exact. A
+ * spatial joint or a mismatched drawing length produces an approximate
+ * projection, not a silently validated planar mechanism.
+ */
+function validatePlanarTemplate(
+  project: MechaProject,
+  kind: 'four-bar' | 'slider-crank',
+  lengths: Record<string, number>,
+): { exact: boolean; notes: string[] } {
+  const notes: string[] = [];
+  const planeZ = project.joints[0]?.position.z ?? 0;
+  const expectedJointIds = kind === 'four-bar'
+    ? ['L01', 'L12', 'L23', 'L03']
+    : ['L01', 'L12', 'L23', 'L30'];
+  if (project.joints.length !== 4) notes.push('La boucle doit contenir exactement quatre liaisons.');
+  if (project.solids.filter((solid) => solid.isGround).length !== 1) {
+    notes.push('La boucle doit avoir un seul solide bâti.');
+  }
+  for (const joint of project.joints) {
+    if (![joint.position.x, joint.position.y, joint.position.z].every(Number.isFinite)) {
+      notes.push(`Position non finie pour ${joint.id}.`);
+    } else if (Math.abs(joint.position.z - planeZ) > 1e-6) {
+      notes.push(`Le centre ${joint.id} n’appartient pas au plan XY.`);
+    }
+    if (!expectedJointIds.includes(joint.id)) {
+      notes.push(`Liaison inattendue dans la boucle : ${joint.id}.`);
+    } else if (kind === 'slider-crank' && joint.id === 'L30') {
+      if (!isPlanarSlider(joint)) notes.push('L30 doit être une glissière plane à un DDL.');
+    } else if (!isPlanarPivot(joint)) {
+      notes.push(`${joint.id} doit être un pivot plan à un DDL.`);
+    }
+  }
+
+  const checkLink = (solidId: string, declared: number, label: string) => {
+    const segment = project.kinematics.segments.find((item) => item.solidId === solidId);
+    if (!segment) {
+      notes.push(`Segment ${label} manquant pour ${solidId}.`);
+      return;
+    }
+    const { from, to } = segment;
+    if (![from.x, from.y, from.z, to.x, to.y, to.z].every(Number.isFinite)) {
+      notes.push(`Segment ${label} non fini.`);
+      return;
+    }
+    if (Math.abs(from.z - planeZ) > 1e-6 || Math.abs(to.z - planeZ) > 1e-6) {
+      notes.push(`Segment ${label} hors du plan XY.`);
+    }
+    const actual = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+    if (Math.abs(actual - declared) > 1e-5 * Math.max(1, declared)) {
+      notes.push(`Segment ${label} incompatible avec la dimension déclarée (${actual.toFixed(3)} contre ${declared.toFixed(3)} mm).`);
+    }
+  };
+  if (kind === 'four-bar') {
+    checkLink('S0', lengths.d, 'd');
+    checkLink('S1', lengths.a, 'a');
+    checkLink('S2', lengths.b, 'b');
+    checkLink('S3', lengths.c, 'c');
+  } else {
+    checkLink('S1', lengths.R, 'R');
+    checkLink('S2', lengths.L, 'L');
+  }
+
+  const checkPoint = (jointId: string, point: Vec3, label: string) => {
+    const joint = project.joints.find((item) => item.id === jointId);
+    if (!joint) return;
+    if (Math.hypot(joint.position.x - point.x, joint.position.y - point.y, joint.position.z - point.z) > 1e-5) {
+      notes.push(`${jointId} ne coïncide pas avec ${label}.`);
+    }
+  };
+  const segment = (solidId: string) => project.kinematics.segments.find((item) => item.solidId === solidId);
+  const crank = segment('S1');
+  const coupler = segment('S2');
+  if (crank) {
+    checkPoint('L01', crank.from, 'le départ de la manivelle');
+    checkPoint('L12', crank.to, 'l’articulation A');
+  }
+  if (coupler) {
+    checkPoint('L12', coupler.from, 'le départ de la bielle');
+    checkPoint('L23', coupler.to, 'l’articulation B');
+  }
+  if (kind === 'four-bar') {
+    const rocker = segment('S3');
+    if (rocker) checkPoint('L23', rocker.to, 'l’extrémité du balancier');
+  }
+  return { exact: notes.length === 0, notes };
+}
+
+function solveSliderCrank(project: MechaProject, thetaDeg: number): KinematicSnapshot {
+  let R: number;
+  let L: number;
+  try {
+    // A block value is authoritative when present; never silently replace an
+    // invalid declared length with a different hard-coded template length.
+    R = readDeclaredDimension(project, 'BLK-CRANK', 'rayon_R', 'R');
+    L = readDeclaredDimension(project, 'BLK-ROD', 'entraxe_L', 'L');
+  } catch (error) {
+    return invalidKinematicSnapshot(
+      project,
+      error instanceof Error ? error.message : 'Dimensions du slider-crank invalides.',
+      'planar-slider-crank-closure',
+      Number.POSITIVE_INFINITY,
+    );
+  }
+  if (L <= R) {
+    return invalidKinematicSnapshot(
+      project,
+      'La bielle doit être plus longue que le rayon de manivelle pour une rotation complète.',
+      'planar-slider-crank-closure',
+      Number.POSITIVE_INFINITY,
+    );
+  }
+
   const theta = (thetaDeg * Math.PI) / 180;
   const lambda = R / L;
-
   const O: Vec3 = { x: 0, y: 0, z: 0 };
   const A: Vec3 = { x: R * Math.cos(theta), y: R * Math.sin(theta), z: 0 };
   const sinBeta = -lambda * Math.sin(theta);
-  const cosBeta = Math.sqrt(Math.max(0.01, 1 - sinBeta * sinBeta));
+  if (!Number.isFinite(thetaDeg) || Math.abs(sinBeta) > 1 + 1e-9) {
+    return invalidKinematicSnapshot(
+      project,
+      'Le slider-crank n’a pas d’intersection réelle à cette position.',
+      'planar-slider-crank-closure',
+      Number.POSITIVE_INFINITY,
+    );
+  }
+  const cosBeta = Math.sqrt(Math.max(0, 1 - Math.min(1, sinBeta * sinBeta)));
   const beta = Math.atan2(sinBeta, cosBeta);
   const xB = R * Math.cos(theta) + L * cosBeta;
   const B: Vec3 = { x: xB, y: 0, z: 0 };
+  const closureResidualMm = Math.max(
+    Math.abs(Math.hypot(B.x - A.x, B.y - A.y) - L),
+    Math.abs(B.y),
+  );
+  if (!Number.isFinite(closureResidualMm) || closureResidualMm > 1e-5 || L <= R) {
+    return invalidKinematicSnapshot(
+      project,
+      'Le slider-crank n’a pas de configuration géométrique valide pour ces dimensions.',
+      'planar-slider-crank-closure',
+      closureResidualMm,
+    );
+  }
 
   // Angular velocity ω1 = 20 rad/s nominal reference for readable vectors
   const omega1 = 20;
@@ -463,6 +646,23 @@ function solveSliderCrank(project: MechaProject, thetaDeg: number): KinematicSna
       { label: 'Accél. a_B', value: `${(aBx / 1000).toFixed(1)}`, unit: 'm/s²', accent: '#A78BFA' },
     ],
     worldBounds: { cx: (xMax - R) / 2 + 8, cy: 0, cz: 0, radius: (xMax + R) / 2 + 52 },
+    validation: (() => {
+      const geometry = validatePlanarTemplate(project, 'slider-crank', { R, L });
+      return {
+        // Exact FK is reserved for validated open serial chains. Closed-loop
+        // templates remain explicitly approximate projections.
+        status: 'approximate' as const,
+        solver: 'planar-slider-crank-closure',
+        residualMm: closureResidualMm,
+        assumptions: [
+          'Modèle plan 3R+1P ; guidage horizontal et longueurs du gabarit paramétrique.',
+          ...(geometry.exact
+            ? ['Pivots, glissière, centres et segments validés dans le plan XY ; statut exact réservé aux chaînes sérielles.']
+            : geometry.notes),
+        ],
+        errors: [],
+      };
+    })(),
   };
 }
 
@@ -847,6 +1047,30 @@ function solvePlanetaryGear(project: MechaProject, thetaSunDeg: number): Kinemat
 /* ============================================================================
  * 4. FOUR-BAR GRASHOF LINKAGE (QUADRILATÈRE ARTICULÉ 4R) — Exact loop closure
  * ========================================================================== */
+function invalidKinematicSnapshot(
+  project: MechaProject,
+  message: string,
+  solver: string,
+  residualMm?: number,
+): KinematicSnapshot {
+  void project;
+  return {
+    segments: [], polygons: [], gears: [], joints: [], vectors: [], frames: [], trajectories: [], groundSupports: [],
+    telemetry: [
+      { label: 'Solveur', value: 'INVALIDE', unit: 'géométrie inaccessible ou modèle invalide', accent: '#F43F5E' },
+      { label: 'Erreur', value: message, unit: '', accent: '#F43F5E' },
+    ],
+    worldBounds: { cx: 0, cy: 0, cz: 0, radius: 90 },
+    validation: {
+      status: 'invalid',
+      solver,
+      ...(residualMm !== undefined ? { residualMm } : {}),
+      assumptions: [],
+      errors: [message],
+    },
+  };
+}
+
 function solveFourBar(
   project: MechaProject,
   thetaDeg: number,
@@ -865,26 +1089,59 @@ function solveFourBar(
     jointLabels: [string, string, string, string];
   }
 ): KinematicSnapshot {
-  const dim = project.kinematics.dimensions;
   const gId = override?.groundId ?? 'S0';
   const cId = override?.crankId ?? 'S1';
   const cpId = override?.couplerId ?? 'S2';
   const rId = override?.rockerId ?? 'S3';
 
-  const aRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-CRANK')?.values.find((v) => v.name === 'longueur_a')?.value);
-  const bRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-COUPLER')?.values.find((v) => v.name === 'longueur_b')?.value);
-  const cRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-ROCKER')?.values.find((v) => v.name === 'longueur_c')?.value);
-  const dRaw = Number(project.bddBlocks.find((b) => b.id === 'BLK-FB-GROUND')?.values.find((v) => v.name === 'entraxe_d')?.value);
-
-  const a = override?.a ?? (Number.isFinite(aRaw) && aRaw > 8 ? aRaw : (dim.a ?? 46));
-  const b = override?.b ?? (Number.isFinite(bRaw) && bRaw > 15 ? bRaw : (dim.b ?? 135));
-  const c = override?.c ?? (Number.isFinite(cRaw) && cRaw > 15 ? cRaw : (dim.c ?? 96));
-  const d = override?.d ?? (Number.isFinite(dRaw) && dRaw > 20 ? dRaw : (dim.d ?? 150));
+  let a = override?.a ?? Number.NaN;
+  let b = override?.b ?? Number.NaN;
+  let c = override?.c ?? Number.NaN;
+  let d = override?.d ?? Number.NaN;
+  if (!override) {
+    try {
+      a = readDeclaredDimension(project, 'BLK-FB-CRANK', 'longueur_a', 'a');
+      b = readDeclaredDimension(project, 'BLK-FB-COUPLER', 'longueur_b', 'b');
+      c = readDeclaredDimension(project, 'BLK-FB-ROCKER', 'longueur_c', 'c');
+      d = readDeclaredDimension(project, 'BLK-FB-GROUND', 'entraxe_d', 'd');
+    } catch (error) {
+      return invalidKinematicSnapshot(
+        project,
+        error instanceof Error ? error.message : 'Dimensions du quadrilatère invalides.',
+        'planar-four-bar-closure',
+        Number.POSITIVE_INFINITY,
+      );
+    }
+  }
+  if (![a, b, c, d].every((value) => Number.isFinite(value) && value > 0)) {
+    return invalidKinematicSnapshot(
+      project,
+      'Les quatre longueurs du quadrilatère doivent être finies et strictement positives.',
+      override ? 'inferred-four-bar-closure' : 'planar-four-bar-closure',
+      Number.POSITIVE_INFINITY,
+    );
+  }
 
   const O: Vec3 = override?.O ?? { x: 0, y: 0, z: 0 };
   const D: Vec3 = override?.D ?? { x: d, y: 0, z: 0 };
+  if (![O.x, O.y, O.z, D.x, D.y, D.z].every(Number.isFinite)) {
+    return invalidKinematicSnapshot(
+      project,
+      'Les centres du quadrilatère doivent avoir des coordonnées finies.',
+      override ? 'inferred-four-bar-closure' : 'planar-four-bar-closure',
+      Number.POSITIVE_INFINITY,
+    );
+  }
   const theta = (thetaDeg * Math.PI) / 180;
   const pose = solvePlanarFourBarPose(O, D, a, b, c, theta, true);
+  if (!pose.valid || !Number.isFinite(pose.residualMm) || pose.residualMm > 1e-5) {
+    return invalidKinematicSnapshot(
+      project,
+      `Configuration 4R inaccessible à θ = ${thetaDeg.toFixed(2)}° ; aucune géométrie exacte ne peut être affirmée.`,
+      override ? 'inferred-four-bar-closure' : 'planar-four-bar-closure',
+      pose.residualMm,
+    );
+  }
   const A: Vec3 = { x: pose.A.x, y: pose.A.y, z: 6 };
   const B: Vec3 = { x: pose.B.x, y: pose.B.y, z: 6 };
 
@@ -1008,6 +1265,27 @@ function solveFourBar(
       { label: 'Grashof', value: gr.canFullRotate ? '360° OK' : 'OSCILL.', unit: override ? '(auto-4R)' : `s+l=${gr.sumSL.toFixed(0)}`, accent: '#A78BFA' },
     ],
     worldBounds: { cx: (O.x + D.x) / 2, cy: (O.y + D.y) / 2 + 42, cz: 0, radius: maxSpan * 0.56 + 44 },
+    validation: (() => {
+      const geometry = override
+        ? { exact: false, notes: ['Dimensions inférées des coordonnées du schéma IA ; validation dimensionnelle requise avant usage ingénierie.'] }
+        : validatePlanarTemplate(project, 'four-bar', { a, b, c, d });
+      return {
+        // Do not promote a closed-loop template to exact FK: the exact-FK
+        // contract is intentionally limited to validated serial chains.
+        status: 'approximate' as const,
+        solver: override ? 'inferred-four-bar-closure' : 'planar-four-bar-closure',
+        residualMm: pose.residualMm,
+        assumptions: override
+          ? geometry.notes
+          : [
+              'Modèle plan 4R ; longueurs issues du gabarit paramétrique et fermeture par intersection de cercles.',
+              ...(geometry.exact
+                ? ['Pivots, centres et segments validés dans le plan XY ; statut exact réservé aux chaînes sérielles.']
+                : geometry.notes),
+            ],
+        errors: [],
+      };
+    })(),
   };
 }
 
@@ -1031,6 +1309,202 @@ function rotateAroundAxis(p: Vec3, origin: Vec3, axis: Vec3, angleRad: number): 
     x: origin.x + vx * c + (uy * vz - uz * vy) * s + ux * dot * (1 - c),
     y: origin.y + vy * c + (uz * vx - ux * vz) * s + uy * dot * (1 - c),
     z: origin.z + vz * c + (ux * vy - uy * vx) * s + uz * dot * (1 - c),
+  };
+}
+
+function serialChainErrorSnapshot(project: MechaProject, error: unknown): KinematicSnapshot {
+  const message = error instanceof Error ? error.message : 'Modèle sériel non supporté.';
+  return {
+    segments: [],
+    polygons: [],
+    gears: [],
+    joints: [],
+    vectors: [],
+    frames: [],
+    trajectories: [],
+    groundSupports: [],
+    telemetry: [
+      { label: 'Solveur', value: 'NON SUPPORTÉ', unit: 'topologie ou dimensions invalides', accent: '#F43F5E' },
+      { label: 'Erreur', value: message, unit: '', accent: '#F43F5E' },
+    ],
+    worldBounds: { cx: 0, cy: 0, cz: 0, radius: 90 },
+    validation: {
+      status: 'unsupported',
+      solver: 'planar-serial-fk',
+      residualMm: Number.POSITIVE_INFINITY,
+      assumptions: [],
+      errors: [message],
+    },
+  };
+}
+
+/** Exact planar forward kinematics for the explicitly supported open 2R/3R chains. */
+function solveSerialChain(
+  project: MechaProject,
+  inputVal: number,
+  inputValues: Record<string, number>,
+): KinematicSnapshot {
+  let model: SerialChainModel;
+  let pose: SerialChainPose;
+  let assumptions: string[];
+  try {
+    const resolved = resolveSerialChainAngles(project, inputVal, inputValues);
+    model = resolved.model;
+    assumptions = resolved.assumptions;
+    pose = solvePlanarSerialChain(model, resolved.anglesDeg);
+    if (pose.residualMm > 1e-5) throw new Error(`Résidu géométrique trop élevé : ${pose.residualMm} mm.`);
+  } catch (error) {
+    return serialChainErrorSnapshot(project, error);
+  }
+
+  const segments: RenderedSegment[] = [];
+  try {
+    const rawSegments = project.kinematics.segments;
+    if (rawSegments.length > 0) {
+      rawSegments.forEach((segment, index) => {
+        const p1 = transformSerialChainPoint(model, pose, segment.solidId, segment.from);
+        const p2 = transformSerialChainPoint(model, pose, segment.solidId, segment.to);
+        segments.push({
+          id: `serial-seg-${index}`,
+          solidId: segment.solidId,
+          p1,
+          p2,
+          kind: segment.solidId === model.groundId ? 'rail' : 'thick',
+          width: segment.solidId === model.groundId ? 3 : 5,
+          label: segment.label,
+        });
+      });
+    } else {
+      // Reconstruct only from declared rest vectors; never invent a terminal
+      // stub when the terminal segment/dimension is absent.
+      model.movingSolidIds.forEach((solidId, index) => {
+        const restStart = model.joints[index].position;
+        const restVector = model.restVectors[index];
+        const restEnd = { x: restStart.x + restVector.x, y: restStart.y + restVector.y, z: restStart.z + restVector.z };
+        segments.push({
+          id: `serial-link-${index + 1}`,
+          solidId,
+          p1: transformSerialChainPoint(model, pose, solidId, restStart),
+          p2: transformSerialChainPoint(model, pose, solidId, restEnd),
+          kind: 'thick',
+          width: 5,
+          label: `L${index + 1}=${model.restLengths[index].toFixed(1)}`,
+        });
+      });
+    }
+  } catch (error) {
+    return serialChainErrorSnapshot(project, error);
+  }
+
+  const joints: RenderedJoint[] = model.joints.map((joint, index) => ({
+    id: joint.id,
+    type: joint.type,
+    solid1: joint.solid1,
+    solid2: joint.solid2,
+    label: `${joint.centerLabel} (${joint.id})`,
+    pos: { ...pose.jointPositions[index] },
+    axisVec: axisNameToVec3(joint.axis),
+    isAssumed: joint.isAssumed,
+  }));
+
+  const allPoints: Vec3[] = [
+    ...joints.map((joint) => joint.pos),
+    ...segments.flatMap((segment) => [segment.p1, segment.p2]),
+    pose.endEffector,
+  ];
+  const minX = Math.min(...allPoints.map((point) => point.x));
+  const maxX = Math.max(...allPoints.map((point) => point.x));
+  const minY = Math.min(...allPoints.map((point) => point.y));
+  const maxY = Math.max(...allPoints.map((point) => point.y));
+  const minZ = Math.min(...allPoints.map((point) => point.z));
+  const maxZ = Math.max(...allPoints.map((point) => point.z));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const radius = Math.max(90, Math.hypot(maxX - minX, maxY - minY) * 0.65 + 45);
+
+  const primary = project.kinematics.inputParam;
+  const qSpan = Math.max(1e-6, primary.max - primary.min);
+  const trajectoryPoints: Vec3[] = [];
+  try {
+    for (let index = 0; index <= 36; index += 1) {
+      const value = primary.min + (index / 36) * qSpan;
+      const sampled = resolveSerialChainAngles(project, value, inputValues);
+      trajectoryPoints.push(solvePlanarSerialChain(sampled.model, sampled.anglesDeg).endEffector);
+    }
+  } catch {
+    // The current pose is already validated; a trajectory is optional and must
+    // never invalidate an otherwise exact static pose.
+  }
+  const trajectories: RenderedTrajectory[] = trajectoryPoints.length > 2 ? [{
+    id: 'serial-end-effector',
+    solidId: model.movingSolidIds[model.movingSolidIds.length - 1],
+    points: trajectoryPoints,
+    color: '#00F5D4',
+    closed: false,
+    label: 'Trajectoire de l’effecteur (FK exacte)',
+  }] : [];
+
+  let vectors: RenderedVector[] = [];
+  try {
+    const delta = 0.05;
+    const beforeResolved = resolveSerialChainAngles(project, inputVal - delta, inputValues);
+    const before = solvePlanarSerialChain(beforeResolved.model, beforeResolved.anglesDeg).endEffector;
+    const afterResolved = resolveSerialChainAngles(project, inputVal + delta, inputValues);
+    const after = solvePlanarSerialChain(afterResolved.model, afterResolved.anglesDeg).endEffector;
+    const dx = after.x - before.x;
+    const dy = after.y - before.y;
+    const length = Math.hypot(dx, dy) || 1;
+    vectors = [{
+      id: 'serial-end-velocity',
+      origin: pose.endEffector,
+      dir: { x: (dx / length) * 26, y: (dy / length) * 26, z: 0 },
+      label: 'V(effecteur)',
+      kind: 'velocity',
+      solidId: model.movingSolidIds[model.movingSolidIds.length - 1],
+    }];
+  } catch {
+    vectors = [];
+  }
+
+  const telemetry: KinematicTelemetryItem[] = [
+    { label: primary.label, value: inputVal.toFixed(1), unit: primary.unit, accent: '#00F5D4' },
+    { label: 'Solveur', value: 'FK EXACTE', unit: 'planar serial', accent: '#10B981' },
+    { label: 'Résidu géométrique', value: pose.residualMm.toFixed(6), unit: 'mm · chaîne ouverte', accent: '#38BDF8' },
+    ...model.inputDefs.slice(1).map((def, index) => ({
+      label: def.label,
+      value: pose.anglesDeg[index + 1].toFixed(1),
+      unit: def.unit,
+      accent: '#F59E0B',
+    })),
+  ];
+
+  return {
+    segments,
+    polygons: [],
+    gears: [],
+    joints,
+    vectors,
+    frames: [{ id: 'R0', solidId: model.groundId, origin: { ...model.joints[0].position }, angleRad: 0, label: 'R₀' }],
+    trajectories,
+    groundSupports: joints
+      .filter((joint) => joint.solid1 === model.groundId || joint.solid2 === model.groundId)
+      .map((joint) => ({ pos: { x: joint.pos.x, y: joint.pos.y - 16, z: joint.pos.z }, angleDeg: 0 })),
+    telemetry,
+    worldBounds: { cx, cy, cz, radius },
+    endEffector: pose.endEffector,
+    validation: {
+      status: 'exact',
+      solver: 'planar-serial-fk',
+      residualMm: pose.residualMm,
+      assumptions: [
+        'Modèle plan XY avec axes de rotation parallèles à Z.',
+        'Angles relatifs à la pose de repos ; longueurs issues des segments et dimensions déclarées.',
+        'Chaîne ouverte : pas d’équation de fermeture de boucle ; résidu de longueurs et coïncidence des pivots.',
+        ...assumptions,
+      ],
+      errors: [],
+    },
   };
 }
 
@@ -1065,12 +1539,41 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       const theta = (inputVal * Math.PI) / 180;
       const ox = sc.jO.position.x;
       const oy = sc.jO.position.y;
-      const lam = sc.R / Math.max(1, sc.L);
+      if (![sc.R, sc.L, ox, oy, inputVal].every(Number.isFinite) || sc.R <= 0 || sc.L <= 0) {
+        return invalidKinematicSnapshot(
+          project,
+          'Les dimensions inférées du slider-crank sont invalides.',
+          'inferred-slider-crank-closure',
+          Number.POSITIVE_INFINITY,
+        );
+      }
+      const lam = sc.R / sc.L;
       const ax = ox + sc.R * Math.cos(theta);
       const ay = oy + sc.R * Math.sin(theta);
-      const cosB = Math.sqrt(Math.max(0.01, 1 - (lam * Math.sin(theta)) ** 2));
+      const sinB = -lam * Math.sin(theta);
+      if (Math.abs(sinB) > 1 + 1e-9) {
+        return invalidKinematicSnapshot(
+          project,
+          'Le slider-crank inféré n’a pas d’intersection réelle à cette position.',
+          'inferred-slider-crank-closure',
+          Number.POSITIVE_INFINITY,
+        );
+      }
+      const cosB = Math.sqrt(Math.max(0, 1 - Math.min(1, sinB * sinB)));
       const bx = ax + sc.L * cosB;
       const by = oy;
+      const closureResidualMm = Math.max(
+        Math.abs(Math.hypot(bx - ax, by - ay) - sc.L),
+        Math.abs(by - oy),
+      );
+      if (!Number.isFinite(closureResidualMm) || closureResidualMm > 1e-5) {
+        return invalidKinematicSnapshot(
+          project,
+          'La fermeture du slider-crank inféré est non convergente.',
+          'inferred-slider-crank-closure',
+          closureResidualMm,
+        );
+      }
       const trajA: Vec3[] = Array.from({ length: 64 }, (_, i) => {
         const t = (i / 64) * Math.PI * 2;
         return { x: ox + sc.R * Math.cos(t), y: oy + sc.R * Math.sin(t), z: 0 };
@@ -1110,10 +1613,17 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
         telemetry: [
           { label: 'Angle θ', value: inputVal.toFixed(0), unit: '°', accent: '#00F5D4' },
           { label: 'Position x_B', value: (bx - ox).toFixed(1), unit: 'mm', accent: '#F43F5E' },
-          { label: 'Solveur', value: 'EXACT', unit: 'fermeture 3R+1P', accent: '#10B981' },
-          { label: 'Résidu', value: '0.00', unit: 'mm', accent: '#38BDF8' },
+          { label: 'Solveur', value: 'FK INFÉRÉE', unit: 'fermeture 3R+1P · validation requise', accent: '#F59E0B' },
+          { label: 'Résidu', value: closureResidualMm.toFixed(6), unit: 'mm', accent: '#38BDF8' },
         ],
         worldBounds: { cx: ox + sc.L * 0.55, cy: oy, cz: 0, radius: (sc.L + sc.R) * 0.6 + 40 },
+        validation: {
+          status: closureResidualMm > 1e-5 ? 'invalid' : 'approximate',
+          solver: 'inferred-slider-crank-closure',
+          residualMm: closureResidualMm,
+          assumptions: ['Dimensions inférées des coordonnées du schéma IA ; validation dimensionnelle requise avant usage ingénierie.'],
+          errors: closureResidualMm > 1e-5 ? [`Résidu de fermeture : ${closureResidualMm} mm.`] : [],
+        },
       };
     }
   }
@@ -1416,5 +1926,17 @@ function solveGenericMechanism(project: MechaProject, inputVal: number): Kinemat
       },
     ],
     worldBounds: { cx, cy, cz, radius },
+    validation: {
+      status: pbd && (!Number.isFinite(pbd.residualMm) || pbd.residualMm >= 0.05) ? 'invalid' : 'approximate',
+      solver: pbd ? 'PBD approximation' : 'BFS approximation',
+      ...(pbd ? { residualMm: pbd.residualMm } : {}),
+      assumptions: [
+        'Animation générique indicative : les transformations ne constituent pas une preuve de fermeture géométrique.',
+        'Les coordonnées et dimensions issues d’une génération IA ou d’une image doivent être validées avant usage ingénierie.',
+      ],
+      errors: pbd && (!Number.isFinite(pbd.residualMm) || pbd.residualMm >= 0.05)
+        ? [`Résidu PBD non convergent : ${pbd.residualMm} mm.`]
+        : [],
+    },
   };
 }

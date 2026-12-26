@@ -578,7 +578,9 @@ export function computeMechanicalAnalysis(project: MechaProject): MechanicalAnal
     pedagogicalSummary =
       'Alerte blocage cinématique : mobilité utile m_u = 0. Le mécanisme se comporte comme une structure rigide immobile.';
   } else if (status === 'isostatique') {
-    pedagogicalSummary = `Modèle spatial strictement ISOSTATIQUE (h = 0). Les ${6 * gamma} équations scalaires de fermeture cinématique et les ${Ic} inconnues cinématiques assurent un montage sans contrainte géométrique parasite ni risque de grippage.`;
+    pedagogicalSummary = gamma === 0
+      ? `Comptage structural de chaîne ouverte : h = 0 et m = ${m}. Ce bilan ne prouve ni la géométrie du montage, ni l’absence de grippage ; une validation cinématique dédiée reste nécessaire.`
+      : `Modèle spatial strictement ISOSTATIQUE (h = 0). Les ${6 * gamma} équations scalaires de fermeture cinématique et les ${Ic} inconnues cinématiques assurent un montage sans contrainte géométrique parasite ni risque de grippage.`;
   } else if (status === 'hypostatique') {
     pedagogicalSummary = `Attention : h = ${h} < 0 indique probablement des mobilités internes (m_i) ou utiles (m_u) non encore comptabilisées (car h ≥ 0 physiquement pour un modèle cohérent : il manque ${Math.abs(h)} mobilité(s) dans m).`;
   } else if (status === 'hyperstatique_modere') {
